@@ -2,12 +2,14 @@ name: Promote dev to main
 
 # Auto-promotion: every push to dev (or a manual run) re-verifies the full
 # gate suite, then advances main through a dev -> main PR with auto-merge.
-# If repo/org policy forbids GitHub Actions from creating pull requests,
-# it falls back to a gated direct push (the promote job only runs after
-# verify + e2e succeed, so the gate guarantees are identical).
+# PR creation requires "Allow GitHub Actions to create and approve pull
+# requests" (Settings -> Actions -> General). If repo/org policy still forbids
+# it, the fallback is a gated direct push ONLY when main is unprotected;
+# otherwise the job stops with an actionable error instead of a doomed push.
 #
 # PR creation and merging require contents:write (merge) and
-# pull-requests:write (create PR, enable auto-merge).
+# pull-requests:write (create PR, enable auto-merge). Set an optional
+# PROMOTE_TOKEN secret (a PAT) to create PRs when the workflow token cannot.
 
 on:
     push:
@@ -102,7 +104,7 @@ jobs:
             - name: Promote via PR (or gated direct push when PRs are not permitted)
               if: steps.diff.outputs.commits != '0'
               env:
-                  GH_TOKEN: ${{ github.token }}
+                  GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
               run: |
                   short_sha=$(git rev-parse --short dev)
                   title="Promote dev to main ($short_sha)"
@@ -125,14 +127,36 @@ jobs:
                   </details>"); then
                           # Org/repo policy can forbid GitHub Actions from creating pull
                           # requests ("GitHub Actions is not permitted to create or approve
-                          # pull requests"). This job only runs after verify + e2e passed,
-                          # so a direct push is an equally gated promotion.
-                          echo "::warning::GitHub Actions is not permitted to create pull requests (repo/org Actions policy). Falling back to a gated direct push of dev -> main."
-                          git push origin dev:main
+                          # pull requests"). A direct push can only satisfy branch
+                          # protection when main has no required checks. Probe the
+                          # protection endpoint with the token we actually have: only a
+                          # 404 ("Branch not protected") permits the fallback; 200 means
+                          # protected, and 403/5xx means we cannot tell, so treat it as
+                          # protected rather than pushing blindly.
+                          protection_status=$(curl -sS -o /dev/null -w '%{http_code}' \
+                              -H "Authorization: Bearer $GH_TOKEN" \
+                              -H "Accept: application/vnd.github+json" \
+                              "https://api.github.com/repos/$GITHUB_REPOSITORY/branches/main/protection")
+                          if [ "$protection_status" != "404" ]; then
+                              echo "::error::Could not create the promotion PR, and main is protected or its protection status could not be verified (HTTP $protection_status). Required checks cannot be satisfied by a direct push. Enable 'Allow GitHub Actions to create and approve pull requests' in Settings -> Actions -> General (requires org admin), configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
+                              exit 1
+                          fi
+                          echo "::warning::GitHub Actions is not permitted to create pull requests (repo/org Actions policy). Falling back to a gated direct push of dev -> main because main is unprotected."
+                          if ! git merge-base --is-ancestor origin/main dev; then
+                              git -c user.name="github-actions[bot]" \
+                                  -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                                  merge --no-edit origin/main
+                          fi
+                          if ! git push origin dev:main; then
+                              echo "::error::Direct push to main was rejected. Enable Actions PR creation, configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
+                              exit 1
+                          fi
                           echo "Promoted dev ($short_sha) to main via gated direct push."
                           exit 0
                       fi
                   fi
+                  # `gh pr create` prints the PR URL; `gh pr list` prints a number.
+                  pr=${pr##*/}
                   echo "Promotion PR: #$pr"
 
                   # With no branch protection there is nothing for auto-merge to wait

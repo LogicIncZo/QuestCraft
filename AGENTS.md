@@ -43,11 +43,15 @@ failure.
 `main` plus PRs to `main`; its `verification-gate` job aggregates
 `build` (typecheck/lint/test/build), `e2e`, and `security-audit`. Every push to
 `dev` also triggers `.github/workflows/promote-to-main.yml`, which re-runs the
-gates, then advances `main` via a `dev` → `main` PR with auto-merge (or a
-gated direct push when the org forbids Actions-created PRs). `main` must
-never be advanced outside this gated flow. Branch protection on `main`
-enforces all four checks (no force-push/delete); PRs from feature branches
-are the standard path — the four checks gate the merge.
+gates, then advances `main` via a `dev` → `main` PR with auto-merge.
+The LogicIncZo org forbids `GITHUB_TOKEN` from creating pull requests, so the
+workflow needs a `PROMOTE_TOKEN` repository secret (a PAT with `repo` scope)
+to open the promotion PR automatically. Without it, the job stops with an
+actionable error (main is protected, so the direct-push fallback cannot
+satisfy required checks) and a maintainer opens the `dev` → `main` PR
+manually. `main` must never be advanced outside this gated flow. Branch
+protection on `main` enforces all four checks (no force-push/delete); PRs from
+feature branches are the standard path — the four checks gate the merge.
 
 **Deploy & release:** push to `main` auto-deploys to Vercel
 (https://questcraft-srikanthlogics-projects.vercel.app, public — SSO
