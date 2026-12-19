@@ -19,6 +19,9 @@ node_modules
 dist
 dist-ssr
 
+# Test coverage
+coverage/
+
 # Editor
 .vscode/*
 !.vscode/extensions.json
