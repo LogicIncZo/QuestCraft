@@ -128,15 +128,27 @@ jobs:
                           # Org/repo policy can forbid GitHub Actions from creating pull
                           # requests ("GitHub Actions is not permitted to create or approve
                           # pull requests"). A direct push can only satisfy branch
-                          # protection when main has no required checks, so check first
-                          # and fail with an actionable message instead of pushing blindly.
-                          if gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" >/dev/null 2>&1; then
-                              echo "::error::Could not create the promotion PR, and main is protected (required checks cannot be satisfied by a direct push). Enable 'Allow GitHub Actions to create and approve pull requests' in Settings -> Actions -> General, configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
+                          # protection when main has no required checks. Probe the
+                          # protection endpoint with the token we actually have: only a
+                          # 404 ("Branch not protected") permits the fallback; 200 means
+                          # protected, and 403/5xx means we cannot tell, so treat it as
+                          # protected rather than pushing blindly.
+                          protection_status=$(curl -sS -o /dev/null -w '%{http_code}' \
+                              -H "Authorization: Bearer $GH_TOKEN" \
+                              -H "Accept: application/vnd.github+json" \
+                              "https://api.github.com/repos/$GITHUB_REPOSITORY/branches/main/protection")
+                          if [ "$protection_status" != "404" ]; then
+                              echo "::error::Could not create the promotion PR, and main is protected or its protection status could not be verified (HTTP $protection_status). Required checks cannot be satisfied by a direct push. Enable 'Allow GitHub Actions to create and approve pull requests' in Settings -> Actions -> General (requires org admin), configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
                               exit 1
                           fi
                           echo "::warning::GitHub Actions is not permitted to create pull requests (repo/org Actions policy). Falling back to a gated direct push of dev -> main because main is unprotected."
+                          if ! git merge-base --is-ancestor origin/main dev; then
+                              git -c user.name="github-actions[bot]" \
+                                  -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                                  merge --no-edit origin/main
+                          fi
                           if ! git push origin dev:main; then
-                              echo "::error::Direct push to main was rejected (likely branch protection). Enable Actions PR creation, configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
+                              echo "::error::Direct push to main was rejected. Enable Actions PR creation, configure a PROMOTE_TOKEN secret, or open the dev -> main PR manually."
                               exit 1
                           fi
                           echo "Promoted dev ($short_sha) to main via gated direct push."
