@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>QuestCraft — The Game Table · Design proposal</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Spline+Sans+Mono:wght@400..700&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="./tokens.css" />
+        <style>
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+            }
+
+            html,
+            body {
+                margin: 0;
+                min-height: 100%;
+            }
+
+            body {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 40px 20px;
+                font-family: var(--font-body);
+                font-size: 16px;
+                line-height: 1.5;
+                color: var(--felt-ink);
+                background-color: var(--felt-900);
+                background-image:
+                    radial-gradient(1100px 720px at 50% -12%, #1b4739 0%, rgba(14, 42, 34, 0) 62%),
+                    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.013) 0 1px, transparent 1px 4px),
+                    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 4px);
+                -webkit-font-smoothing: antialiased;
+            }
+
+            .hub {
+                width: 100%;
+                max-width: 980px;
+            }
+
+            .brand {
+                display: inline-flex;
+                align-items: center;
+                gap: 11px;
+                margin-bottom: 34px;
+                font-family: var(--font-display);
+                font-size: 22px;
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                color: var(--paper);
+            }
+
+            .brand-mark {
+                display: grid;
+                grid-template-columns: repeat(2, 10px);
+                grid-template-rows: repeat(2, 10px);
+                gap: 2px;
+            }
+
+            .brand-mark span {
+                display: block;
+                border-radius: 2px;
+                background: var(--brass);
+            }
+
+            .brand-mark span:nth-child(2) {
+                background: var(--paper);
+            }
+
+            .brand-mark span:nth-child(3) {
+                background: var(--felt-700);
+            }
+
+            .brand-mark span:nth-child(4) {
+                background: var(--brass-bright);
+            }
+
+            .kicker {
+                margin: 0 0 12px;
+                font-family: var(--font-mono);
+                font-size: 10.5px;
+                font-weight: 600;
+                letter-spacing: 0.13em;
+                text-transform: uppercase;
+                color: var(--brass-bright);
+            }
+
+            h1 {
+                max-width: 18ch;
+                margin: 0 0 18px;
+                font-family: var(--font-display);
+                font-size: clamp(38px, 6vw, 60px);
+                font-weight: 700;
+                line-height: 0.98;
+                letter-spacing: -0.035em;
+                color: var(--paper);
+                text-wrap: balance;
+            }
+
+            .lede {
+                max-width: 56ch;
+                margin: 0 0 34px;
+                font-size: 17px;
+                color: #c7d5cc;
+            }
+
+            .cards {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 14px;
+            }
+
+            .card {
+                display: flex;
+                flex-direction: column;
+                min-height: 210px;
+                padding: 22px;
+                border: 1px solid var(--paper-line);
+                border-radius: 12px;
+                background: var(--paper);
+                color: var(--ink);
+                text-decoration: none;
+                box-shadow: var(--shadow-paper);
+                transition:
+                    transform 0.15s ease,
+                    box-shadow 0.15s ease;
+            }
+
+            .card:hover,
+            .card:focus-visible {
+                transform: translateY(-2px);
+                box-shadow: var(--shadow-card-hover);
+            }
+
+            .card:focus-visible {
+                outline: 3px solid var(--brass-bright);
+                outline-offset: 3px;
+            }
+
+            .card-band {
+                width: calc(100% + 44px);
+                height: 8px;
+                margin: -22px -22px 18px;
+                border-radius: 11px 11px 0 0;
+                background: var(--brass);
+            }
+
+            .card.secondary .card-band {
+                background: var(--deed-tide);
+            }
+
+            .card.tertiary .card-band {
+                background: var(--felt-700);
+            }
+
+            .card-kicker {
+                margin: 0 0 8px;
+                font-family: var(--font-mono);
+                font-size: 10px;
+                font-weight: 600;
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--brass-ink);
+            }
+
+            .card h2 {
+                margin: 0 0 8px;
+                font-family: var(--font-display);
+                font-size: 24px;
+                font-weight: 700;
+                line-height: 1.05;
+                letter-spacing: -0.02em;
+                color: var(--ink-strong);
+            }
+
+            .card p {
+                margin: 0 0 16px;
+                font-size: 13.5px;
+                line-height: 1.48;
+                color: var(--ink-soft);
+            }
+
+            .card-cta {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                margin-top: auto;
+                font-size: 13.5px;
+                font-weight: 700;
+                color: var(--brass-ink);
+            }
+
+            .links {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px 18px;
+                margin-top: 28px;
+                font-family: var(--font-mono);
+                font-size: 10.5px;
+                color: var(--felt-faint);
+            }
+
+            .links a {
+                color: var(--felt-muted);
+                text-decoration: none;
+                border-bottom: 1px solid var(--felt-line-strong);
+            }
+
+            .links a:hover {
+                color: var(--paper);
+            }
+
+            @media (max-width: 820px) {
+                .cards {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+
+                .card {
+                    min-height: 0;
+                }
+            }
+
+            @media (max-width: 720px) {
+                body {
+                    align-items: flex-start;
+                    padding: 28px 16px 40px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main class="hub">
+            <span class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </span>
+                <span>QuestCraft</span>
+            </span>
+            <p class="kicker">Design proposal · The Game Table · v1</p>
+            <h1>Pick a chair. Then look at the table.</h1>
+            <p class="lede">
+                A ground-up design pass for QuestCraft: a clickable prototype, a living design
+                language, and the written spec behind them. Nothing here is shipped yet.
+            </p>
+            <div class="cards">
+                <a class="card" href="./prototype.html">
+                    <span class="card-band" aria-hidden="true"></span>
+                    <span class="card-kicker">01 · Prototype</span>
+                    <h2>Open the prototype</h2>
+                    <p>
+                        All eight quests, setup, the full turn loop, maker studio, docs, settings
+                        and the AI drawer — on desktop and phone widths.
+                    </p>
+                    <span class="card-cta">Open prototype →</span>
+                </a>
+                <a class="card secondary" href="./language.html">
+                    <span class="card-band" aria-hidden="true"></span>
+                    <span class="card-kicker">02 · Design language</span>
+                    <h2>Read the living guide</h2>
+                    <p>
+                        Theme tokens, measured contrast, type, motion and live component
+                        specimens rendered from the same classes as the prototype.
+                    </p>
+                    <span class="card-cta">Open design language →</span>
+                </a>
+                <a class="card tertiary" href="./SPEC.md">
+                    <span class="card-band" aria-hidden="true"></span>
+                    <span class="card-kicker">03 · Spec &amp; rules</span>
+                    <h2>Read the spec</h2>
+                    <p>
+                        Critique, IA, screen behaviour, copy, accessibility and the phased plan
+                        for bringing this into production.
+                    </p>
+                    <span class="card-cta">Open SPEC.md →</span>
+                </a>
+            </div>
+            <p class="links">
+                <a href="./DESIGN-LANGUAGE.md">DESIGN-LANGUAGE.md</a>
+                <a href="./tokens.css">tokens.css</a>
+                <a href="./tokens.json">tokens.json</a>
+            </p>
+        </main>
+    </body>
+</html>

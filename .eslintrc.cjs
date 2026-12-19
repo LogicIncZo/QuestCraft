@@ -7,6 +7,7 @@ module.exports = {
         'node_modules',
         '*.cjs',
         'docs',
+        'design',
         'scripts',
         'services/promptTester.js',
     ],

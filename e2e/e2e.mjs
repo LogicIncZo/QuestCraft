@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 /**
- * End-to-end smoke suite for QuestCraft key flows, driven by agent-browser.
+ * End-to-end smoke suite for QuestCraft's "Game Table" build, driven by
+ * agent-browser against a production preview.
  *
- * Covers the flows from the 2026-09-04 e2e audit (issues #77/#78):
- *   1. Home page loads
- *   2. Default quest list is populated (regression: quests/ missing from prod build, #77)
- *   3. Static assets serve with correct content types (regression: SPA fallback, #77)
- *   4. Docs article renders non-blank content (regression: blank docs, #77)
- *   5. Quest load -> setup -> game board renders with a Roll button
- *   6. Settings page + language switch en -> ta -> en
- *   7. No console errors during the whole run
+ * Covers:
+ *   1. Play library loads with all shipped quests
+ *   2. Static assets serve with correct content types
+ *   3. Every shipped quest starts a table with the right board layout
+ *      (ring for 20/24/32, track for 3/7)
+ *   4. Full game flow: pick -> setup -> roll -> resolve -> pass -> reload -> resume
+ *      (including Rules/About dialogs and the End game confirm)
+ *   5. AI drawer entry point (chat/audit/usage/model)
+ *   6. Settings: four sections + language switch
+ *   7. Docs: three-column article with headings + TOC
+ *   8. Phone 390px playable flow, and no horizontal overflow at 360px
+ *   9. Console error scan
  *
  * Usage:
- *   npm run build && npx vite preview --port 4173   # in a separate shell
+ *   npm run build && npx vite preview --port 4173
  *   node e2e/e2e.mjs [--base-url http://localhost:4173]
  *
  * Requires the `agent-browser` CLI on PATH.
@@ -22,7 +27,10 @@ import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const baseUrlArgIdx = args.indexOf('--base-url');
-const BASE_URL = baseUrlArgIdx >= 0 ? args[baseUrlArgIdx + 1] : process.env.BASE_URL || 'http://localhost:4173';
+const BASE_URL =
+    baseUrlArgIdx >= 0
+        ? args[baseUrlArgIdx + 1]
+        : process.env.BASE_URL || 'http://localhost:4173';
 
 const CMD_TIMEOUT_MS = 45_000;
 let passed = 0;
@@ -41,19 +49,47 @@ const fail = (name, detail) => {
 };
 
 const ab = (args_, timeoutMs = CMD_TIMEOUT_MS) =>
-    execFileSync('agent-browser', args_, { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync('agent-browser', args_, {
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
 
-const snapshot = () => ab(['snapshot']);
-const consoleLog = () => ab(['console']);
+const evalJs = (script) => {
+    const raw = ab(['eval', script]).trim();
+    // agent-browser prints string results as JSON-encoded strings.
+    if (raw.startsWith('"') && raw.endsWith('"')) {
+        try {
+            return JSON.parse(raw);
+        } catch {
+            return raw;
+        }
+    }
+    return raw;
+};
 
-/** Click the first element whose accessible name contains `name` in the latest snapshot. */
-const clickNamed = (name) => {
-    const snap = snapshot();
-    const line = snap
-        .split('\n')
-        .find((l) => l.includes(`"${name}"`) && /ref=e\d+/.test(l));
-    if (!line) throw new Error(`no element named "${name}" found in snapshot`);
-    ab(['click', line.match(/ref=(e\d+)/)[1]]);
+/** Run a snippet that clicks the first visible button matching a label/text. */
+const clickButton = (label) => {
+    const needle = JSON.stringify(label);
+    const script = `(() => {
+        const needle = ${needle};
+        const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+        const buttons = [...document.querySelectorAll('button')].filter(visible);
+        const match = buttons.find((b) => (b.getAttribute('aria-label') || '') === needle)
+            || buttons.find((b) => (b.getAttribute('aria-label') || '').includes(needle))
+            || buttons.find((b) => b.textContent.trim() === needle)
+            || buttons.find((b) => b.textContent.trim().includes(needle));
+        if (!match) return 'missing';
+        match.click();
+        return 'ok';
+    })()`;
+    return evalJs(script);
+};
+
+const clickSelector = (selector) => {
+    ab(['scrollintoview', selector]);
+    ab(['wait', 120]);
+    ab(['click', selector]);
 };
 
 const assert = (name, condition, detail = '') => {
@@ -61,18 +97,87 @@ const assert = (name, condition, detail = '') => {
     else fail(name, detail);
 };
 
-/** Open the hamburger menu deterministically: close any stale overlay first,
- * then click and let the open animation settle before the next snapshot. */
-const openMenu = () => {
-    try { ab(['press', 'Escape']); ab(['wait', 300]); } catch { /* no overlay */ }
-    clickNamed('Open navigation menu');
-    ab(['wait', 600]);
+const goto = (path = '/') => {
+    ab(['open', `${BASE_URL}${path}`]);
+    ab(['wait', 1600]);
 };
 
-const goto = (path) => {
-    ab(['open', `${BASE_URL}${path}`]);
-    ab(['wait', 2500]);
+const reloadHomeClean = () => {
+    goto('/');
+    ab(['eval', 'localStorage.clear()']);
+    ab(['eval', 'location.reload()']);
+    ab(['wait', 1800]);
 };
+
+const overflowScript =
+    'JSON.stringify({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })';
+
+const noOverflow = (label) => {
+    try {
+        const { sw, iw } = JSON.parse(evalJs(overflowScript));
+        assert(`${label}: no horizontal overflow (${iw}px)`, sw <= iw, `scrollWidth ${sw} > ${iw}`);
+    } catch (error) {
+        fail(`${label}: no horizontal overflow`, String(error));
+    }
+};
+
+const waitForSelector = (selector, timeoutMs = 8000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+        const found = evalJs(`!!document.querySelector(${JSON.stringify(selector)})`);
+        if (found === 'true') return true;
+        ab(['wait', 150]);
+    }
+    return false;
+};
+
+// Shipped quests: 8 full quests plus the schema-validation sample.
+const SHIPPED_QUESTS = [
+    { path: '/quests/aadhaar-quest.json', name: 'Aadhaar Quest', tiles: 32, layout: 'ring' },
+    {
+        path: '/quests/architects-of-ai-quest.json',
+        name: 'Architects of AI',
+        tiles: 24,
+        layout: 'ring',
+    },
+    { path: '/quests/carbon-crawl-quest.json', name: 'Carbon Crawl', tiles: 20, layout: 'ring' },
+    {
+        path: '/quests/chennai_-city-of-mayors-quest.json',
+        name: 'Chennai: City of Mayors',
+        tiles: 20,
+        layout: 'ring',
+    },
+    {
+        path: '/quests/equity-&-etiquette_-the-vishaka-challenge-quest.json',
+        name: 'Equity & Etiquette',
+        tiles: 20,
+        layout: 'ring',
+    },
+    {
+        path: '/quests/foodie-fun_-the-healthy-habits-game-quest.json',
+        name: 'Foodie Fun',
+        tiles: 7,
+        layout: 'track',
+    },
+    {
+        path: '/quests/metro-master_-urban-transit-challenge-quest.json',
+        name: 'Metro Master',
+        tiles: 3,
+        layout: 'track',
+    },
+    {
+        path: '/quests/paws-&-progress_-city-strays-quest.json',
+        name: 'Paws & Progress',
+        tiles: 20,
+        layout: 'ring',
+    },
+    {
+        path: '/quests/validation-quest.json',
+        name: 'Schema Validation Quest',
+        tiles: 20,
+        layout: 'ring',
+    },
+];
 
 // ---------------------------------------------------------------------------
 console.log(`QuestCraft e2e → ${BASE_URL}\n`);
@@ -80,161 +185,400 @@ console.log(`QuestCraft e2e → ${BASE_URL}\n`);
 try {
     execFileSync('agent-browser', ['--version'], { encoding: 'utf8', timeout: 10_000 });
 } catch {
-    console.error('agent-browser CLI not found on PATH. Install: https://github.com/vercel-labs/agent-browser');
+    console.error(
+        'agent-browser CLI not found on PATH. Install: https://github.com/vercel-labs/agent-browser'
+    );
     process.exit(2);
 }
 
+try {
+    ab(['console', '--clear']);
+} catch {
+    /* ignore */
+}
+
+ab(['set', 'viewport', '1440', '900']);
+ab(['set', 'media', 'light', 'reduced-motion']);
+
 // -- 1. Home page -----------------------------------------------------------
-console.log('[1] Home page');
-// Start from a clean slate: persisted page state from a previous session
-// could land us straight into an in-progress game.
-goto('/');
-ab(['eval', 'localStorage.clear()']);
-// Force a real reload: `open` to the same URL is a no-op, and the SPA
-// restores its page from in-memory state otherwise.
-ab(['eval', 'location.reload()']);
-ab(['wait', 3000]);
-const homeSnap = snapshot();
+console.log('[1] Play library');
+reloadHomeClean();
+const title = ab(['get', 'title']);
+const homeText = evalJs('document.body.innerText');
+const questCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
 assert(
-    'app title and mode chooser render',
-    /QuestCraft - AI Powered Board Game Engine/.test(ab(['get', 'title'])) &&
-        /Choose Your Mode/.test(homeSnap),
-    'missing title or "Choose Your Mode"'
+    'app title and library heading render',
+    /QuestCraft/.test(title) && /Pick a quest/.test(homeText) && /Quest shelf/.test(homeText),
+    `title="${title}"`
 );
-
-// -- 2. Default quest list (issue #77) --------------------------------------
-console.log('[2] Default quest list');
-await clickNamed('Player Mode');
-ab(['wait', 1500]);
-const questSnap = snapshot();
 assert(
-    'default quests are listed (9 shipped quests)',
-    /Aadhaar Quest/.test(questSnap) && /Metro Master/.test(questSnap) && /City of Mayors/.test(questSnap),
-    'expected at least Aadhaar/Metro/Chennai quest cards; quest list likely empty (#77 regression)'
+    'hero offers create and import actions',
+    /Create a quest/.test(homeText) && /Import a quest file/.test(homeText),
+    'missing hero actions'
 );
+assert(
+    'all shipped quests are on the shelf',
+    questCount >= SHIPPED_QUESTS.length &&
+        SHIPPED_QUESTS.every((q) => evalJs(`!!document.querySelector('button[data-quest="${q.path}"]')`) === 'true'),
+    `quest card count = ${questCount}`
+);
+noOverflow('Home 1440');
 
-// -- 3. Static asset content types (issue #77) ------------------------------
-console.log('[3] Static asset content types');
-const ctQuest = ab([
-    'eval',
-    `fetch('/quests/aadhaar-quest.json').then(r => r.headers.get('content-type') || 'none')`,
-]);
-const ctDoc = ab([
-    'eval',
-    `fetch('/docs/introduction.md').then(r => r.headers.get('content-type') || 'none')`,
-]);
+// -- 2. Static asset content types ------------------------------------------
+console.log('[2] Static asset content types');
+const ctQuest = evalJs(
+    `fetch('/quests/aadhaar-quest.json').then((r) => r.headers.get('content-type') || 'none')`
+);
+const ctDoc = evalJs(
+    `fetch('/docs/introduction.md').then((r) => r.headers.get('content-type') || 'none')`
+);
 assert('quests/*.json served as JSON', /json/i.test(ctQuest), `got content-type: ${ctQuest}`);
 assert('docs/*.md served as markdown/text', /markdown|text/i.test(ctDoc), `got content-type: ${ctDoc}`);
 
-// -- 4. Quest load -> setup -> board (also covers #77 quest fetch) -----------
-console.log('[4] Load quest and start a game');
-// Use the same-origin quest JSON so the suite runs fully offline.
-const snap0 = snapshot();
-const urlInputRef = snap0.match(/textbox "Paste Gist[^"]*"[^\n]*\[[^\]]*ref=(e\d+)\]/)?.[1];
-if (!urlInputRef) fail('URL textbox found', 'no "Paste Gist" textbox in snapshot');
-else {
-    ab(['fill', urlInputRef, `${BASE_URL}/quests/aadhaar-quest.json`]);
-    const loadBtn = snapshot().match(/button "Load"[^\n]*\[[^\]]*ref=(e\d+)\]/)?.[1];
-    if (!loadBtn) fail('Load button found', 'no Load button in snapshot');
-    else {
-        ab(['click', loadBtn]);
-        ab(['wait', 2500]);
+// -- 3. Every shipped quest renders the right board layout -------------------
+console.log('[3] Shipped quests render ring/track boards');
+for (const quest of SHIPPED_QUESTS) {
+    goto('/');
+    const selector = `button[data-quest="${quest.path}"]`;
+    const cardFound = waitForSelector(selector, 4000);
+    if (!cardFound) {
+        fail(`${quest.name}: card found`, `missing ${selector}`);
+        continue;
     }
+    clickSelector(selector);
+    if (!waitForSelector('#startGameBtn', 5000)) {
+        fail(`${quest.name}: setup screen`, 'startGameBtn not found');
+        continue;
+    }
+    clickSelector('#startGameBtn');
+    if (!waitForSelector('.board', 6000)) {
+        fail(`${quest.name}: game board`, '.board did not render');
+        continue;
+    }
+    const info = JSON.parse(
+        evalJs(
+            `JSON.stringify({ cls: document.querySelector('.board').className, tiles: document.querySelectorAll('.tile').length })`
+        )
+    );
+    const isRing = !/board--(track|stack)/.test(info.cls);
+    const isTrack = /board--track/.test(info.cls);
+    const layoutOk = quest.layout === 'ring' ? isRing : isTrack;
+    assert(
+        `${quest.name}: ${quest.tiles} tiles, ${quest.layout} layout`,
+        layoutOk && info.tiles === quest.tiles,
+        `class="${info.cls}" tiles=${info.tiles}`
+    );
 }
-const setupSnap = snapshot();
-assert('quest setup screen appears after loading', /Aadhaar Quest|Main Menu|Start/i.test(setupSnap), 'setup screen not detected');
-const startRef =
-    setupSnap.match(/button "(?:Start Game|Start|Play)[^"]*"[^\n]*\[[^\]]*ref=(e\d+)\]/i)?.[1];
-if (startRef) {
-    // Scroll the CTA into view first: on default viewports the button can sit
-    // under the fixed status bar until scrolled, which makes raw clicks land
-    // on the covering container.
-    ab(['scrollintoview', startRef]);
-    ab(['wait', 400]);
-    ab(['click', startRef]);
-    ab(['wait', 3500]);
+
+// -- 4. Full game flow on desktop --------------------------------------------
+console.log('[4] Full game flow: setup -> roll -> resolve -> pass -> reload -> resume');
+reloadHomeClean();
+clickSelector('button[data-quest="/quests/paws-&-progress_-city-strays-quest.json"]');
+const setupReady = waitForSelector('#startGameBtn', 5000);
+assert('setup screen appears for a quest', setupReady && /Who's playing/.test(evalJs('document.body.innerText')), 'setup did not render');
+if (setupReady) {
+    ab(['fill', 'input[aria-label="Seat 1 name"]', 'Asha Rao']);
+    const initials = evalJs("document.querySelector('.name-row .name-token')?.textContent.trim()");
+    assert('seat name updates its token initials live', initials === 'AR', `initials="${initials}"`);
+
+    clickSelector('#startGameBtn');
+    const gameReady = waitForSelector('.board', 6000);
+    assert('game table renders with Roll button', gameReady && evalJs('!!document.querySelector("#rollBtn")') === 'true', 'roll button missing');
+
+    // Seed the two dice to 1 + 2 = 3 so Paws & Progress lands on a property
+    // with a pre-written scenario. Grounded quests ask the AI first; we take
+    // the pre-written story via Cancel so the flow stays offline-safe.
+    evalJs('(() => { const seq = [0.05, 0.25]; let i = 0; Math.random = () => seq[i++ % seq.length]; return "seeded"; })()');
+    ab(['click', '#rollBtn']);
+    const cardReady = waitForSelector(
+        '[data-action="cancel-generation"], [data-action="pregen"], [data-action="choose"], [data-action="continue"]',
+        6000
+    );
+    assert('rolling the dice lands on and resolves a space card', cardReady, 'no space card appeared');
+    if (cardReady) {
+        if (evalJs('!!document.querySelector(\'[data-action="cancel-generation"]\')') === 'true') {
+            ab(['click', '[data-action="cancel-generation"]']);
+            waitForSelector('[data-action="choose"]', 4000);
+        } else if (evalJs('!!document.querySelector(\'[data-action="pregen"]\')') === 'true') {
+            assert(
+                'property offers a scenario source choice',
+                evalJs('!!document.querySelector(\'[data-action="dynamic"]\')') === 'true',
+                'dynamic option missing'
+            );
+            ab(['click', '[data-action="pregen"]']);
+            waitForSelector('[data-action="choose"]', 4000);
+        }
+        const chooseReady = evalJs('!!document.querySelector(\'[data-action="choose"]\')') === 'true';
+        assert('scenario card offers choices', chooseReady, 'choice buttons did not appear');
+        if (chooseReady) {
+            ab(['click', '[data-action="choose"]']);
+        }
+        const outcomeReady = waitForSelector('[data-action="continue"]', 4000);
+        const outcomeText = evalJs('document.querySelector(".action-card")?.innerText || ""');
+        assert(
+            'choice resolves into an outcome with a delta and continue action',
+            outcomeReady &&
+                /You chose:/.test(outcomeText) &&
+                /[+−-]\d/.test(outcomeText) &&
+                /Continue|Pass the dice|Next/i.test(outcomeText),
+            outcomeText.slice(0, 140)
+        );
+        if (outcomeReady) {
+            ab(['click', '[data-action="continue"]']);
+            ab(['wait', 500]);
+        }
+    }
+
+    const turnText = evalJs('document.querySelector(".subbar-turn")?.innerText || ""');
+    assert('turn passes clockwise to Player 2', /Player 2/.test(turnText), `turn text: ${turnText}`);
+    const savedRaw = evalJs('localStorage.getItem("questcraft-game-state") || ""');
+    assert('game state saves the table snapshot', /"table"/.test(savedRaw), 'saved state missing table');
 }
-const boardSnap = snapshot();
-assert(
-    'game board renders with roll control',
-    /Start/i.test(boardSnap) && /Roll Dice/i.test(boardSnap),
-    'board or Roll Dice button missing'
-);
+noOverflow('Game 1440');
 
-// -- 5. Docs render non-blank (issue #77) ------------------------------------
-console.log('[5] Documentation');
-openMenu();
-await clickNamed('Documentation');
-ab(['wait', 2500]);
-const docsTextLen = Number(
-    ab(['eval', `document.querySelector('main')?.innerText?.length ?? 0`])
-);
-assert('docs article renders non-blank content', docsTextLen > 300, `main innerText length = ${docsTextLen}`);
+// Reload into the library and resume the saved table.
+goto('/');
+const sessionShown = waitForSelector('.session-card', 4000);
+assert('saved session card appears on the library', sessionShown, 'session card missing');
+if (sessionShown) {
+    const sessionText = evalJs('document.querySelector(".session-card")?.innerText || ""');
+    assert(
+        'saved card shows quest, seat and resume action',
+        /Paws & Progress/.test(sessionText) &&
+            /Player 2/.test(sessionText) &&
+            /(Resume game|Return to the table)/i.test(sessionText),
+        sessionText.slice(0, 160)
+    );
+    clickSelector('.session-card button');
+    const resumed = waitForSelector('.board', 6000);
+    const resumedTurn = evalJs('document.querySelector(".subbar-turn")?.innerText || ""');
+    assert(
+        'resume restores the table at the saved turn',
+        resumed && /Player 2/.test(resumedTurn),
+        `turn text: ${resumedTurn}`
+    );
 
-// -- 6. Settings + i18n ------------------------------------------------------
-console.log('[6] Settings and language switch');
-// Navigate via persisted page state + reload instead of the hamburger menu:
-// the menu's open/close animation makes clicks flaky, and the off-screen
-// sidebar items swallow clicks from automation.
-ab([
-    'eval',
-    "localStorage.removeItem('questcraft-active-quest'); localStorage.removeItem('questcraft-game-state'); localStorage.setItem('questcraft-current-page', 'settings'); localStorage.setItem('questcraft-app-settings', JSON.stringify({ language: 'en' })); location.hash=''; 'ok'",
-]);
-ab(['eval', 'location.reload()']);
-ab(['wait', 3000]);
-const settingsSnap = snapshot();
-assert('settings page renders', /Settings & Management|Language/.test(settingsSnap), 'settings heading missing');
+    if (resumed) {
+        const rulesClicked = clickButton('Rules');
+        const rulesOpen = rulesClicked === 'ok' && waitForSelector('[aria-labelledby="info-dialog-title"]', 2500);
+        const rulesText = evalJs('document.querySelector("#info-dialog-title")?.innerText || ""');
+        assert('Rules dialog opens from the in-game top bar', rulesOpen && /Paws & Progress/.test(rulesText), rulesText);
+        if (rulesOpen) {
+            ab(['click', 'button[aria-label="Close dialog"]']);
+            ab(['wait', 250]);
+        }
 
-const comboRe = /combobox \[expanded[^\n]*ref=(e\d+)\]/;
-let langCombo = settingsSnap.match(comboRe)?.[1];
-if (!langCombo) {
-    // Collapsed: expand the Language accordion, then re-snapshot.
-    const langSectionRef = settingsSnap.match(/button "Language"[^\n]*\[[^\]]*ref=(e\d+)\]/)?.[1];
-    if (langSectionRef) {
-        ab(['click', langSectionRef]);
-        // The accordion expands with an animation; wait long enough for the
-        // select to mount before reading the snapshot, then retry once.
-        ab(['wait', 2500]);
-        langCombo = snapshot().match(comboRe)?.[1];
-        if (!langCombo) {
-            ab(['wait', 2500]);
-            langCombo = snapshot().match(comboRe)?.[1];
+        const endClicked = clickButton('End game');
+        const confirmOpen = endClicked === 'ok' && waitForSelector('[role="alertdialog"]', 2500);
+        assert('End game opens a confirm dialog', confirmOpen, 'confirm dialog missing');
+        if (confirmOpen) {
+            ab(['click', '.modal-actions .btn-danger']);
+            ab(['wait', 600]);
+            const homeAfterEnd = evalJs('document.body.dataset.screen');
+            const saveAfterEnd = evalJs('localStorage.getItem("questcraft-game-state") || ""');
+            assert(
+                'confirming End game clears the save and returns to the library',
+                homeAfterEnd === 'library' && saveAfterEnd === '',
+                `screen=${homeAfterEnd}`
+            );
         }
     }
 }
 
-const selectLang = (ref, value, label) => {
-    // agent-browser's select matches by label; try the raw value first, then
-    // fall back to the visible label.
-    try {
-        ab(['select', ref, value]);
-    } catch {
-        ab(['select', ref, label]);
-    }
-};
-
-if (langCombo) {
-    selectLang(langCombo, 'ta', 'தமிழ்');
-    ab(['wait', 1500]);
-    const taSnap = snapshot();
-    assert('UI switches to Tamil', /அமைப்புகள்|மொழி/.test(taSnap), 'Tamil strings not found after switch');
-    selectLang(langCombo, 'en', 'English');
-    ab(['wait', 1000]);
-} else {
-    fail('UI switches to Tamil', 'language combobox not found after expanding Language section');
+// -- 5. AI drawer ------------------------------------------------------------
+console.log('[5] AI drawer');
+const aiClicked = clickButton('Open AI panel');
+ab(['wait', 350]);
+const drawerInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({ hidden: document.querySelector('#aiDrawer')?.hidden, text: document.querySelector('#aiDrawer')?.innerText || '' })`
+    )
+);
+assert(
+    'AI chip opens the single AI drawer with usage, chat, audit and model entries',
+    aiClicked === 'ok' &&
+        drawerInfo.hidden === false &&
+        /AI at the table/i.test(drawerInfo.text) &&
+        /Open chat/i.test(drawerInfo.text) &&
+        /View audit log/i.test(drawerInfo.text) &&
+        /Change model/i.test(drawerInfo.text),
+    `hidden=${drawerInfo.hidden}`
+);
+if (drawerInfo.hidden === false) {
+    ab(['click', '#aiDrawer .drawer-row']);
+    const chatReady = waitForSelector('#aiDrawer .chat-form input', 2000);
+    assert('chat opens inside the AI drawer', chatReady, 'chat input missing');
+    ab(['press', 'Escape']);
+    ab(['wait', 300]);
+    const closed = evalJs('document.querySelector("#aiDrawer")?.hidden');
+    assert('Escape closes the AI drawer', closed === 'true', `hidden=${closed}`);
 }
 
-// -- 7. Console error scan ----------------------------------------------------
-console.log('[7] Console error scan');
-const consoleOut = consoleLog();
+// -- 6. Settings + i18n ------------------------------------------------------
+console.log('[6] Settings and language switch');
+const settingsClicked = clickButton('Settings');
+ab(['wait', 600]);
+const settingsInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({ screen: document.body.dataset.screen, sections: [...document.querySelectorAll('.settings-nav a')].map((a) => a.textContent.trim()), heading: document.querySelector('#settings-title')?.textContent || '' })`
+    )
+);
+assert('Settings screen renders', settingsClicked === 'ok' && settingsInfo.screen === 'settings', `screen=${settingsInfo.screen}`);
+assert(
+    'Settings exposes four reachable sections',
+    settingsInfo.sections.length === 4 &&
+        /AI & connection/.test(settingsInfo.sections.join(' ')) &&
+        /Language/.test(settingsInfo.sections.join(' ')) &&
+        /Quests/.test(settingsInfo.sections.join(' ')) &&
+        /Data & privacy/.test(settingsInfo.sections.join(' ')),
+    settingsInfo.sections.join(', ')
+);
+try {
+    ab(['select', '#language-selector', 'ta']);
+    ab(['wait', 500]);
+    const langState = JSON.parse(
+        evalJs(
+            `JSON.stringify({ value: document.querySelector('#language-selector')?.value, aiText: document.querySelector('#settings-ai')?.innerText || '' })`
+        )
+    );
+    assert(
+        'UI switches to Tamil',
+        langState.value === 'ta' && /திறந்த மூல/.test(langState.aiText),
+        `value=${langState.value}`
+    );
+    ab(['select', '#language-selector', 'en']);
+    ab(['wait', 300]);
+} catch (error) {
+    fail('UI switches to Tamil', String(error));
+}
+
+// -- 7. Docs ----------------------------------------------------------------
+console.log('[7] Documentation');
+clickButton('Learn');
+const docsReady = waitForSelector('.doc-body h1', 5000);
+const docsInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            screen: document.body.dataset.screen,
+            len: document.querySelector('.doc-body')?.innerText.length || 0,
+            toc: document.querySelectorAll('.docs-toc a').length,
+            nav: document.querySelectorAll('.docs-nav-item').length,
+            heading: document.querySelector('.doc-body h1')?.innerText || ''
+        })`
+    )
+);
+assert(
+    'docs article renders with nav and table of contents',
+    docsReady && docsInfo.screen === 'docs' && docsInfo.len > 300 && docsInfo.nav >= 5 && docsInfo.toc > 0,
+    JSON.stringify(docsInfo)
+);
+if (docsReady) {
+    const firstHeading = docsInfo.heading;
+    ab(['click', '.docs-nav nav button:nth-child(2)']);
+    ab(['wait', 900]);
+    const secondHeading = evalJs('document.querySelector(".doc-body h1")?.innerText || ""');
+    assert(
+        'switching docs loads a different article',
+        secondHeading !== '' && secondHeading !== firstHeading && secondHeading !== 'undefined',
+        `first="${firstHeading}" second="${secondHeading}"`
+    );
+}
+noOverflow('Docs 1440');
+
+// -- 8. Phone 390 flow + 360 overflow sweep ----------------------------------
+console.log('[8] Phone 390px flow and 360px overflow');
+ab(['set', 'viewport', '390', '844']);
+ab(['wait', 400]);
+reloadHomeClean();
+noOverflow('Home 390');
+
+const mobileCard = 'button[data-quest="/quests/aadhaar-quest.json"]';
+clickSelector(mobileCard);
+const mobileStart = waitForSelector('#startGameBtn', 5000);
+noOverflow('Setup 390');
+if (mobileStart) {
+    clickSelector('#startGameBtn');
+    const mobileGame = waitForSelector('.board', 6000);
+    const mobileBoard = JSON.parse(
+        evalJs(
+            `JSON.stringify({ cls: document.querySelector('.board')?.className || '', tiles: document.querySelectorAll('.tile').length })`
+        )
+    );
+    assert(
+        'phone board falls back to stacked tiles',
+        mobileGame && /board--stack/.test(mobileBoard.cls) && mobileBoard.tiles === 32,
+        JSON.stringify(mobileBoard)
+    );
+    noOverflow('Game 390');
+
+    // 1 + 1 = 2 lands on Chance, which resolves offline with no AI call.
+    evalJs('Math.random = () => 0.05; "seeded"');
+    ab(['click', '#rollBtn']);
+    const outcomeReady = waitForSelector('[data-action="continue"]', 5000);
+    assert('phone roll resolves the landed space', outcomeReady, 'outcome card did not appear');
+    if (outcomeReady) {
+        ab(['click', '[data-action="continue"]']);
+        ab(['wait', 500]);
+    }
+    const mobileTurn = evalJs('document.querySelector(".subbar-turn")?.innerText || ""');
+    assert('phone turn passes to the next player', /Player 2/.test(mobileTurn), mobileTurn);
+    noOverflow('Game 390 after turn');
+}
+
+ab(['set', 'viewport', '360', '800']);
+ab(['wait', 400]);
+noOverflow('Game 360');
+
+const endMobile = clickButton('End game');
+if (endMobile === 'ok' && waitForSelector('[role="alertdialog"]', 2500)) {
+    ab(['click', '.modal-actions .btn-danger']);
+    ab(['wait', 500]);
+}
+noOverflow('Home 360');
+
+clickButton('Create');
+waitForSelector('#maker-title', 3000);
+noOverflow('Maker 360');
+
+clickButton('Learn');
+waitForSelector('.doc-body h1', 4000);
+noOverflow('Docs 360');
+
+clickButton('Settings');
+ab(['wait', 500]);
+noOverflow('Settings 360');
+
+// -- 9. Console error scan ----------------------------------------------------
+console.log('[9] Console error scan');
+const consoleOut = ab(['console']);
 const errorLines = consoleOut
     .split('\n')
-    .filter((l) => /\[error\]/i.test(l))
-    .filter((l) => !/Loading may be slow/i.test(l));
+    .filter((line) => /\[error\]/i.test(line))
+    .filter(
+        (line) =>
+            !/Community Gateway|API call failed|Failed to generate dynamic scenario|Initial AI connection test failed|Loading may be slow/i.test(
+                line
+            )
+    );
 assert(
-    'no console errors during the run',
+    'no unexpected console errors during the run',
     errorLines.length === 0,
     `${errorLines.length} console error(s):\n      ${errorLines.slice(0, 5).join('\n      ')}`
+);
+
+let pageErrors = '';
+try {
+    pageErrors = ab(['errors']);
+} catch {
+    /* older agent-browser may lack errors subcommand */
+}
+const unexpectedPageErrors = pageErrors
+    .split('\n')
+    .filter((line) => line.trim() && !/no page errors/i.test(line) && /Error|TypeError|ReferenceError/i.test(line));
+assert(
+    'no uncaught page errors during the run',
+    unexpectedPageErrors.length === 0,
+    unexpectedPageErrors.slice(0, 5).join('\n')
 );
 
 // ---------------------------------------------------------------------------

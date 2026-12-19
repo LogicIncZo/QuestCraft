@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import DocContent from '../components/DocContent';
-import ChatDrawer from '../components/ChatDrawer';
+import AiDrawer from '../components/AiDrawer';
 import { ConfirmDialogProvider } from '../components/ConfirmDialog';
 import type { QuestConfig } from '../types';
 
@@ -68,16 +68,42 @@ vi.mock('../services/settingsService', () => ({
     settingsService: {
         getAiSettings: vi.fn(() => ({ providerId: 'gemini' })),
     },
+    SETTINGS_UPDATED_EVENT: 'settingsupdated',
+    PROVIDER_CONFIGS: {
+        gemini: { name: 'Google Gemini' },
+    },
+}));
+
+vi.mock('../services/aiConnectivityService', () => ({
+    aiConnectivityService: {
+        isConnected: vi.fn(() => true),
+    },
+    CONNECTIVITY_UPDATED_EVENT: 'connectivityupdated',
+}));
+
+vi.mock('../services/statsService', () => ({
+    statsService: {
+        getTokenUsage: vi.fn(() => ({ used: 0, limit: 1000 })),
+    },
+    STATS_UPDATED_EVENT: 'statsupdated',
+}));
+
+vi.mock('../services/auditLogService', () => ({
+    auditLogService: {
+        getLogs: vi.fn(() => []),
+    },
+    AUDIT_LOG_UPDATED_EVENT: 'auditlogupdated',
 }));
 
 const baseQuest = {
     id: 'q1',
     name: { en: 'Test Quest' },
     description: { en: 'A quest' },
-    board: { size: 8 },
+    board: { size: 8, locations: [] },
+    resources: [],
 } as unknown as QuestConfig;
 
-describe('ChatDrawer XSS (issue #57)', () => {
+describe('AiDrawer XSS (issue #57)', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
         (window as any).__pwned = false;
@@ -97,18 +123,20 @@ describe('ChatDrawer XSS (issue #57)', () => {
         const user = userEvent.setup();
         render(
             <ConfirmDialogProvider>
-                <ChatDrawer
-                    show={true}
+                <AiDrawer
+                    open={true}
                     onClose={() => {}}
                     page="game"
                     questConfig={baseQuest}
                     draftQuest={null}
                     onApplyQuestUpdate={() => {}}
+                    onOpenSettings={() => {}}
                 />
             </ConfirmDialogProvider>
         );
 
-        const input = await screen.findByRole('textbox');
+        await user.click(screen.getByRole('button', { name: /Open chat/i }));
+        const input = await screen.findByRole('textbox', { name: /Message the assistant/i });
         await user.type(input, 'hello');
         await user.keyboard('{Enter}');
 

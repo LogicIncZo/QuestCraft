@@ -1,10 +1,7 @@
 import React, { Suspense, lazy, useState, useCallback, useEffect, useRef } from 'react';
-import type { QuestConfig, AppStats, Page, LoadedQuest, AiProviderSettings } from './types';
-import { statsService, STATS_UPDATED_EVENT } from './services/statsService';
-import {
-    aiConnectivityService,
-    CONNECTIVITY_UPDATED_EVENT,
-} from './services/aiConnectivityService';
+import type { QuestConfig, Page, LoadedQuest, TableGameData } from './types';
+import { statsService } from './services/statsService';
+import { aiConnectivityService } from './services/aiConnectivityService';
 import {
     settingsService,
     SETTINGS_UPDATED_EVENT,
@@ -13,47 +10,42 @@ import {
 import { testConnection } from './services/aiService';
 import { gameStateService } from './services/gameStateService';
 import { DEFAULT_QUEST_PATHS } from './constants';
-import Drawer from './components/Drawer';
-import SettingsPage from './components/SettingsDrawer';
-import StatusBar from './components/StatusBar';
-import WelcomeScreen from './components/WelcomeScreen';
+import HomePage from './components/HomePage';
+import SetupScreen from './components/SetupScreen';
+import SettingsScreen from './components/SettingsScreen';
+import AiDrawer from './components/AiDrawer';
+import InfoDialog from './components/InfoDialog';
+import { Icon, IconSprite } from './components/Icon';
+import { getLocalizedString } from './utils/localization';
+import { fetchJsonAsset } from './utils/staticAssets';
+import { useTranslation } from './services/i18n';
+import { logger } from './services/logger';
+import { createTableGame } from './utils/tableGame';
+import type { PlayerConfig } from './utils/tableGame';
+import { questKey as questKeyFor } from './utils/table';
+import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDialog';
+
 const GamePage = lazy(() => import('./components/GamePage'));
 const QuestMakerPage = lazy(() => import('./components/QuestMakerWizard'));
 const DocsPage = lazy(() => import('./components/DocsPage'));
-import Header from './components/Header';
-import HamburgerMenu from './components/HamburgerMenu';
-import AIAuditLogDrawer from './components/AIAuditLogDrawer';
-import ChatDrawer from './components/ChatDrawer';
-import HomePage from './components/HomePage';
-import { getLocalizedString } from './utils/localization';
-import { fetchJsonAsset } from './utils/staticAssets';
-import { sanitizeHtml } from './utils/sanitizeHtml';
-import { useTranslation } from './services/i18n';
-import { logger } from './services/logger';
-import {
-    ConfirmDialogProvider,
-    useConfirmDialog,
-} from './components/ConfirmDialog';
 
 const CUSTOM_QUESTS_STORAGE_KEY = 'questcraft-custom-quests';
-const ACTIVE_QUEST_CONFIG_KEY = 'questcraft-active-quest';
 const CURRENT_PAGE_KEY = 'questcraft-current-page';
+
+type AppScreen = 'home' | 'setup' | 'game' | 'maker' | 'docs' | 'settings';
 
 // Hash routing (issue #94): page is mirrored in the URL so refresh/deep-link
 // lands on the same screen and the browser back button works.
-const HASH_PAGES = ['home', 'welcome', 'docs', 'maker', 'settings'] as const;
+const HASH_PAGES = ['home', 'docs', 'maker', 'settings'] as const;
 type HashPage = (typeof HASH_PAGES)[number];
 
 const pageFromHash = (): HashPage | null => {
     const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0];
     const candidate = raw as HashPage;
-    return candidate && (HASH_PAGES as readonly string[]).includes(candidate)
-        ? candidate
-        : null;
+    return candidate && (HASH_PAGES as readonly string[]).includes(candidate) ? candidate : null;
 };
 
-const hashForPage = (target: HashPage): string =>
-    target === 'home' ? '#' : `#/${target}`;
+const hashForPage = (target: HashPage): string => (target === 'home' ? '#' : `#/${target}`);
 
 // Check environment variable to disable maker mode
 const isMakerModeEnabled = process.env.MAKER_MODE_DISABLED !== 'true';
@@ -76,40 +68,69 @@ const saveCustomQuestsToStorage = (quests: QuestConfig[]) => {
     }
 };
 
+const loadSavedTable = (): TableGameData | null => {
+    try {
+        const state = gameStateService.load();
+        const table = state?.table;
+        if (!table || !Array.isArray(table.players) || !table.questConfig) return null;
+        if (table.phase === 'over') return null;
+        return table;
+    } catch (error) {
+        console.warn('Could not read saved game', error);
+        return null;
+    }
+};
+
 const AppShell: React.FC = () => {
     const { t } = useTranslation();
     const confirm = useConfirmDialog();
-    const [page, setPage] = useState<Page>('home');
-    const [questConfig, setQuestConfig] = useState<QuestConfig | null>(null);
+    const [page, setPage] = useState<AppScreen>('home');
+    const [activeQuest, setActiveQuest] = useState<{ config: QuestConfig; key: string } | null>(
+        null
+    );
+    const [gameData, setGameData] = useState<TableGameData | null>(null);
+    const [savedGame, setSavedGame] = useState<TableGameData | null>(null);
     const [draftQuestForChat, setDraftQuestForChat] = useState<QuestConfig | null>(null);
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [openDrawerContent, setOpenDrawerContent] = useState<{
-        title: string;
-        content: string;
-    } | null>(null);
     const [customQuests, setCustomQuests] = useState<QuestConfig[]>([]);
     const [defaultQuests, setDefaultQuests] = useState<LoadedQuest[]>([]);
-    const [appStats, setAppStats] = useState<AppStats>(statsService.getStats());
-    const [aiSettings, setAiSettings] = useState<AiProviderSettings>(
-        settingsService.getAiSettings()
-    );
-    const [isAiConnected, setIsAiConnected] = useState(aiConnectivityService.isConnected());
-    const [showAuditLog, setShowAuditLog] = useState(false);
-    const [showChat, setShowChat] = useState(false);
-    const mainRef = useRef<HTMLElement>(null);
+    const [aiSettings, setAiSettings] = useState(() => settingsService.getAiSettings());
+    const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+    const [infoDialog, setInfoDialog] = useState<'Rules' | 'About' | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
+    const toastTimer = useRef<number | null>(null);
+    const pageRef = useRef<AppScreen>(page);
+    pageRef.current = page;
 
-    // Reset the content scroll position whenever the page changes
+    const showToast = useCallback((message: string) => {
+        setToast(message);
+        if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+        toastTimer.current = window.setTimeout(() => {
+            setToast(null);
+            toastTimer.current = null;
+        }, 2800);
+    }, []);
+
     useEffect(() => {
-        mainRef.current?.scrollTo?.({ top: 0 });
+        return () => {
+            if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        document.body.dataset.screen = page === 'home' ? 'library' : page;
     }, [page]);
 
     useEffect(() => {
         // Load state from localStorage on initial mount
-        const savedPage = localStorage.getItem(CURRENT_PAGE_KEY) as Page | null;
-        const savedQuestJson = localStorage.getItem(ACTIVE_QUEST_CONFIG_KEY);
-        const savedQuestConfig = savedQuestJson ? JSON.parse(savedQuestJson) : null;
+        let savedPage: string | null = null;
+        try {
+            savedPage = localStorage.getItem(CURRENT_PAGE_KEY);
+        } catch {
+            savedPage = null;
+        }
 
         setCustomQuests(getCustomQuestsFromStorage());
+        setSavedGame(loadSavedTable());
 
         const loadDefaultQuests = async () => {
             try {
@@ -122,9 +143,7 @@ const AppShell: React.FC = () => {
 
                 const loadedQuests = questsResults
                     .map((result) => {
-                        if (result.status === 'fulfilled') {
-                            return result.value;
-                        }
+                        if (result.status === 'fulfilled') return result.value;
                         console.error(
                             `Skipping default quest that failed to load:`,
                             result.reason instanceof Error ? result.reason.message : result.reason
@@ -142,7 +161,6 @@ const AppShell: React.FC = () => {
 
         const hashPage = pageFromHash();
 
-        // Test connection on mount to set initial status
         const testInitialConnection = async () => {
             try {
                 const currentSettings = settingsService.getAiSettings();
@@ -155,44 +173,42 @@ const AppShell: React.FC = () => {
         };
         testInitialConnection();
 
-        if (savedQuestConfig) {
-            setQuestConfig(savedQuestConfig);
-            // If a game is active, always go to the game page
-            setPage('game');
-        } else if (hashPage) {
-            setPage(hashPage);
-        } else if (savedPage) {
-            setPage(savedPage);
+        if (hashPage) {
+            setPage(hashPage === 'maker' && !isMakerModeEnabled ? 'home' : hashPage);
+        } else if (
+            savedPage &&
+            (savedPage === 'docs' || savedPage === 'settings' || savedPage === 'home' ||
+                (savedPage === 'maker' && isMakerModeEnabled))
+        ) {
+            setPage(savedPage as AppScreen);
         } else {
-            setPage('home'); // Default to the home page
+            setPage('home');
         }
 
-        // Add event listeners
-        const handleStatsUpdate = () => setAppStats(statsService.getStats());
-        const handleConnectivityUpdate = () =>
-            setIsAiConnected(aiConnectivityService.isConnected());
         const handleSettingsUpdate = () => setAiSettings(settingsService.getAiSettings());
 
-        window.addEventListener(STATS_UPDATED_EVENT, handleStatsUpdate);
-        window.addEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
         window.addEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
         const handleHashChange = () => {
             const p = pageFromHash();
-            if (p && page !== 'game') setPage(p);
+            if (!p) return;
+            if (pageRef.current === 'game' || pageRef.current === 'setup') return;
+            if (p === 'maker' && !isMakerModeEnabled) return;
+            setPage(p);
         };
         window.addEventListener('hashchange', handleHashChange);
         return () => {
-            window.removeEventListener(STATS_UPDATED_EVENT, handleStatsUpdate);
-            window.removeEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
             window.removeEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
             window.removeEventListener('hashchange', handleHashChange);
         };
     }, []);
 
     useEffect(() => {
-        // Persist page state, but don't save 'game' page to avoid getting stuck
-        if (page !== 'game') {
-            localStorage.setItem(CURRENT_PAGE_KEY, page);
+        if (page !== 'game' && page !== 'setup') {
+            try {
+                localStorage.setItem(CURRENT_PAGE_KEY, page);
+            } catch {
+                // ignore storage failures
+            }
         }
     }, [page]);
 
@@ -206,194 +222,231 @@ const AppShell: React.FC = () => {
         return () => clearInterval(timerId);
     }, [page]);
 
+    const clearGameSession = useCallback(() => {
+        gameStateService.clear();
+        setGameData(null);
+        setActiveQuest(null);
+        setSavedGame(null);
+    }, []);
+
     const handleExitGameWithConfirm = useCallback(async () => {
         const confirmed = await confirm({
+            title: 'End this game?',
             message: t('confirmEndGame'),
             confirmLabel: t('endGame'),
         });
-        setIsMenuOpen(false); // Always close menu if action originated from there
-
         if (confirmed) {
-            setQuestConfig(null);
-            gameStateService.clear();
-            localStorage.removeItem(ACTIVE_QUEST_CONFIG_KEY);
+            clearGameSession();
             setPage('home');
+            window.history.pushState(null, '', '#');
         }
-    }, [confirm, t]);
+    }, [confirm, t, clearGameSession]);
 
     const handleExitGameImmediate = useCallback(() => {
-        // For failsafe exits where no confirmation is needed
-        setQuestConfig(null);
-        gameStateService.clear();
-        localStorage.removeItem(ACTIVE_QUEST_CONFIG_KEY);
+        clearGameSession();
         setPage('home');
         window.history.pushState(null, '', '#');
-    }, []);
+    }, [clearGameSession]);
 
     const handleNavigate = useCallback(
-        async (targetPage: Page) => {
-            if (targetPage === 'maker' && !isMakerModeEnabled) return;
+        async (target: AppScreen | Page) => {
+            const next = target === 'welcome' ? 'home' : (target as AppScreen);
+            if (next === 'maker' && !isMakerModeEnabled) return;
 
-            if (page === 'game' && (targetPage === 'home' || targetPage === 'welcome')) {
+            if (page === 'game') {
+                if (next === 'game') return;
+                // Always confirm when leaving an in-progress game.
                 await handleExitGameWithConfirm();
                 return;
             }
-            if (page === 'maker' && targetPage !== 'maker') {
+            if (page === 'setup' && next !== 'setup' && next !== 'game') {
+                setActiveQuest(null);
+            }
+            if (page === 'maker' && next !== 'maker') {
                 const confirmed =
                     !draftQuestForChat ||
                     (await confirm({
+                        title: 'Leave the Quest Maker?',
                         message:
                             'You have an unsaved quest draft. Are you sure you want to leave the Quest Maker? Your draft will be lost.',
+                        confirmLabel: 'Leave maker',
                     }));
-                if (!confirmed) {
-                    setIsMenuOpen(false);
-                    return;
-                }
-                setDraftQuestForChat(null); // Clear draft context when leaving maker
+                if (!confirmed) return;
+                setDraftQuestForChat(null);
             }
-            logger.info(`[App] Navigating from page "${page}" to "${targetPage}"`);
-            setPage(targetPage);
-            setIsMenuOpen(false);
-            if (targetPage !== 'game') {
-                window.history.pushState(null, '', hashForPage(targetPage as HashPage));
+            logger.info(`[App] Navigating from page "${page}" to "${next}"`);
+            if (next === 'home' || next === 'docs' || next === 'maker' || next === 'settings') {
+                setSavedGame(loadSavedTable());
+                window.history.pushState(null, '', hashForPage(next));
+                setPage(next);
             }
         },
         [page, draftQuestForChat, handleExitGameWithConfirm, confirm]
     );
 
+    const handleOpenQuest = useCallback((config: QuestConfig, key: string) => {
+        setActiveQuest({ config, key });
+        setSavedGame(loadSavedTable());
+        setDraftQuestForChat(null);
+        setPage('setup');
+        window.history.pushState(null, '', '#');
+    }, []);
+
+    const handleStartGame = useCallback(
+        (configs: PlayerConfig[]) => {
+            if (!activeQuest) return;
+            const next = createTableGame(activeQuest.config, activeQuest.key, configs);
+            setGameData(next);
+            setPage('game');
+            window.history.pushState(null, '', '#');
+        },
+        [activeQuest]
+    );
+
+    const handleResume = useCallback(() => {
+        const table = loadSavedTable();
+        if (!table) {
+            setSavedGame(null);
+            showToast('No saved game found');
+            return;
+        }
+        setActiveQuest({
+            config: table.questConfig,
+            key: table.questKey || questKeyFor(table.questConfig),
+        });
+        setGameData(table);
+        setPage('game');
+        window.history.pushState(null, '', '#');
+    }, [showToast]);
+
+    const saveCustom = useCallback((config: QuestConfig) => {
+        const newQuests = getCustomQuestsFromStorage();
+        const questName = getLocalizedString(config.name, 'en');
+        const existingIndex = newQuests.findIndex(
+            (q) => getLocalizedString(q.name, 'en') === questName
+        );
+        if (existingIndex > -1) {
+            newQuests[existingIndex] = config;
+        } else {
+            newQuests.push(config);
+        }
+        saveCustomQuestsToStorage(newQuests);
+        setCustomQuests(newQuests);
+    }, []);
+
     const handleLoadQuest = useCallback(
         (config: QuestConfig, fromUserAction: boolean = false) => {
             logger.info(`[App] Loading quest: "${getLocalizedString(config.name, 'en')}"`);
             if (fromUserAction && isMakerModeEnabled) {
-                const newQuests = getCustomQuestsFromStorage();
-                const questName = getLocalizedString(config.name, 'en');
-                const existingIndex = newQuests.findIndex(
-                    (q) => getLocalizedString(q.name, 'en') === questName
-                );
-                if (existingIndex > -1) {
-                    newQuests[existingIndex] = config;
-                } else {
-                    newQuests.push(config);
-                }
-                saveCustomQuestsToStorage(newQuests);
-                setCustomQuests(newQuests);
+                saveCustom(config);
             }
-            setDraftQuestForChat(null); // Clear draft when loading a quest
-            setQuestConfig(config);
-            localStorage.setItem(ACTIVE_QUEST_CONFIG_KEY, JSON.stringify(config));
-            gameStateService.clear(); // Clear any previous game's state
-            handleNavigate('game');
+            setDraftQuestForChat(null);
+            gameStateService.clear();
+            setSavedGame(null);
+            setActiveQuest({
+                config,
+                key: isMakerModeEnabled && fromUserAction
+                    ? `custom:${config.name.en || Object.values(config.name)[0] || 'quest'}`
+                    : questKeyFor(config),
+            });
+            setPage('setup');
+            window.history.pushState(null, '', '#');
         },
-        [isMakerModeEnabled, handleNavigate]
+        [saveCustom]
     );
 
-    const handleDeleteQuest = async (questName: string) => {
-        if (
-            isMakerModeEnabled &&
-            (await confirm({
+    const handleDeleteQuest = useCallback(
+        async (questName: string) => {
+            if (!isMakerModeEnabled) return;
+            const confirmed = await confirm({
+                title: 'Delete this quest?',
                 message: `Are you sure you want to delete the quest "${questName}"? This cannot be undone.`,
-            }))
-        ) {
-            const newQuests = customQuests.filter(
-                (q) => getLocalizedString(q.name, 'en') !== questName
-            );
-            saveCustomQuestsToStorage(newQuests);
-            setCustomQuests(newQuests);
-        }
-    };
+                confirmLabel: 'Delete quest',
+            });
+            if (confirmed) {
+                const newQuests = customQuests.filter(
+                    (q) => getLocalizedString(q.name, 'en') !== questName
+                );
+                saveCustomQuestsToStorage(newQuests);
+                setCustomQuests(newQuests);
+                showToast(`Deleted “${questName}”`);
+            }
+        },
+        [confirm, customQuests, showToast]
+    );
 
     const handleEditQuest = useCallback(
         (config: QuestConfig) => {
             logger.info(`[App] Editing quest: "${getLocalizedString(config.name, 'en')}"`);
             setDraftQuestForChat(config);
-            handleNavigate('maker');
+            window.history.pushState(null, '', hashForPage('maker'));
+            setPage('maker');
         },
-        [handleNavigate]
+        []
     );
-
-    const handleResetStats = useCallback(async () => {
-        if (await confirm({ message: t('resetStatsConfirmation'), confirmLabel: t('resetStats') })) {
-            statsService.resetStats();
-            // Force a state update to ensure UI reflects the change immediately
-            setAppStats(statsService.getStats());
-        }
-    }, [confirm, t]);
 
     const handleApplyQuestUpdate = useCallback((updatedConfig: QuestConfig) => {
         setDraftQuestForChat(updatedConfig);
     }, []);
 
-    const renderPage = () => {
-        switch (page) {
-            case 'game':
-                if (!questConfig) {
-                    handleExitGameImmediate();
-                    return null;
-                }
-                return (
-                    <Suspense fallback={<PageLoadingFallback />}>
-                        <GamePage
-                            questConfig={questConfig}
-                            onExit={handleExitGameImmediate}
-                            onOpenFooterDrawer={setOpenDrawerContent}
-                        />
-                    </Suspense>
-                );
-            case 'maker':
-                if (!isMakerModeEnabled) {
-                    return (
-                        <HomePage
-                            onNavigate={handleNavigate}
-                            isMakerModeEnabled={isMakerModeEnabled}
-                        />
-                    );
-                }
-                return (
-                    <Suspense fallback={<PageLoadingFallback />}>
-                        <QuestMakerPage
-                            draftQuest={draftQuestForChat}
-                            onLoadQuest={(config) => handleLoadQuest(config, true)}
-                            onDraftUpdate={setDraftQuestForChat}
-                        />
-                    </Suspense>
-                );
-            case 'docs':
-                return (
-                    <Suspense fallback={<PageLoadingFallback />}>
-                        <DocsPage />
-                    </Suspense>
-                );
-            case 'settings':
-                return (
-                    <SettingsPage
-                        customQuests={customQuests}
-                        defaultQuests={defaultQuests}
-                        onDeleteQuest={handleDeleteQuest}
-                        onEditQuest={handleEditQuest}
-                        onOpenAuditLog={() => setShowAuditLog(true)}
-                        onResetStats={handleResetStats}
-                        isMakerModeEnabled={isMakerModeEnabled}
-                    />
-                );
-            case 'welcome':
-                return (
-                    <WelcomeScreen
-                        customQuests={customQuests}
-                        defaultQuests={defaultQuests}
-                        onLoadQuest={handleLoadQuest}
-                        isMakerModeEnabled={isMakerModeEnabled}
-                    />
-                );
-            case 'home':
-            default:
-                return (
-                    <HomePage onNavigate={handleNavigate} isMakerModeEnabled={isMakerModeEnabled} />
-                );
-        }
-    };
+    const modelDisplayName =
+        aiSettings.providerId === 'community'
+            ? 'Community'
+            : aiSettings.model ||
+              PROVIDER_CONFIGS[aiSettings.providerId]?.name ||
+              'AI';
+
+    const navKey: HashPage =
+        page === 'home' || page === 'setup' || page === 'game' ? 'home' : page;
+
+    const NavButtons: React.FC<{ className: string; withIcons?: boolean }> = ({
+        className,
+        withIcons,
+    }) => (
+        <nav className={className} aria-label={withIcons ? 'Primary mobile' : 'Primary'}>
+            <button
+                type="button"
+                className={navKey === 'home' ? 'active' : undefined}
+                aria-current={navKey === 'home' ? 'page' : undefined}
+                onClick={() => handleNavigate('home')}
+            >
+                {withIcons && <Icon name="play" />}
+                <span>Play</span>
+            </button>
+            {isMakerModeEnabled && (
+                <button
+                    type="button"
+                    className={navKey === 'maker' ? 'active' : undefined}
+                    aria-current={navKey === 'maker' ? 'page' : undefined}
+                    onClick={() => handleNavigate('maker')}
+                >
+                    {withIcons && <Icon name="edit" />}
+                    <span>Create</span>
+                </button>
+            )}
+            <button
+                type="button"
+                className={navKey === 'docs' ? 'active' : undefined}
+                aria-current={navKey === 'docs' ? 'page' : undefined}
+                onClick={() => handleNavigate('docs')}
+            >
+                {withIcons && <Icon name="book" />}
+                <span>Learn</span>
+            </button>
+            <button
+                type="button"
+                className={navKey === 'settings' ? 'active' : undefined}
+                aria-current={navKey === 'settings' ? 'page' : undefined}
+                onClick={() => handleNavigate('settings')}
+            >
+                {withIcons && <Icon name="gear" />}
+                <span>Settings</span>
+            </button>
+        </nav>
+    );
 
     const PageLoadingFallback = () => (
-        <div className="flex h-full w-full items-center justify-center bg-felt-900">
+        <div className="flex h-full w-full items-center justify-center">
             <div
                 className="h-10 w-10 animate-spin rounded-full border-4 border-felt-600 border-t-brass"
                 role="status"
@@ -402,63 +455,284 @@ const AppShell: React.FC = () => {
         </div>
     );
 
-    const modelDisplayName =
-        aiSettings.providerId === 'community' ? PROVIDER_CONFIGS.community.name : aiSettings.model;
+    const renderScreen = () => {
+        switch (page) {
+            case 'setup':
+                if (!activeQuest) {
+                    return (
+                        <HomePage
+                            defaultQuests={defaultQuests}
+                            customQuests={customQuests}
+                            savedGame={savedGame}
+                            onOpenQuest={handleOpenQuest}
+                            onResume={handleResume}
+                            onNavigate={handleNavigate}
+                            onImportQuest={saveCustom}
+                            isMakerModeEnabled={isMakerModeEnabled}
+                            onToast={showToast}
+                        />
+                    );
+                }
+                return (
+                    <SetupScreen
+                        quest={activeQuest.config}
+                        questKey={activeQuest.key}
+                        onBack={handleExitGameImmediate}
+                        onStart={handleStartGame}
+                        onOpenInfo={(section) => setInfoDialog(section)}
+                    />
+                );
+            case 'game':
+                if (!gameData || !activeQuest) {
+                    return (
+                        <HomePage
+                            defaultQuests={defaultQuests}
+                            customQuests={customQuests}
+                            savedGame={savedGame}
+                            onOpenQuest={handleOpenQuest}
+                            onResume={handleResume}
+                            onNavigate={handleNavigate}
+                            onImportQuest={saveCustom}
+                            isMakerModeEnabled={isMakerModeEnabled}
+                            onToast={showToast}
+                        />
+                    );
+                }
+                return (
+                    <Suspense fallback={<PageLoadingFallback />}>
+                        <GamePage initialData={gameData} onExit={handleExitGameImmediate} />
+                    </Suspense>
+                );
+            case 'maker':
+                if (!isMakerModeEnabled) {
+                    return (
+                        <HomePage
+                            defaultQuests={defaultQuests}
+                            customQuests={customQuests}
+                            savedGame={savedGame}
+                            onOpenQuest={handleOpenQuest}
+                            onResume={handleResume}
+                            onNavigate={handleNavigate}
+                            onImportQuest={saveCustom}
+                            isMakerModeEnabled={isMakerModeEnabled}
+                            onToast={showToast}
+                        />
+                    );
+                }
+                return (
+                    <section className="screen active" id="screen-maker" aria-labelledby="maker-title">
+                        <Suspense fallback={<PageLoadingFallback />}>
+                            <QuestMakerPage
+                                draftQuest={draftQuestForChat}
+                                onLoadQuest={(config) => handleLoadQuest(config, true)}
+                                onDraftUpdate={setDraftQuestForChat}
+                                onSaveDraft={saveCustom}
+                                onToast={showToast}
+                            />
+                        </Suspense>
+                    </section>
+                );
+            case 'docs':
+                return (
+                    <section className="screen active" id="screen-docs" aria-label="Learn">
+                        <Suspense fallback={<PageLoadingFallback />}>
+                            <DocsPage />
+                        </Suspense>
+                    </section>
+                );
+            case 'settings':
+                return (
+                    <section
+                        className="screen active"
+                        id="screen-settings"
+                        aria-labelledby="settings-title"
+                    >
+                        <SettingsScreen
+                            customQuests={customQuests}
+                            defaultQuests={defaultQuests}
+                            onDeleteQuest={handleDeleteQuest}
+                            onEditQuest={handleEditQuest}
+                            onNavigateHome={() => handleNavigate('home')}
+                            onToast={showToast}
+                            isMakerModeEnabled={isMakerModeEnabled}
+                        />
+                    </section>
+                );
+            case 'home':
+            default:
+                return (
+                    <HomePage
+                        defaultQuests={defaultQuests}
+                        customQuests={customQuests}
+                        savedGame={savedGame}
+                        onOpenQuest={handleOpenQuest}
+                        onResume={handleResume}
+                        onNavigate={handleNavigate}
+                        onImportQuest={saveCustom}
+                        isMakerModeEnabled={isMakerModeEnabled}
+                        onToast={showToast}
+                    />
+                );
+        }
+    };
 
     return (
-        <div className="flex h-screen bg-felt-900 text-paper font-sans antialiased">
-            <HamburgerMenu
-                isOpen={isMenuOpen}
-                onClose={() => setIsMenuOpen(false)}
-                onNavigate={handleNavigate}
-                currentPage={page}
-                isMakerModeEnabled={isMakerModeEnabled}
-            />
-            <div className="flex-1 flex flex-col overflow-hidden">
-                <Header
-                    onMenuClick={() => setIsMenuOpen(true)}
-                    isMenuOpen={isMenuOpen}
-                    page={page}
-                    questConfig={questConfig}
-                    onExitGame={handleExitGameWithConfirm}
-                    onOpenFooterDrawer={setOpenDrawerContent}
-                    onNavigate={handleNavigate}
-                />
-                <main ref={mainRef} className="flex-1 overflow-y-auto">
-                    {renderPage()}
-                </main>
-                <StatusBar
-                    stats={appStats}
-                    modelName={modelDisplayName}
-                    isAiConnected={isAiConnected}
-                    onNavigateToSettings={() => handleNavigate('settings')}
-                    onOpenAuditLog={() => setShowAuditLog(true)}
-                    onOpenChat={() => setShowChat(true)}
-                />
-            </div>
-            <Drawer
-                show={!!openDrawerContent}
-                title={openDrawerContent?.title || ''}
-                onClose={() => setOpenDrawerContent(null)}
-            >
-                {() => (
-                    <div
-                        dangerouslySetInnerHTML={{
-                            __html: sanitizeHtml(openDrawerContent?.content || ''),
-                        }}
-                    />
+        <>
+            <IconSprite />
+            <div className="app">
+                <header className="topbar">
+                    <button
+                        className="brand"
+                        type="button"
+                        aria-label="QuestCraft home"
+                        onClick={() => handleNavigate('home')}
+                    >
+                        <span className="brand-mark" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                            <span />
+                        </span>
+                        <span>QuestCraft</span>
+                    </button>
+                    {isMakerModeEnabled ? (
+                        <NavButtons className="mainnav" />
+                    ) : (
+                        <nav className="mainnav" aria-label="Primary">
+                            <button
+                                type="button"
+                                className={navKey === 'home' ? 'active' : undefined}
+                                aria-current={navKey === 'home' ? 'page' : undefined}
+                                onClick={() => handleNavigate('home')}
+                            >
+                                Play
+                            </button>
+                            <button
+                                type="button"
+                                className={navKey === 'docs' ? 'active' : undefined}
+                                aria-current={navKey === 'docs' ? 'page' : undefined}
+                                onClick={() => handleNavigate('docs')}
+                            >
+                                Learn
+                            </button>
+                            <button
+                                type="button"
+                                className={navKey === 'settings' ? 'active' : undefined}
+                                aria-current={navKey === 'settings' ? 'page' : undefined}
+                                onClick={() => handleNavigate('settings')}
+                            >
+                                Settings
+                            </button>
+                        </nav>
+                    )}
+                    <div className="topbar-right">
+                        {page === 'game' && (
+                            <div className="game-actions">
+                                <button
+                                    className="top-text-btn"
+                                    type="button"
+                                    onClick={() => setInfoDialog('Rules')}
+                                >
+                                    Rules
+                                </button>
+                                <button
+                                    className="top-text-btn"
+                                    type="button"
+                                    onClick={() => setInfoDialog('About')}
+                                >
+                                    About
+                                </button>
+                            </div>
+                        )}
+                        <button
+                            className="ai-chip"
+                            id="aiToggle"
+                            type="button"
+                            aria-label="Open AI panel"
+                            aria-controls="aiDrawer"
+                            aria-expanded={aiDrawerOpen}
+                            onClick={() => setAiDrawerOpen((open) => !open)}
+                        >
+                            <span className="status-dot" aria-hidden="true" />
+                            <span className="ai-chip-label">AI</span>
+                            <span className="ai-chip-model">{modelDisplayName}</span>
+                        </button>
+                        {page === 'game' && (
+                            <button
+                                className="btn-endgame"
+                                id="endGameBtn"
+                                type="button"
+                                onClick={handleExitGameWithConfirm}
+                            >
+                                End game
+                            </button>
+                        )}
+                    </div>
+                </header>
+
+                <div className="screen-host">{renderScreen()}</div>
+
+                {isMakerModeEnabled ? (
+                    <NavButtons className="mobile-nav" withIcons />
+                ) : (
+                    <nav className="mobile-nav" aria-label="Primary mobile">
+                        <button
+                            type="button"
+                            className={navKey === 'home' ? 'active' : undefined}
+                            aria-current={navKey === 'home' ? 'page' : undefined}
+                            onClick={() => handleNavigate('home')}
+                        >
+                            <Icon name="play" />
+                            <span>Play</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={navKey === 'docs' ? 'active' : undefined}
+                            aria-current={navKey === 'docs' ? 'page' : undefined}
+                            onClick={() => handleNavigate('docs')}
+                        >
+                            <Icon name="book" />
+                            <span>Learn</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={navKey === 'settings' ? 'active' : undefined}
+                            aria-current={navKey === 'settings' ? 'page' : undefined}
+                            onClick={() => handleNavigate('settings')}
+                        >
+                            <Icon name="gear" />
+                            <span>Settings</span>
+                        </button>
+                    </nav>
                 )}
-            </Drawer>
-            <AIAuditLogDrawer show={showAuditLog} onClose={() => setShowAuditLog(false)} />
-            <ChatDrawer
-                show={showChat}
-                onClose={() => setShowChat(false)}
-                page={page}
-                questConfig={questConfig}
+            </div>
+
+            <AiDrawer
+                open={aiDrawerOpen}
+                onClose={() => setAiDrawerOpen(false)}
+                page={page as Page}
+                questConfig={activeQuest?.config || null}
                 draftQuest={draftQuestForChat}
                 onApplyQuestUpdate={handleApplyQuestUpdate}
+                onOpenSettings={() => handleNavigate('settings')}
             />
-        </div>
+
+            {infoDialog && (
+                <InfoDialog
+                    quest={
+                        activeQuest?.config ||
+                        gameData?.questConfig ||
+                        null
+                    }
+                    section={infoDialog}
+                    onClose={() => setInfoDialog(null)}
+                />
+            )}
+
+            <div className="toast" id="toast" role="status" aria-live="polite" hidden={!toast}>
+                {toast || ''}
+            </div>
+        </>
     );
 };
 

@@ -29,16 +29,18 @@ const ConfirmDialog: React.FC<{
 
     return (
         <div
-            className={`fixed inset-0 z-[60] flex items-center justify-center p-4 transition-opacity duration-300 ease-in-out ${
-                visible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
+            className="modal-backdrop"
+            style={{
+                opacity: visible ? 1 : 0,
+                transition: 'opacity 0.2s ease',
+            }}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={options.title ? TITLE_ID : MESSAGE_ID}
             aria-describedby={MESSAGE_ID}
         >
             <div
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                className="absolute inset-0"
                 onClick={() => onSettle(false)}
                 aria-hidden="true"
             />
@@ -46,36 +48,41 @@ const ConfirmDialog: React.FC<{
             <div
                 ref={panelRef}
                 data-confirm-panel
-                className={`relative w-full max-w-md bg-felt-800 border border-felt-700 shadow-2xl rounded-lg transform transition-transform duration-300 ease-in-out ${
-                    visible ? 'scale-100' : 'scale-95'
-                }`}
+                className="paper modal"
+                style={{
+                    position: 'relative',
+                    transform: visible ? 'scale(1)' : 'scale(0.97)',
+                    transition: 'transform 0.2s ease',
+                }}
             >
-                {options.title && (
-                    <header className="p-4 md:p-5 border-b border-felt-700">
-                        <h2 id={TITLE_ID} className="text-xl font-bold font-display tracking-tight text-paper">
-                            {options.title}
-                        </h2>
-                    </header>
-                )}
-                <main className="p-4 md:p-6">
-                    <p id={MESSAGE_ID} className="text-paper leading-relaxed">
+                <div className="paper-band accent-brass" />
+                <div className="modal-body">
+                    <div className="modal-head">
+                        <div>
+                            <p className="kicker">Please confirm</p>
+                            <h2 id={TITLE_ID}>{options.title ?? 'Are you sure?'}</h2>
+                        </div>
+                    </div>
+                    <p id={MESSAGE_ID} className="settings-desc">
                         {options.message}
                     </p>
-                </main>
-                <footer className="flex justify-end items-center gap-3 p-4 md:p-5 border-t border-felt-700">
-                    <button
-                        onClick={() => onSettle(false)}
-                        className="text-sage bg-transparent hover:bg-felt-700 hover:text-paper rounded-lg text-sm px-5 py-2.5 font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-felt-600/40"
-                    >
-                        {options.cancelLabel ?? t('close')}
-                    </button>
-                    <button
-                        onClick={() => onSettle(true)}
-                        className="text-felt-900 bg-brass hover:bg-brass-bright focus:ring-4 focus:outline-none focus:ring-brass/30 font-bold rounded-lg text-sm px-5 py-2.5 text-center transition-colors"
-                    >
-                        {options.confirmLabel ?? t('continue')}
-                    </button>
-                </footer>
+                    <div className="modal-actions">
+                        <button
+                            type="button"
+                            onClick={() => onSettle(false)}
+                            className="btn btn-paper btn-sm"
+                        >
+                            {options.cancelLabel ?? t('close')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onSettle(true)}
+                            className="btn btn-danger btn-sm"
+                        >
+                            {options.confirmLabel ?? t('continue')}
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     );

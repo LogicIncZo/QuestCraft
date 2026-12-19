@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="en" class="dl-html">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>QuestCraft — The Game Table · Design Language</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Spline+Sans+Mono:wght@400..700&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="./tokens.css" />
+        <link rel="stylesheet" href="./prototype.css" />
+        <link rel="stylesheet" href="./language.css" />
+    </head>
+    <body class="dl-body">
+        <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+                    <symbol id="i-coin" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="8.25" />
+                        <path d="M9.2 8.6h4.3a2.2 2.2 0 0 1 0 4.4h-3a2.2 2.2 0 0 0 0 4.4h4.6" />
+                    </symbol>
+                    <symbol id="i-clock" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="8.25" />
+                        <path d="M12 7.5V12l3 1.8" />
+                    </symbol>
+                    <symbol id="i-info" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="8.25" />
+                        <path d="M12 10.8v5.2M12 7.8v.2" />
+                    </symbol>
+                    <symbol id="i-search" viewBox="0 0 24 24">
+                        <circle cx="10.8" cy="10.8" r="6.3" />
+                        <path d="m15.6 15.6 4.2 4.2" />
+                    </symbol>
+                    <symbol id="i-import" viewBox="0 0 24 24">
+                        <path d="M12 4.5v10M8 11l4 4 4-4M5 19.5h14" />
+                    </symbol>
+                    <symbol id="i-plus" viewBox="0 0 24 24">
+                        <path d="M12 5v14M5 12h14" />
+                    </symbol>
+                    <symbol id="i-close" viewBox="0 0 24 24">
+                        <path d="m6 6 12 12M18 6 6 18" />
+                    </symbol>
+                    <symbol id="i-chevron" viewBox="0 0 24 24">
+                        <path d="m6 9 6 6 6-6" />
+                    </symbol>
+                    <symbol id="i-spark" viewBox="0 0 24 24">
+                        <path d="M12 3.5 14.1 9.9 20.5 12l-6.4 2.1L12 20.5 9.9 14.1 3.5 12l6.4-2.1z" />
+                    </symbol>
+                    <symbol id="i-chat" viewBox="0 0 24 24">
+                        <path d="M4.5 6.5h15v9.8h-8.2L7 19.8v-3.5H4.5z" />
+                    </symbol>
+                    <symbol id="i-audit" viewBox="0 0 24 24">
+                        <path d="M6.5 4.5h8l3 3v12h-11zM9 10h6M9 13.2h6M9 16.4h4" />
+                    </symbol>
+                    <symbol id="i-gear" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                            d="M12 3.8v2.1M12 18.1v2.1M4.8 12H6.9M17.1 12h2.1M6.9 6.9l1.5 1.5M15.6 15.6l1.5 1.5M17.1 6.9l-1.5 1.5M8.4 15.6l-1.5 1.5"
+                        />
+                    </symbol>
+                    <symbol id="i-play" viewBox="0 0 24 24">
+                        <path d="M8 5.5 18.5 12 8 18.5z" />
+                    </symbol>
+                    <symbol id="i-edit" viewBox="0 0 24 24">
+                        <path d="M5 19h3.2l9.6-9.6-3.2-3.2L5 15.8zM13.8 6.8l2.3-2.3 3.2 3.2-2.3 2.3" />
+                    </symbol>
+                    <symbol id="i-book" viewBox="0 0 24 24">
+                        <path d="M4.5 5.5c2.6-.8 5.2-.5 7.5 1v12.3c-2.3-1.5-4.9-1.8-7.5-1zM19.5 5.5c-2.6-.8-5.2-.5-7.5 1v12.3c2.3-1.5 4.9-1.8 7.5-1z" />
+                    </symbol>
+                    <symbol id="i-flag" viewBox="0 0 24 24">
+                        <path d="M7 20V4.8M7 5.2h10.5l-2.4 3.8 2.4 3.8H7" />
+                    </symbol>
+                    <symbol id="i-chest" viewBox="0 0 24 24">
+                        <path d="M4.5 10h15v9.5h-15zM4.5 10c0-3 3.3-5 7.5-5s7.5 2 7.5 5M10.3 10v3h3.4v-3" />
+                    </symbol>
+                    <symbol id="i-receipt" viewBox="0 0 24 24">
+                        <path d="M6.5 4.5h11v15l-2.2-1.4-2.2 1.4-2.2-1.4-2.2 1.4-2.2-1.4zM9 9h6M9 12.4h6" />
+                    </symbol>
+                    <symbol id="i-bolt" viewBox="0 0 24 24">
+                        <path d="M13.2 3.5 5.8 13.4h5.1l-.9 7.1 7.4-9.9h-5.1z" />
+                    </symbol>
+                    <symbol id="i-bars" viewBox="0 0 24 24">
+                        <path d="M5.5 18.5v-13M10 18.5v-13M14 18.5v-13M18.5 18.5v-13M4 8h16M4 15h16" />
+                    </symbol>
+                    <symbol id="i-parking" viewBox="0 0 24 24">
+                        <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+                        <path d="M10 16.5v-9h3.1a2.7 2.7 0 0 1 0 5.4H10" />
+                    </symbol>
+                    <symbol id="i-arrow" viewBox="0 0 24 24">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </symbol>
+                    <symbol id="i-back" viewBox="0 0 24 24">
+                        <path d="M19 12H5M11 6l-6 6 6 6" />
+                    </symbol>
+                    <symbol id="i-check" viewBox="0 0 24 24">
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </symbol>
+                    <symbol id="i-trash" viewBox="0 0 24 24">
+                        <path d="M5.5 7.5h13M9.5 7.5V5.2h5v2.3M7.2 7.5l.8 12h8l.8-12M10.2 11v5M13.8 11v5" />
+                    </symbol>
+                    <symbol id="i-drag" viewBox="0 0 24 24">
+                        <circle cx="9" cy="7" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="15" cy="7" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="9" cy="17" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="15" cy="17" r="1" fill="currentColor" stroke="none" />
+                    </symbol>
+                    <symbol id="i-shield" viewBox="0 0 24 24">
+                        <path d="M12 4 19 6.5v5c0 4.2-2.8 7.2-7 8.5-4.2-1.3-7-4.3-7-8.5v-5z" />
+                    </symbol>
+                    <symbol id="i-alert" viewBox="0 0 24 24">
+                        <path d="M12 4.5 21 19.5H3zM12 9.5v4.2M12 16.6v.2" />
+                    </symbol>
+                </svg>
+
+        <header class="topbar dl-topbar">
+            <a class="brand dl-brand" href="./index.html" aria-label="QuestCraft design home">
+                <span class="brand-mark" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </span>
+                <span>QuestCraft</span>
+            </a>
+            <span class="dl-topbar-divider" aria-hidden="true"></span>
+            <span class="dl-topbar-title">Design language</span>
+            <nav class="dl-toplinks" aria-label="Design documents">
+                <a href="./prototype.html">Prototype</a>
+                <a href="./language.html" class="active" aria-current="page">Language</a>
+                <a href="./SPEC.md">Spec</a>
+            </nav>
+        </header>
+
+        <div class="dl-shell">
+            <aside class="dl-nav" aria-label="Design language sections">
+                <div class="dl-nav-group">
+                    <p class="dl-nav-head">Foundations</p>
+                    <nav aria-label="Foundations sections">
+                        <a href="#idea">01 · The idea</a>
+                        <a href="#colour">02 · Colour &amp; theme</a>
+                        <a href="#type">03 · Typography</a>
+                        <a href="#space">04 · Space &amp; shape</a>
+                        <a href="#icons">05 · Iconography</a>
+                        <a href="#motion">06 · Motion</a>
+                    </nav>
+                </div>
+                <div class="dl-nav-group">
+                    <p class="dl-nav-head">Language</p>
+                    <nav aria-label="Language sections">
+                        <a href="#components">07 · Components</a>
+                        <a href="#voice">08 · Voice &amp; tone</a>
+                        <a href="#a11y">09 · Accessibility</a>
+                    </nav>
+                </div>
+                <div class="dl-nav-group">
+                    <p class="dl-nav-head">Practice</p>
+                    <nav aria-label="Practice sections">
+                        <a href="#patterns">10 · Patterns</a>
+                        <a href="#governance">11 · Governance</a>
+                    </nav>
+                </div>
+                <div class="dl-nav-note">
+                    <strong>The Game Table</strong>
+                    <span>Theme tokens: <code>tokens.css</code></span>
+                    <span>Written rules: <code>DESIGN-LANGUAGE.md</code></span>
+                </div>
+            </aside>
+
+            <main class="dl-main">
+                <!-- ============================== HERO ============================== -->
+                <section class="dl-hero" aria-labelledby="dl-title">
+                    <div class="dl-hero-grid">
+                        <div class="dl-hero-copy">
+                            <p class="kicker kicker-light">Design language · v1 · 2026</p>
+                            <h1 id="dl-title">The Game Table,<br /><span class="dl-em">in writing.</span></h1>
+                            <p class="dl-hero-lede">
+                                The theme sets the room — felt, paper, brass, seal. The design language sets
+                                how everything on the table behaves. Every specimen on this page is rendered
+                                from the same tokens and classes as the prototype.
+                            </p>
+                            <div class="dl-hero-actions">
+                                <a class="btn btn-primary" href="./prototype.html">
+                                    Open prototype
+                                    <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                                </a>
+                                <a class="btn btn-secondary" href="./DESIGN-LANGUAGE.md">Read the rules</a>
+                            </div>
+                            <p class="dl-hero-meta">
+                                <span>tokens.css</span>
+                                <span>·</span>
+                                <span>tokens.json</span>
+                                <span>·</span>
+                                <span>language.css</span>
+                                <span>·</span>
+                                <span>spec v1</span>
+                            </p>
+                        </div>
+                        <div class="dl-hero-stack">
+                            <div class="paper dl-hero-ghost" aria-hidden="true"></div>
+                            <article class="paper dl-hero-card">
+                                <div class="paper-band accent-clay"></div>
+                                <div class="dl-hero-card-body">
+                                    <p class="card-kicker">Scenario · Mylapore</p>
+                                    <h2 class="card-title">The monsoon reaches the market</h2>
+                                    <p class="card-story">
+                                        Drains are backing up two days before the rain. The market committee
+                                        wants an answer now.
+                                    </p>
+                                    <div class="choice-list">
+                                        <span class="choice-btn dl-choice-static">
+                                            <span>Open the drains tonight</span>
+                                            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                                        </span>
+                                        <span class="choice-btn dl-choice-static">
+                                            <span>Wait for the council</span>
+                                            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                                        </span>
+                                    </div>
+                                    <div class="dl-hero-seats">
+                                        <span class="token" data-shape="circle" style="--pc: #d9a441">AS</span>
+                                        <span class="token" data-shape="square" style="--pc: #5e9aa8">RA</span>
+                                        <span class="token" data-shape="pill" style="--pc: #c97b63">ME</span>
+                                        <span class="token" data-shape="hex" style="--pc: #9a8fc0">KI</span>
+                                        <span class="tiny">Four seats · four shapes</span>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 01 IDEA ============================== -->
+                <section class="dl-section" id="idea">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">01</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>The idea</h2>
+                            <p class="dl-section-lede">
+                                The table stays the table. Paper is anything you read or act on. Brass marks
+                                the live moment and the primary move. Everything else gets out of the way.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="dl-principles">
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule one</p>
+                            <h3>Felt is the room; paper is the play.</h3>
+                            <p>
+                                The felt background never becomes a content card. Lists, forms, dialogs,
+                                docs, editors and drawers sit on paper.
+                            </p>
+                        </article>
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule two</p>
+                            <h3>Brass is scarce.</h3>
+                            <p>
+                                Primary action, current turn, active nav marker, current tile and focus.
+                                If everything is brass, nothing is.
+                            </p>
+                        </article>
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule three</p>
+                            <h3>Seal red means destruction.</h3>
+                            <p>
+                                Only End game, Reset data and negative deltas use red. It is never
+                                decoration.
+                            </p>
+                        </article>
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule four</p>
+                            <h3>One helper, never a cockpit.</h3>
+                            <p>
+                                Chat, audit, usage and AI connection live behind one AI chip and one
+                                drawer. The game shows only what the next move needs.
+                            </p>
+                        </article>
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule five</p>
+                            <h3>Readable at every width.</h3>
+                            <p>
+                                Board labels, resource values and buttons stay legible. On phones the ring
+                                becomes a readable stack instead of a poster.
+                            </p>
+                        </article>
+                        <article class="paper dl-principle">
+                            <p class="dl-principle-no">Rule six</p>
+                            <h3>Cut rather than add.</h3>
+                            <p>
+                                No global status bar, no hamburger menu, no welcome step, no second
+                                helper. Every remaining element has a job.
+                            </p>
+                        </article>
+                    </div>
+
+                    <h3 class="dl-subhead">Surface grammar</h3>
+                    <div class="dl-grammar">
+                        <div class="dl-grammar-item is-felt">
+                            <div class="dl-grammar-demo">
+                                <span class="dl-grammar-dot" style="background: var(--felt-950)"></span>
+                                <span class="dl-grammar-dot" style="background: var(--felt-800)"></span>
+                                <span class="dl-grammar-dot" style="background: var(--felt-600)"></span>
+                            </div>
+                            <div class="dl-grammar-body">
+                                <h4>Felt</h4>
+                                <p>The room and the canvas. Backgrounds, board, preview stage, side rails.</p>
+                                <span class="dl-grammar-tokens">--felt-950 … --felt-600</span>
+                            </div>
+                        </div>
+                        <div class="dl-grammar-item is-paper">
+                            <div class="dl-grammar-demo">
+                                <span class="dl-paper-mini">
+                                    <span></span><span></span><span></span>
+                                </span>
+                            </div>
+                            <div class="dl-grammar-body">
+                                <h4>Paper</h4>
+                                <p>Everything read or acted on: cards, sheets, dialogs, editor, docs, drawers.</p>
+                                <span class="dl-grammar-tokens">--paper · --ink</span>
+                            </div>
+                        </div>
+                        <div class="dl-grammar-item is-brass">
+                            <div class="dl-grammar-demo">
+                                <span class="btn btn-primary btn-sm dl-fake">Roll dice</span>
+                            </div>
+                            <div class="dl-grammar-body">
+                                <h4>Brass</h4>
+                                <p>The live moment: primary action, turn badge, current tile, focus ring.</p>
+                                <span class="dl-grammar-tokens">--brass · --brass-bright</span>
+                            </div>
+                        </div>
+                        <div class="dl-grammar-item is-seal">
+                            <div class="dl-grammar-demo">
+                                <span class="btn btn-danger-ghost btn-sm dl-fake">End game</span>
+                            </div>
+                            <div class="dl-grammar-body">
+                                <h4>Seal</h4>
+                                <p>Destruction only: end game, reset data, negative deltas, error text.</p>
+                                <span class="dl-grammar-tokens">--seal · --seal-deep</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dl-anti">
+                        <p class="kicker kicker-light">Never on this table</p>
+                        <ul>
+                            <li>Emoji in chrome, buttons, labels or headings</li>
+                            <li>Glassmorphism, neon gradients or floating KPI dashboards</li>
+                            <li>Mixed icon sets or mixed stroke weights</li>
+                            <li>Text below 10px outside compact mono kickers</li>
+                            <li>Colour as the only carrier of meaning</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- ============================== 02 COLOUR ============================== -->
+                <section class="dl-section" id="colour">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">02</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>Colour &amp; theme</h2>
+                            <p class="dl-section-lede">
+                                Four families carry the whole interface — felt, paper with ink, brass, seal.
+                                Deed tones label board properties; status green is reserved for live state.
+                                Click any swatch to copy its CSS variable.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-brass"></div>
+                        <div class="dl-sheet-body">
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Felt</h3>
+                                    <p>The room and the canvas. Never content.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-950)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-950); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 950</strong><span class="dl-swatch-var">--felt-950</span><span class="dl-swatch-hex">#081b15</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-900)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-900); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 900</strong><span class="dl-swatch-var">--felt-900</span><span class="dl-swatch-hex">#0e2a22</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-850)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-850); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 850</strong><span class="dl-swatch-var">--felt-850</span><span class="dl-swatch-hex">#123329</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-800)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-800); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 800</strong><span class="dl-swatch-var">--felt-800</span><span class="dl-swatch-hex">#163b30</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-700)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-700); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 700</strong><span class="dl-swatch-var">--felt-700</span><span class="dl-swatch-hex">#1f4e3e</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--felt-600)">
+                                        <span class="dl-swatch-chip" style="background: var(--felt-600); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Felt 600</strong><span class="dl-swatch-var">--felt-600</span><span class="dl-swatch-hex">#2a604d</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Paper &amp; ink</h3>
+                                    <p>Content surfaces and everything written on them.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--paper)">
+                                        <span class="dl-swatch-chip" style="background: var(--paper); color: #1a241f">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Paper</strong><span class="dl-swatch-var">--paper</span><span class="dl-swatch-hex">#f4eddd</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--paper-bright)">
+                                        <span class="dl-swatch-chip" style="background: var(--paper-bright); color: #1a241f">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Paper bright</strong><span class="dl-swatch-var">--paper-bright</span><span class="dl-swatch-hex">#fbf7ec</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--paper-deep)">
+                                        <span class="dl-swatch-chip" style="background: var(--paper-deep); color: #1a241f">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Paper deep</strong><span class="dl-swatch-var">--paper-deep</span><span class="dl-swatch-hex">#ece3d0</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--paper-dim)">
+                                        <span class="dl-swatch-chip" style="background: var(--paper-dim); color: #1a241f">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Paper dim</strong><span class="dl-swatch-var">--paper-dim</span><span class="dl-swatch-hex">#e6dcc8</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--ink-strong)">
+                                        <span class="dl-swatch-chip" style="background: var(--ink-strong); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Ink strong</strong><span class="dl-swatch-var">--ink-strong</span><span class="dl-swatch-hex">#1a241f</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--ink)">
+                                        <span class="dl-swatch-chip" style="background: var(--ink); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Ink</strong><span class="dl-swatch-var">--ink</span><span class="dl-swatch-hex">#23302a</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--ink-soft)">
+                                        <span class="dl-swatch-chip" style="background: var(--ink-soft); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Ink soft</strong><span class="dl-swatch-var">--ink-soft</span><span class="dl-swatch-hex">#58685f</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--ink-faint)">
+                                        <span class="dl-swatch-chip" style="background: var(--ink-faint); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Ink faint</strong><span class="dl-swatch-var">--ink-faint</span><span class="dl-swatch-hex">#5f6f67</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Brass</h3>
+                                    <p>Turn state, primary action, focus. Scarce by rule.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--brass)">
+                                        <span class="dl-swatch-chip" style="background: var(--brass); color: #15231d">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Brass</strong><span class="dl-swatch-var">--brass</span><span class="dl-swatch-hex">#c9962e</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--brass-bright)">
+                                        <span class="dl-swatch-chip" style="background: var(--brass-bright); color: #15231d">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Brass bright</strong><span class="dl-swatch-var">--brass-bright</span><span class="dl-swatch-hex">#e0b25a</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--brass-deep)">
+                                        <span class="dl-swatch-chip" style="background: var(--brass-deep); color: #fff7e6">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Brass deep</strong><span class="dl-swatch-var">--brass-deep</span><span class="dl-swatch-hex">#9a7018</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--brass-ink)">
+                                        <span class="dl-swatch-chip" style="background: var(--brass-ink); color: #f4eddd">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Brass ink</strong><span class="dl-swatch-var">--brass-ink</span><span class="dl-swatch-hex">#7a5a18</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Seal</h3>
+                                    <p>Destruction and negative outcomes only.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--seal)">
+                                        <span class="dl-swatch-chip" style="background: var(--seal); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Seal</strong><span class="dl-swatch-var">--seal</span><span class="dl-swatch-hex">#b24a38</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--seal-deep)">
+                                        <span class="dl-swatch-chip" style="background: var(--seal-deep); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Seal deep</strong><span class="dl-swatch-var">--seal-deep</span><span class="dl-swatch-hex">#8f3729</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--seal-soft)">
+                                        <span class="dl-swatch-chip" style="background: var(--seal-soft); color: #8f3729">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Seal soft</strong><span class="dl-swatch-var">--seal-soft</span><span class="dl-swatch-hex">#f2dfd8</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Deed bands</h3>
+                                    <p>Property bands, resource dots and bars. Mapped from quest JSON, never raw Tailwind.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-clay)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-clay); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Clay</strong><span class="dl-swatch-var">--deed-clay</span><span class="dl-swatch-hex">#a85442</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-brass)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-brass); color: #15231d">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Brass</strong><span class="dl-swatch-var">--deed-brass</span><span class="dl-swatch-hex">#c9962e</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-moss)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-moss); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Moss</strong><span class="dl-swatch-var">--deed-moss</span><span class="dl-swatch-hex">#5c8362</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-tide)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-tide); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Tide</strong><span class="dl-swatch-var">--deed-tide</span><span class="dl-swatch-hex">#4c7c89</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-plum)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-plum); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Plum</strong><span class="dl-swatch-var">--deed-plum</span><span class="dl-swatch-hex">#75688f</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--deed-stone)">
+                                        <span class="dl-swatch-chip" style="background: var(--deed-stone); color: #fff7f0">Aa</span>
+                                        <span class="dl-swatch-meta"><strong>Stone</strong><span class="dl-swatch-var">--deed-stone</span><span class="dl-swatch-hex">#7a817a</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="dl-color-group">
+                                <div class="dl-color-group-head">
+                                    <h3>Status</h3>
+                                    <p>Live connection and outcome feedback. Never decorative.</p>
+                                </div>
+                                <div class="dl-swatch-grid">
+                                    <button class="dl-swatch" type="button" data-copy="var(--status-live)">
+                                        <span class="dl-swatch-chip" style="background: #0e2a22; color: #7fd1a2"><span class="status-dot"></span> Live</span>
+                                        <span class="dl-swatch-meta"><strong>Live</strong><span class="dl-swatch-var">--status-live</span><span class="dl-swatch-hex">#7fd1a2</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--status-good-text)">
+                                        <span class="dl-swatch-chip" style="background: var(--status-good-bg); color: var(--status-good-text)">Ready</span>
+                                        <span class="dl-swatch-meta"><strong>Good</strong><span class="dl-swatch-var">--status-good-text</span><span class="dl-swatch-hex">#24583a</span></span>
+                                    </button>
+                                    <button class="dl-swatch" type="button" data-copy="var(--status-bad-text)">
+                                        <span class="dl-swatch-chip" style="background: var(--seal-soft); color: var(--status-bad-text)">Error</span>
+                                        <span class="dl-swatch-meta"><strong>Bad</strong><span class="dl-swatch-var">--status-bad-text</span><span class="dl-swatch-hex">#8a3324</span></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <h3 class="dl-inner-heading">Contrast pairs, measured</h3>
+                            <div class="dl-table-wrap" tabindex="0">
+                                <table class="dl-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Pair</th>
+                                            <th scope="col">Sample</th>
+                                            <th scope="col">Ratio</th>
+                                            <th scope="col">Level</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Ink on paper</td>
+                                            <td><span style="color: var(--ink)">Body copy on a card</span></td>
+                                            <td class="dl-ratio">11.79:1</td>
+                                            <td><span class="dl-level aaa">AAA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ink strong on paper</td>
+                                            <td><span style="color: var(--ink-strong); font-weight: 700">Card title on a card</span></td>
+                                            <td class="dl-ratio">13.68:1</td>
+                                            <td><span class="dl-level aaa">AAA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ink soft on paper</td>
+                                            <td><span style="color: var(--ink-soft)">Supporting description</span></td>
+                                            <td class="dl-ratio">5.06:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ink faint on paper</td>
+                                            <td><span style="color: var(--ink-faint)">Small meta and hints</span></td>
+                                            <td class="dl-ratio">4.55:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Brass ink on paper</td>
+                                            <td><span style="color: var(--brass-ink); font-weight: 700">Kicker or text link</span></td>
+                                            <td class="dl-ratio">5.45:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Seal deep on paper</td>
+                                            <td><span style="color: var(--seal-deep); font-weight: 700">Destructive action label</span></td>
+                                            <td class="dl-ratio">6.56:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Paper on felt 900</td>
+                                            <td><span style="color: var(--paper)">Title on the table</span></td>
+                                            <td class="dl-ratio">13.11:1</td>
+                                            <td><span class="dl-level aaa">AAA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Felt muted on felt 900</td>
+                                            <td><span style="color: var(--felt-muted)">Lede on the table</span></td>
+                                            <td class="dl-ratio">9.23:1</td>
+                                            <td><span class="dl-level aaa">AAA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Felt faint on felt 900</td>
+                                            <td><span style="color: var(--felt-faint)">Meta and rail labels</span></td>
+                                            <td class="dl-ratio">6.06:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Brass bright on felt 900</td>
+                                            <td><span style="color: var(--brass-bright); font-weight: 700">Kicker or active icon</span></td>
+                                            <td class="dl-ratio">7.78:1</td>
+                                            <td><span class="dl-level aaa">AAA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ink on brass</td>
+                                            <td><span class="dl-ink-chip" style="background: var(--brass); color: #15231d">Primary button</span></td>
+                                            <td class="dl-ratio">6.11:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>White on seal</td>
+                                            <td><span class="dl-ink-chip" style="background: var(--seal); color: #fff7f0">Confirm reset</span></td>
+                                            <td class="dl-ratio">5.04:1</td>
+                                            <td><span class="dl-level aa">AA</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="dl-callout">
+                                <strong>Rules of the palette.</strong> Brass never decorates. Seal never
+                                decorates. Deed tones only appear on bands, dots, bars and guide swatches.
+                                Status green only marks live or successful state. Frosted blur is reserved
+                                for overlays and the top bar, never for content cards.
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 03 TYPE ============================== -->
+                <section class="dl-section" id="type">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">03</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>Typography</h2>
+                            <p class="dl-section-lede">
+                                Three faces, three jobs. Display carries personality and titles. Atkinson
+                                Hyperlegible carries everything read in a flow — including tile names.
+                                Spline Sans Mono carries numbers, labels and state.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="dl-faces">
+                        <article class="paper dl-face">
+                            <div class="dl-face-body">
+                                <div class="dl-face-aa dl-face-aa--display">Aa</div>
+                                <h3>Bricolage Grotesque</h3>
+                                <p class="dl-face-role">Display · 700</p>
+                                <p>Page titles, quest titles, card titles, dialog titles. Tight tracking, −0.015 to −0.035em.</p>
+                            </div>
+                        </article>
+                        <article class="paper dl-face">
+                            <div class="dl-face-body">
+                                <div class="dl-face-aa dl-face-aa--body">Aa</div>
+                                <h3>Atkinson Hyperlegible</h3>
+                                <p class="dl-face-role">Body · 400 / 700</p>
+                                <p>Descriptions, choices, rules, forms, docs and tile names. Designed for legibility at small sizes.</p>
+                            </div>
+                        </article>
+                        <article class="paper dl-face">
+                            <div class="dl-face-body">
+                                <div class="dl-face-aa dl-face-aa--mono">Aa 01</div>
+                                <h3>Spline Sans Mono</h3>
+                                <p class="dl-face-role">Data &amp; label · 500 / 600</p>
+                                <p>Numbers, dice, resource values, counts, kickers, pills and token initials.</p>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-felt"></div>
+                        <div class="dl-sheet-body">
+                            <div class="dl-scale">
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Hero</strong><span>Bricolage 700 · clamp 42–64px / 0.96 / −0.035em</span></div>
+                                    <div class="dl-scale-sample dl-type-hero">Pick a quest.<br />Pull up a chair.</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Page title</strong><span>Bricolage 700 · clamp 32–44px / 1.0 / −0.03em</span></div>
+                                    <div class="dl-scale-sample dl-type-page">Quest Maker</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Card title</strong><span>Bricolage 700 · clamp 22–27px / 1.07 / −0.022em</span></div>
+                                    <div class="dl-scale-sample dl-type-card">The monsoon reaches the market</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Section</strong><span>Bricolage 700 · 22–28px / 1.08 / −0.02em</span></div>
+                                    <div class="dl-scale-sample dl-type-heading">AI connection</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Lede</strong><span>Atkinson 400 · 16–18px / 1.52 / max 58ch</span></div>
+                                    <div class="dl-scale-sample dl-type-lede">QuestCraft turns any subject into a playable board game.</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Body</strong><span>Atkinson 400 · 15px / 1.52</span></div>
+                                    <div class="dl-scale-sample dl-type-body">Each turn you roll two dice, move that many spaces, and resolve the space you land on.</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Small</strong><span>Atkinson 400 · 13–14px / 1.45</span></div>
+                                    <div class="dl-scale-sample dl-type-small">Progress saves automatically after every turn.</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Mono data</strong><span>Spline Sans Mono 500–600 · 10.5–12px / +0.03–0.13em</span></div>
+                                    <div class="dl-scale-sample dl-type-meta">TURN 3 · 3 PLAYERS · 32 SPACES &nbsp;|&nbsp; Rolled 7 · Start</div>
+                                </div>
+                                <div class="dl-scale-row">
+                                    <div class="dl-scale-spec"><strong>Kicker</strong><span>Spline Sans Mono 600 · 10.5px / 0.13em / uppercase</span></div>
+                                    <div class="dl-scale-sample dl-type-kicker">Quest brief</div>
+                                </div>
+                            </div>
+
+                            <ul class="dl-rules">
+                                <li>Sentence case for every heading, button, label and dialog title. Kickers and mono labels may be uppercase.</li>
+                                <li>Verb-first actions: Roll dice, Pass the dice, Start game, Resume game, Add 4 spaces, Test connection.</li>
+                                <li>Body copy never runs wider than 58 characters. Long titles use <code>text-wrap: balance</code>.</li>
+                                <li>Numbers, dice, resource values and counts always use Spline Sans Mono with thousands separators.</li>
+                                <li>Never set paragraphs in Bricolage or Spline Sans Mono. Never go below 10px in the UI; 10–10.5px is reserved for mono kickers.</li>
+                                <li>Board tile names use Atkinson bold and scale with the board container; stacked phone tiles stay at 11.5px with a 3-line clamp.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 04 SPACE & SHAPE ============================== -->
+                <section class="dl-section" id="space">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">04</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>Space &amp; shape</h2>
+                            <p class="dl-section-lede">
+                                A 4px rhythm, soft-pressed paper, a dark board tray and pill-shaped status.
+                                Shapes stay consistent so a new component feels like it was already on the
+                                table.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="dl-grid-2">
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-brass"></div>
+                            <div class="dl-sheet-body">
+                                <h3 class="dl-inner-heading dl-inner-heading--flush">Spacing rhythm</h3>
+                                <div class="dl-space-list">
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-1</span><span class="dl-space-bar" style="width: 4px"></span><span class="dl-space-val">4px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-2</span><span class="dl-space-bar" style="width: 8px"></span><span class="dl-space-val">8px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-3</span><span class="dl-space-bar" style="width: 12px"></span><span class="dl-space-val">12px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-4</span><span class="dl-space-bar" style="width: 16px"></span><span class="dl-space-val">16px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-5</span><span class="dl-space-bar" style="width: 20px"></span><span class="dl-space-val">20px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-6</span><span class="dl-space-bar" style="width: 24px"></span><span class="dl-space-val">24px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-8</span><span class="dl-space-bar" style="width: 32px"></span><span class="dl-space-val">32px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-12</span><span class="dl-space-bar" style="width: 48px"></span><span class="dl-space-val">48px</span></div>
+                                    <div class="dl-space-row"><span class="dl-space-label">--space-16</span><span class="dl-space-bar" style="width: 64px"></span><span class="dl-space-val">64px</span></div>
+                                </div>
+                                <p class="dl-note">
+                                    Use larger steps for sheet padding (20–28px) and section rhythm (48–72px).
+                                    Keep related controls within one step of each other.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-felt"></div>
+                            <div class="dl-sheet-body">
+                                <h3 class="dl-inner-heading dl-inner-heading--flush">Radii</h3>
+                                <div class="dl-radius-grid">
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 6px"></div><span class="dl-radius-label">Tile · 6</span></div>
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 8px"></div><span class="dl-radius-label">Control · 8</span></div>
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 10px"></div><span class="dl-radius-label">Seat · 10</span></div>
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 12px"></div><span class="dl-radius-label">Sheet · 12</span></div>
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 16px"></div><span class="dl-radius-label">Tray · 16</span></div>
+                                    <div class="dl-radius-item"><div class="dl-radius-box" style="border-radius: 999px"></div><span class="dl-radius-label">Pill · 999</span></div>
+                                </div>
+                                <h3 class="dl-inner-heading">Depth &amp; texture</h3>
+                                <div class="dl-depth-stage">
+                                    <div class="dl-depth-item">
+                                        <div class="dl-depth-demo dl-depth-welt"></div>
+                                        <span class="dl-depth-label">Felt well</span>
+                                    </div>
+                                    <div class="dl-depth-item">
+                                        <div class="dl-depth-demo paper dl-depth-paper">Paper</div>
+                                        <span class="dl-depth-label">Paper sheet</span>
+                                    </div>
+                                    <div class="dl-depth-item">
+                                        <div class="dl-depth-demo dl-depth-tray"></div>
+                                        <span class="dl-depth-label">Board tray</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="paper dl-sheet">
+                        <div class="dl-sheet-body">
+                            <h3 class="dl-inner-heading dl-inner-heading--flush">Layout &amp; breakpoints</h3>
+                            <div class="dl-table-wrap" tabindex="0">
+                                <table class="dl-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Width</th>
+                                            <th scope="col">What changes</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td class="dl-ratio">≤ 1320px</td><td>Game rails tighten: seat 212 → 190px, card rail 336 → 296px, gap 20 → 14px.</td></tr>
+                                        <tr><td class="dl-ratio">≤ 1024px</td><td>Primary nav becomes the four-item bottom bar (52px targets). Setup, maker and settings go single column. Game scrolls; ring board caps at 640px; card rail moves to the top during resolve.</td></tr>
+                                        <tr><td class="dl-ratio">≤ 720px</td><td>Phone spacing and type. Shelf, docs and settings go single column; settings nav becomes wrapping pills; docs nav becomes scrolling pills.</td></tr>
+                                        <tr><td class="dl-ratio">≤ 600px</td><td>AI chip drops its model label and keeps “AI”.</td></tr>
+                                        <tr><td class="dl-ratio">≤ 420px</td><td>Brand text hides in favour of the mark; maker header stacks.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <ul class="dl-rules">
+                                <li>Content widths: 1320px for docs, 1240px for shelf and maker. Body measure caps at 58ch.</li>
+                                <li>Game table columns: 212px seats / flexible board / 336px card rail. The card rail is the only place a turn is resolved.</li>
+                                <li>Touch floor: 44px for controls, 52px for the mobile nav, 58px for drawer rows. Never rely on hover for an action.</li>
+                                <li>Board decision: a ring needs spaces divisible by 4 and at least 8. Anything else uses the labelled track; phones use the stacked tile board.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 05 ICONS ============================== -->
+                <section class="dl-section" id="icons">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">05</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>Iconography</h2>
+                            <p class="dl-section-lede">
+                                One outline set, one weight. Icons clarify; they never replace a label that
+                                matters. The brand mark is four paper-and-brass tiles — a small board.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-brass"></div>
+                        <div class="dl-sheet-body">
+                            <div class="dl-icon-grid">
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-coin" /></svg><span>coin</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg><span>clock</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-info" /></svg><span>info</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg><span>search</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-import" /></svg><span>import</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg><span>plus</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg><span>close</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg><span>chevron</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-spark" /></svg><span>spark</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg><span>chat</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-audit" /></svg><span>audit</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-gear" /></svg><span>gear</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg><span>play</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-edit" /></svg><span>edit</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-book" /></svg><span>book</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg><span>flag</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-chest" /></svg><span>chest</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-receipt" /></svg><span>receipt</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg><span>bolt</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-bars" /></svg><span>bars</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-parking" /></svg><span>parking</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg><span>arrow</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-back" /></svg><span>back</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span>check</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg><span>trash</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-drag" /></svg><span>drag</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span>shield</span></div>
+                                <div class="dl-icon-cell"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><span>alert</span></div>
+                            </div>
+                            <div class="dl-icon-felt">
+                                <svg class="icon" aria-hidden="true"><use href="#i-spark" /></svg>
+                                <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                                <svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg>
+                                <svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg>
+                                <span>On felt: paper or brass-bright — never seal, never a mixed set.</span>
+                            </div>
+                            <ul class="dl-rules">
+                                <li>24×24 viewBox, 1.7px stroke, round caps and joins, <code>currentColor</code>. Size 15–20px inside controls; 23px in icon pickers.</li>
+                                <li>Icons are decorative unless they are the only content of a control; then the control needs an accessible name.</li>
+                                <li>No emoji in UI. Dice are CSS pips in a 3×3 grid, not font glyphs.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="dl-lockup-row">
+                        <div class="dl-lockups">
+                            <span class="brand">
+                                <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                                <span>QuestCraft</span>
+                            </span>
+                            <span class="brand-mark brand-mark-lg" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                            <span class="dl-lockup-note">Four tiles: brass, paper, felt ghost, brass bright. Keep the mark square; never rotate, outline or recolour outside the token set.</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 06 MOTION ============================== -->
+                <section class="dl-section" id="motion">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">06</span>
+                        <div>
+                            <p class="kicker kicker-light">Foundations</p>
+                            <h2>Motion</h2>
+                            <p class="dl-section-lede">
+                                Motion explains a state change, then gets out of the way. One focal motion
+                                at a time, never blocking input, always resolved instantly under reduced
+                                motion.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="dl-motion-grid">
+                        <div class="dl-motion-stage-wrap">
+                            <div class="dl-motion-stage">
+                                <div class="paper dl-motion-card" id="motionCard">
+                                    <div class="paper-band accent-brass"></div>
+                                    <div class="dl-motion-card-body">
+                                        <p class="card-kicker">Motion specimen</p>
+                                        <h3>Roll, move, resolve</h3>
+                                        <p>One short cue per state change — then the table is still again.</p>
+                                        <div class="dl-motion-track">
+                                            <div class="die dl-motion-die" id="motionDie" role="img" aria-label="Die showing five">
+                                                <span class="pip" style="grid-area: 1 / 1"></span>
+                                                <span class="pip" style="grid-area: 1 / 3"></span>
+                                                <span class="pip" style="grid-area: 2 / 2"></span>
+                                                <span class="pip" style="grid-area: 3 / 1"></span>
+                                                <span class="pip" style="grid-area: 3 / 3"></span>
+                                            </div>
+                                            <span class="token dl-motion-token" id="motionToken" style="--pc: var(--brass)" aria-hidden="true">P1</span>
+                                            <span class="dl-motion-bar" aria-hidden="true"><span id="motionBar"></span></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="dl-motion-controls">
+                                <button class="btn btn-secondary btn-sm" type="button" id="motionReplay">
+                                    Replay motion
+                                </button>
+                                <span class="tiny-light" id="motionStatus" role="status">Ready.</span>
+                            </div>
+                        </div>
+
+                        <div class="paper dl-sheet dl-motion-specs">
+                            <div class="paper-band accent-felt"></div>
+                            <div class="dl-sheet-body">
+                                <h3 class="dl-inner-heading dl-inner-heading--flush">Durations &amp; easing</h3>
+                                <div class="dl-spec-list">
+                                    <div class="dl-spec-row"><span>Hover / press</span><span><strong>150ms ease</strong> · small translate, background and border only.</span></div>
+                                    <div class="dl-spec-row"><span>Card entrance</span><span><strong>280ms cubic-bezier(.2,.8,.2,1)</strong> · translateY 10px, 0.4° settle, fade.</span></div>
+                                    <div class="dl-spec-row"><span>Drawer</span><span><strong>240ms cubic-bezier(.2,.8,.2,1)</strong> · slide 24px from the right, fade.</span></div>
+                                    <div class="dl-spec-row"><span>Toast</span><span><strong>200ms ease-out</strong> · 8px rise, no bounce.</span></div>
+                                    <div class="dl-spec-row"><span>Dice</span><span><strong>620ms total</strong> · 140ms tumble loop then a 240ms landing pop.</span></div>
+                                    <div class="dl-spec-row"><span>Token hop</span><span><strong>70–120ms per space</strong> · 7px hop; land, then resolve the card.</span></div>
+                                    <div class="dl-spec-row"><span>Resource bar</span><span><strong>550ms cubic-bezier(.2,.8,.2,1)</strong> · width only; values flash up/down for 1.5s.</span></div>
+                                </div>
+                                <ul class="dl-rules">
+                                    <li>No looping decorative motion, no parallax, no motion that delays state. The turn resolves even if animation is skipped.</li>
+                                    <li>Under <code>prefers-reduced-motion: reduce</code>, dice and tokens snap to place, cards and bars appear instantly, and toasts do not animate.</li>
+                                    <li>Animate transforms, opacity, colour and width. Avoid animating layout boxes and never animate focus rings.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 07 COMPONENTS ============================== -->
+                <section class="dl-section" id="components">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">07</span>
+                        <div>
+                            <p class="kicker kicker-light">Language</p>
+                            <h2>Components</h2>
+                            <p class="dl-section-lede">
+                                The component vocabulary, drawn from the prototype’s real classes. Reuse
+                                these recipes before inventing a new one; every specimen below is live.
+                            </p>
+                        </div>
+                    </header>
+
+                    <!-- Actions & labels -->
+                    <div class="dl-comp-block" id="comp-actions">
+                        <div class="dl-comp-head">
+                            <h3>Actions &amp; labels</h3>
+                            <p>
+                                One brass primary per view. Secondary actions are quiet; seal is reserved
+                                for the destructive step of a confirm flow.
+                            </p>
+                        </div>
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-brass"></div>
+                            <div class="dl-sheet-body">
+                                <p class="dl-demo-label">Buttons on felt</p>
+                                <div class="dl-demo-felt">
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-primary">Roll dice</span>
+                                        <span class="dl-tag">.btn-primary</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-secondary">Import a quest file</span>
+                                        <span class="dl-tag">.btn-secondary</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-secondary btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Add 4 spaces</span>
+                                        <span class="dl-tag">.btn-sm</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-danger-ghost btn-sm">End game</span>
+                                        <span class="dl-tag">.btn-danger-ghost</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-primary" aria-disabled="true">Rolling…</span>
+                                        <span class="dl-tag">[disabled]</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <button class="btn btn-secondary btn-sm dl-fake" type="button" aria-label="Open settings"><svg class="icon" aria-hidden="true"><use href="#i-gear" /></svg></button>
+                                        <span class="dl-tag">icon only</span>
+                                    </div>
+                                </div>
+
+                                <p class="dl-demo-label">Buttons on paper</p>
+                                <div class="dl-demo-row">
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-primary">Start game <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                        <span class="dl-tag">.btn-primary</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-paper">Cancel</span>
+                                        <span class="dl-tag">.btn-paper</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-dark">Resume game</span>
+                                        <span class="dl-tag">.btn-dark</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="btn btn-danger">Reset data</span>
+                                        <span class="dl-tag">.btn-danger</span>
+                                    </div>
+                                </div>
+
+                                <div class="dl-demo-row dl-demo-row--links">
+                                    <span class="text-link">Rules</span>
+                                    <span class="text-link">About this quest</span>
+                                    <span class="dl-tag">.text-link</span>
+                                    <span class="dl-demo-felt dl-demo-felt--inline">
+                                        <span class="text-link-light">Build a quest</span>
+                                        <span class="dl-tag">.text-link-light</span>
+                                    </span>
+                                </div>
+
+                                <h3 class="dl-inner-heading">Chips, pills, badges &amp; deltas</h3>
+                                <div class="dl-demo-row">
+                                    <span class="res-chip"><span class="res-dot" style="--res: var(--deed-moss)"></span>Public Trust</span>
+                                    <span class="res-chip"><span class="res-dot" style="--res: var(--deed-brass)"></span>City Funds</span>
+                                    <span class="res-chip"><span class="res-dot" style="--res: var(--deed-tide)"></span>Information</span>
+                                    <span class="spaces-pill">20 spaces</span>
+                                    <span class="status-pill"><span class="status-dot"></span>Ready</span>
+                                    <span class="delta up">Public Trust +4</span>
+                                    <span class="delta down">City Funds −200</span>
+                                    <span class="delta flat">No resource change</span>
+                                    <span class="seat-badge">Turn</span>
+                                </div>
+                                <div class="dl-demo-felt">
+                                    <span class="ai-chip">
+                                        <span class="status-dot" aria-hidden="true"></span>
+                                        <span class="ai-chip-label">AI</span>
+                                        <span class="ai-chip-model">Community</span>
+                                    </span>
+                                    <span class="kicker kicker-light dl-kicker-reset">Kicker on felt</span>
+                                    <span class="rail-label">At the table</span>
+                                    <span class="dl-tag dl-tag-dark">.ai-chip · .kicker-light · .rail-label</span>
+                                </div>
+                                <ul class="dl-rules">
+                                    <li>Primary button text is verb-first and sentence case: “Roll dice”, not “ROLL!” or “Let’s go 🎲”.</li>
+                                    <li>Buttons are 44px tall with 8px radius; <code>.btn-sm</code> is 38px for dense desktop toolbars. Never place two brass primaries side by side.</li>
+                                    <li>Status pills and delta chips always pair colour with a word or sign; never rely on green/red alone.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Forms & controls -->
+                    <div class="dl-comp-block" id="comp-forms">
+                        <div class="dl-comp-head">
+                            <h3>Fields &amp; controls</h3>
+                            <p>
+                                Paper controls sit lighter than the sheet, use 42px height and rely on a
+                                brass focus glow. Labels are mono uppercase; inputs are body copy.
+                            </p>
+                        </div>
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-felt"></div>
+                            <div class="dl-sheet-body">
+                                <div class="dl-form-grid">
+                                    <div class="dl-demo-item">
+                                        <span class="field-label">Player name</span>
+                                        <div class="name-row">
+                                            <span class="name-token" style="--pc: #d9a441">A</span>
+                                            <input class="name-input" type="text" value="Asha" aria-label="Player name example" />
+                                        </div>
+                                        <span class="dl-tag">.name-row · .name-token · .name-input</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="field-label">Language</span>
+                                        <span class="select-wrap">
+                                            <select aria-label="Language example">
+                                                <option>English</option>
+                                                <option>Español</option>
+                                                <option>हिन्दी</option>
+                                                <option>தமிழ்</option>
+                                            </select>
+                                            <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                                        </span>
+                                        <span class="dl-tag">.select-wrap</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="field-label">Game mode</span>
+                                        <div class="segmented" id="segDemo" data-seg-group role="group" aria-label="Game mode example">
+                                            <button class="segment active" type="button" data-seg aria-pressed="true">Multiplayer</button>
+                                            <button class="segment" type="button" data-seg aria-pressed="false">Single player</button>
+                                        </div>
+                                        <span class="dl-tag">.segmented · .segment.active</span>
+                                    </div>
+                                    <div class="dl-demo-item">
+                                        <span class="field-label">Quest JSON</span>
+                                        <textarea class="text-input mono-input" rows="3" aria-label="Quest JSON example" spellcheck="false">{
+  "name": { "en": "Monsoon Ready" }
+}</textarea>
+                                        <span class="dl-tag">.text-input.mono-input</span>
+                                    </div>
+                                </div>
+                                <div class="dl-demo-felt">
+                                    <div class="dl-demo-item">
+                                        <label class="field-label dl-field-label-light" for="dl-search-demo">Search on felt</label>
+                                        <span class="search-box">
+                                            <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+                                            <input id="dl-search-demo" type="search" placeholder="Search quests" />
+                                        </span>
+                                    </div>
+                                    <span class="dl-tag dl-tag-dark">.search-box</span>
+                                    <span class="tiny-light">Focus moves the border to brass with a 3px glow.</span>
+                                </div>
+                                <ul class="dl-rules">
+                                    <li>Every input has a visible label; placeholders are hints, never labels. Use <code>aria-label</code> only when the visible context is unmistakable.</li>
+                                    <li>Inputs are 42px tall with 8px radius. Focus uses a brass border plus a 3px soft glow; the global keyboard ring is 3px <code>--brass-ink</code> on paper.</li>
+                                    <li>Disabled values stay readable: dim the fill, italicise AI-fixed names, never drop contrast below AA.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cards & surfaces -->
+                    <div class="dl-comp-block" id="comp-cards">
+                        <div class="dl-comp-head">
+                            <h3>Cards &amp; surfaces</h3>
+                            <p>
+                                Paper is a sheet with a 10px colour band, a gentle top light and a deep
+                                soft shadow. Bands identify the thing: brass for a saved table, quest
+                                accent for a quest, deed tone for a property card.
+                            </p>
+                        </div>
+                        <div class="dl-sheet paper">
+                            <div class="paper-band accent-brass"></div>
+                            <div class="dl-sheet-body">
+                                <div class="dl-card-stage">
+                                    <div class="quest-card paper dl-static-card">
+                                        <span class="quest-band" style="background: var(--deed-moss)"></span>
+                                        <span class="quest-body">
+                                            <span class="quest-kicker">Civics</span>
+                                            <span class="quest-title">Aadhaar Quest</span>
+                                            <span class="quest-desc">Step into the shoes of citizens and officials as identity meets everyday life.</span>
+                                            <span class="quest-resources">
+                                                <span class="res-chip"><span class="res-dot" style="--res: var(--deed-brass)"></span>Money</span>
+                                                <span class="res-chip"><span class="res-dot" style="--res: var(--deed-tide)"></span>Time</span>
+                                                <span class="res-chip"><span class="res-dot" style="--res: var(--deed-plum)"></span>Information</span>
+                                            </span>
+                                            <span class="quest-foot">
+                                                <span class="quest-foot-meta">32 spaces</span>
+                                                <span class="quest-open">Open quest <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                            </span>
+                                        </span>
+                                    </div>
+                                    <aside class="session-card paper dl-static-card">
+                                        <div class="paper-band accent-brass"></div>
+                                        <div class="session-body">
+                                            <div class="session-kicker">Saved at the table</div>
+                                            <h4>Aadhaar Quest</h4>
+                                            <p class="session-meta">Turn 3 · Asha’s turn · 3 players</p>
+                                            <p class="session-copy">Pension Blocked by Fingerprint is on the table.</p>
+                                            <span class="btn btn-dark">Resume game <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                        </div>
+                                    </aside>
+                                </div>
+                                <ul class="dl-rules">
+                                    <li>A card is one idea: band, kicker, title, short copy, then actions pinned to the bottom. Never put an empty state inside a card.</li>
+                                    <li>Quest cards clamp descriptions to two–three lines, show at most three resource chips and a single “Open quest →” affordance.</li>
+                                    <li>The saved-session card always says what is on the table now and offers one dark Resume button. With no save, it is hidden.</li>
+                                    <li>Hover lifts paper 2–3px and deepens the shadow; press settles 1px. Focus uses the brass ring, never a different shadow.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game table parts -->
+                    <div class="dl-comp-block" id="comp-table">
+                        <div class="dl-comp-head">
+                            <h3>The game table</h3>
+                            <p>
+                                Seats on the left, board in the middle, one card rail on the right. Tokens
+                                carry colour, shape and initials; the current turn gets a brass ring and a
+                                text badge.
+                            </p>
+                        </div>
+                        <div class="dl-stage">
+                            <div class="dl-stage-row">
+                                <div>
+                                    <p class="dl-demo-label dl-demo-label--light">Phase track</p>
+                                    <ol class="phase-track" aria-label="Turn phases specimen">
+                                        <li class="done"><span><svg class="icon" aria-hidden="true" style="width: 11px; height: 11px"><use href="#i-check" /></svg></span>Roll</li>
+                                        <li class="active"><span>2</span>Move</li>
+                                        <li><span>3</span>Resolve</li>
+                                    </ol>
+                                </div>
+                                <div>
+                                    <p class="dl-demo-label dl-demo-label--light">Dice</p>
+                                    <div class="dice-row">
+                                        <div class="die" role="img" aria-label="Die showing three">
+                                            <span class="pip" style="grid-area: 1 / 1"></span>
+                                            <span class="pip" style="grid-area: 2 / 2"></span>
+                                            <span class="pip" style="grid-area: 3 / 3"></span>
+                                        </div>
+                                        <div class="die" role="img" aria-label="Die showing four">
+                                            <span class="pip" style="grid-area: 1 / 1"></span>
+                                            <span class="pip" style="grid-area: 1 / 3"></span>
+                                            <span class="pip" style="grid-area: 3 / 1"></span>
+                                            <span class="pip" style="grid-area: 3 / 3"></span>
+                                        </div>
+                                        <span class="center-result">Rolled 7 · Moving…</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="dl-demo-label dl-demo-label--light">Seats</p>
+                            <div class="dl-seat-grid" tabindex="0" aria-label="Seat cards, scroll horizontally">
+                                <article class="seat current">
+                                    <div class="seat-head">
+                                        <span class="token" data-shape="circle" style="--pc: #d9a441" aria-hidden="true">AS</span>
+                                        <span class="seat-name">Asha</span>
+                                        <span class="seat-badge">Turn</span>
+                                    </div>
+                                    <div class="seat-res">
+                                        <div class="seat-res-row"><span class="seat-res-name">Public Trust</span><span class="seat-res-val">72</span><span class="seat-bar"><span style="--pct: 72%; --res: var(--deed-moss)"></span></span></div>
+                                        <div class="seat-res-row"><span class="seat-res-name">City Funds</span><span class="seat-res-val">1,840</span><span class="seat-bar"><span style="--pct: 61%; --res: var(--deed-brass)"></span></span></div>
+                                    </div>
+                                </article>
+                                <article class="seat">
+                                    <div class="seat-head">
+                                        <span class="token" data-shape="square" style="--pc: #5e9aa8" aria-hidden="true">RA</span>
+                                        <span class="seat-name">Ravi</span>
+                                        <span class="seat-ai">AI</span>
+                                    </div>
+                                    <div class="seat-res">
+                                        <div class="seat-res-row"><span class="seat-res-name">Public Trust</span><span class="seat-res-val">64</span><span class="seat-bar"><span style="--pct: 64%; --res: var(--deed-moss)"></span></span></div>
+                                        <div class="seat-res-row"><span class="seat-res-name">City Funds</span><span class="seat-res-val">2,100</span><span class="seat-bar"><span style="--pct: 70%; --res: var(--deed-brass)"></span></span></div>
+                                    </div>
+                                </article>
+                                <article class="seat">
+                                    <div class="seat-head">
+                                        <span class="token" data-shape="pill" style="--pc: #c97b63" aria-hidden="true">ME</span>
+                                        <span class="seat-name">Meera</span>
+                                    </div>
+                                    <div class="seat-res">
+                                        <div class="seat-res-row"><span class="seat-res-name">Public Trust</span><span class="seat-res-val">58</span><span class="seat-bar"><span style="--pct: 58%; --res: var(--deed-moss)"></span></span></div>
+                                        <div class="seat-res-row"><span class="seat-res-name">City Funds</span><span class="seat-res-val">1,560</span><span class="seat-bar"><span style="--pct: 52%; --res: var(--deed-brass)"></span></span></div>
+                                    </div>
+                                </article>
+                                <article class="seat out">
+                                    <div class="seat-head">
+                                        <span class="token" data-shape="hex" style="--pc: #9a8fc0" aria-hidden="true">KI</span>
+                                        <span class="seat-name">Kiran</span>
+                                        <span class="seat-badge">Out</span>
+                                    </div>
+                                    <div class="seat-res">
+                                        <div class="seat-res-row"><span class="seat-res-name">Public Trust</span><span class="seat-res-val">0</span><span class="seat-bar"><span style="--pct: 0%; --res: var(--deed-moss)"></span></span></div>
+                                    </div>
+                                </article>
+                            </div>
+
+                            <p class="dl-demo-label dl-demo-label--light">Player tokens — colour + shape + initials</p>
+                            <div class="dl-token-row">
+                                <span class="dl-token-item"><span class="token" data-shape="circle" style="--pc: #d9a441">AS</span>Circle</span>
+                                <span class="dl-token-item"><span class="token" data-shape="square" style="--pc: #5e9aa8">RA</span>Square</span>
+                                <span class="dl-token-item"><span class="token" data-shape="pill" style="--pc: #c97b63">ME</span>Pill</span>
+                                <span class="dl-token-item"><span class="token" data-shape="hex" style="--pc: #9a8fc0">KI</span>Hex</span>
+                            </div>
+
+                            <p class="dl-demo-label dl-demo-label--light">Tiles — corner, property, special, current</p>
+                            <div class="dl-tile-grid">
+                                <div class="tile tile--corner dl-tile-demo">
+                                    <svg class="icon tile-icon" aria-hidden="true"><use href="#i-flag" /></svg>
+                                    <span class="tile-name">Start</span>
+                                </div>
+                                <div class="tile tile--property dl-tile-demo">
+                                    <span class="tile-band band-top" style="--deed: var(--deed-clay)"></span>
+                                    <span class="tile-name">Mylapore Market</span>
+                                    <span class="tile-tokens"><span class="tile-token" style="--pc: #d9a441">AS</span></span>
+                                </div>
+                                <div class="tile tile--special dl-tile-demo">
+                                    <svg class="icon tile-icon" aria-hidden="true"><use href="#i-spark" /></svg>
+                                    <span class="tile-name">Chance</span>
+                                </div>
+                                <div class="tile tile--special dl-tile-demo">
+                                    <svg class="icon tile-icon" aria-hidden="true"><use href="#i-receipt" /></svg>
+                                    <span class="tile-name">Fee</span>
+                                </div>
+                                <div class="tile tile--property is-current dl-tile-demo">
+                                    <span class="tile-band band-top" style="--deed: var(--deed-brass)"></span>
+                                    <span class="tile-name">Marina Beach</span>
+                                    <span class="tile-tokens"><span class="tile-token" data-shape="circle" style="--pc: #d9a441">AS</span><span class="tile-token" data-shape="square" style="--pc: #5e9aa8">RA</span></span>
+                                </div>
+                                <div class="tile tile--corner dl-tile-demo">
+                                    <svg class="icon tile-icon" aria-hidden="true"><use href="#i-shield" /></svg>
+                                    <span class="tile-name">Jail</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dl-rail-grid">
+                            <article class="paper action-card">
+                                <div class="paper-band band-clay"></div>
+                                <div class="card-body">
+                                    <p class="card-kicker">Property · Mylapore Market</p>
+                                    <h4 class="card-title">Drains before the rain</h4>
+                                    <p class="card-story">The monsoon is two days out and the market drains are blocked. The traders want the pumps opened tonight.</p>
+                                    <div class="choice-list">
+                                        <span class="choice-btn dl-choice-static"><span>Open the drains now</span><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                        <span class="choice-btn dl-choice-static"><span>Wait for the council</span><svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                    </div>
+                                    <p class="card-foot-note">Asha chooses — the outcome applies immediately.</p>
+                                </div>
+                            </article>
+                            <article class="paper action-card">
+                                <div class="paper-band band-moss"></div>
+                                <div class="card-body">
+                                    <p class="card-kicker">Outcome · Mylapore Market</p>
+                                    <h4 class="card-title">A dry market floor</h4>
+                                    <div class="choice-recap">You chose: Open the drains now</div>
+                                    <p class="outcome-text">The pumps run through the night. Stallholders reopen before the first shower.</p>
+                                    <div class="delta-list">
+                                        <span class="delta up">Public Trust +6</span>
+                                        <span class="delta down">City Funds −180</span>
+                                    </div>
+                                    <div class="card-actions">
+                                        <span class="btn btn-primary btn-wide">Pass the dice <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                    </div>
+                                    <p class="card-foot-note">The dice pass clockwise when you continue.</p>
+                                </div>
+                            </article>
+                            <article class="paper action-card">
+                                <div class="paper-band band-plum"></div>
+                                <div class="card-body">
+                                    <p class="card-kicker">Chance · Kotturpuram</p>
+                                    <h4 class="card-title">A sudden grant</h4>
+                                    <p class="card-story">A state resilience fund clears the paperwork earlier than expected.</p>
+                                    <div class="delta-list">
+                                        <span class="delta up">City Funds +400</span>
+                                        <span class="delta flat">Public Trust 0</span>
+                                    </div>
+                                    <div class="card-actions">
+                                        <span class="btn btn-primary btn-wide">Pass the dice <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></span>
+                                    </div>
+                                    <p class="card-foot-note">Deck cards apply immediately; no choice step.</p>
+                                </div>
+                            </article>
+                        </div>
+                        <ul class="dl-rules dl-rules--light">
+                            <li>Tile names are Atkinson bold. Ring tiles scale with container width; stacked phone tiles use 11.5px, three lines, no icons.</li>
+                            <li>Current space: brass border, brass glow, darker fill, text in warm white. Move the current tile first on phones.</li>
+                            <li>Card rail order: scenario story → choices pinned to bottom → outcome recap → signed delta chips → Pass the dice.</li>
+                            <li>The idle guide card only appears while waiting to roll on desktop. On phones it stays hidden during roll, move and resolve.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Overlays & feedback -->
+                    <div class="dl-comp-block" id="comp-overlays">
+                        <div class="dl-comp-head">
+                            <h3>Overlays &amp; feedback</h3>
+                            <p>
+                                Dialogs and the AI drawer are paper over blurred felt. Toasts are a single
+                                paper line. Confirm actions carry the seal button only here.
+                            </p>
+                        </div>
+                        <div class="dl-overlay-grid">
+                            <div class="dl-static-backdrop">
+                                <div class="paper modal dl-static-modal">
+                                    <div class="paper-band accent-brass"></div>
+                                    <div class="modal-body">
+                                        <div class="modal-head">
+                                            <div>
+                                                <p class="kicker">End game</p>
+                                                <h4 class="dl-modal-title">End this game?</h4>
+                                            </div>
+                                        </div>
+                                        <p class="settings-desc">Progress in this session will be cleared from this browser.</p>
+                                        <div class="modal-actions">
+                                            <span class="btn btn-secondary btn-sm">Cancel</span>
+                                            <span class="btn btn-danger btn-sm">End game</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="dl-feedback-col">
+                                <div class="paper dl-sheet dl-drawer-specimen">
+                                    <div class="dl-sheet-body">
+                                        <p class="dl-demo-label">AI drawer rows · one helper</p>
+                                        <div class="dl-drawer-rows">
+                                            <div class="drawer-row">
+                                                <span class="drawer-row-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg></span>
+                                                <span><strong>Open chat</strong><small>Ask about rules or the live table</small></span>
+                                                <svg class="icon arrow" aria-hidden="true"><use href="#i-chevron" /></svg>
+                                            </div>
+                                            <div class="drawer-row">
+                                                <span class="drawer-row-icon"><svg class="icon" aria-hidden="true"><use href="#i-audit" /></svg></span>
+                                                <span><strong>View audit log</strong><small>Recent requests, latency and tokens</small></span>
+                                                <svg class="icon arrow" aria-hidden="true"><use href="#i-chevron" /></svg>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="dl-demo-felt dl-toast-demo">
+                                    <div class="toast dl-static-toast" role="status">Added “Monsoon Ready” to the shelf</div>
+                                    <span class="dl-tag dl-tag-dark">.toast · role="status"</span>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="dl-rules dl-rules--light">
+                            <li>Dialogs: role dialog, aria-modal, labelled title, Escape closes, focus returns to the trigger. Backdrop click closes drawers; destructive confirms never close on backdrop click alone.</li>
+                            <li>AI drawer rows are 58px tall, icon + title + one-line description + chevron. Chat and audit open inline inside the drawer, never as another layer.</li>
+                            <li>Toasts are status only, never the only confirmation of a destructive action, and auto-dismiss after ~2.8s.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- ============================== 08 VOICE ============================== -->
+                <section class="dl-section" id="voice">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">08</span>
+                        <div>
+                            <p class="kicker kicker-light">Language</p>
+                            <h2>Voice &amp; tone</h2>
+                            <p class="dl-section-lede">
+                                Calm, direct, a little playful at the table. Plain words, sentence case,
+                                verbs first. Errors explain the next move; destructive actions name the
+                                consequence.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-brass"></div>
+                        <div class="dl-sheet-body">
+                            <div class="dl-grid-2">
+                                <div>
+                                    <h3 class="dl-inner-heading dl-inner-heading--flush">How we write</h3>
+                                    <ul class="dl-rules">
+                                        <li>Sentence case for headings, buttons, labels and titles. Proper nouns keep their spelling: Aadhaar, Chennai, Bricolage.</li>
+                                        <li>Verbs lead actions: Roll dice, Pass the dice, Start game, Resume game, Add 4 spaces, Test connection.</li>
+                                        <li>Explain the state in one line, then the next move. “That is not valid JSON yet. Check for a missing quote, comma, or brace.”</li>
+                                        <li>Destructive actions say what will happen: “End this game? Progress in this session will be cleared from this browser.”</li>
+                                        <li>No emoji. Numbers and ranges use mono and en dashes (2–4 players, 25–35 min).</li>
+                                        <li>Call things what they are on the table: a quest, a seat, a space, a card, a resource, a deed, a turn, a roll.</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <h3 class="dl-inner-heading dl-inner-heading--flush">Say this, not that</h3>
+                                    <div class="dl-table-wrap" tabindex="0">
+                                        <table class="dl-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Say</th>
+                                                    <th scope="col">Not</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr><td>Roll dice</td><td>Let’s roll! 🎲</td></tr>
+                                                <tr><td>Saved at the table</td><td>Continue your journey</td></tr>
+                                                <tr><td>No quest matches “zzzz”</td><td>No results found.</td></tr>
+                                                <tr><td>That is not valid JSON yet.</td><td>Invalid input.</td></tr>
+                                                <tr><td>End game</td><td>Abort session</td></tr>
+                                                <tr><td>AI at the table</td><td>AI Assistant Dashboard</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="dl-copy-samples">
+                                <div class="dl-copy-sample">
+                                    <p class="dl-demo-label">Action label</p>
+                                    <p class="dl-copy-main">Roll dice</p>
+                                    <p class="dl-copy-why">Verb first, sentence case, no punctuation.</p>
+                                </div>
+                                <div class="dl-copy-sample">
+                                    <p class="dl-demo-label">Error</p>
+                                    <p class="dl-copy-main dl-copy-main--sm">That is not valid JSON yet. Check for a missing quote, comma, or brace.</p>
+                                    <p class="dl-copy-why">Names the state and the next move; never scolds.</p>
+                                </div>
+                                <div class="dl-copy-sample">
+                                    <p class="dl-demo-label">Confirm</p>
+                                    <p class="dl-copy-main dl-copy-main--sm">Reset application data?</p>
+                                    <p class="dl-copy-why">Question title, consequence in the body, seal button repeats the verb.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 09 ACCESSIBILITY ============================== -->
+                <section class="dl-section" id="a11y">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">09</span>
+                        <div>
+                            <p class="kicker kicker-light">Language</p>
+                            <h2>Accessibility</h2>
+                            <p class="dl-section-lede">
+                                Quality floor, not a checklist afterthought. Contrast is measured, focus is
+                                always visible, meaning never rests on colour alone, and reduced motion
+                                resolves the turn without animation.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-felt"></div>
+                        <div class="dl-sheet-body">
+                            <h3 class="dl-inner-heading dl-inner-heading--flush">Focus rings</h3>
+                            <div class="dl-focus-row">
+                                <div class="dl-demo-felt dl-focus-demo">
+                                    <p class="dl-demo-label dl-demo-label--light">On felt · <code>--brass-bright</code></p>
+                                    <button class="btn btn-primary is-focus-demo" type="button">Roll dice</button>
+                                </div>
+                                <div class="dl-demo-paper">
+                                    <p class="dl-demo-label">On paper · <code>--brass-ink</code></p>
+                                    <button class="btn btn-paper is-focus-demo" type="button">Test connection</button>
+                                </div>
+                            </div>
+
+                            <h3 class="dl-inner-heading">The floor</h3>
+                            <div class="dl-check-grid">
+                                <div class="dl-check">
+                                    <h4>Contrast</h4>
+                                    <p>All body pairs meet WCAG AA (4.5:1); primary pairs reach AAA. Measured values live in the colour table above.</p>
+                                </div>
+                                <div class="dl-check">
+                                    <h4>Keyboard</h4>
+                                    <p>Native buttons, inputs and selects. Escape closes dialog → import → drawer in that order; focus returns to the trigger. Prototype focus traps are basic; production adds a full trap inside dialogs and drawer.</p>
+                                </div>
+                                <div class="dl-check">
+                                    <h4>Motion</h4>
+                                    <p><code>prefers-reduced-motion: reduce</code> snaps dice and tokens, removes card and bar transitions, and resolves the turn immediately.</p>
+                                </div>
+                                <div class="dl-check">
+                                    <h4>Not colour alone</h4>
+                                    <p>Tokens differ by shape and initials. Turn has a badge and ring. Deltas carry signs and resource names. Connection has a text pill, not just a green dot.</p>
+                                </div>
+                                <div class="dl-check">
+                                    <h4>Targets &amp; text</h4>
+                                    <p>44px controls, 52px mobile nav, 58px drawer rows. Body 16px baseline. UI text never below 10px outside mono kickers; stacked tiles stay 11.5px.</p>
+                                </div>
+                                <div class="dl-check">
+                                    <h4>Structure</h4>
+                                    <p>Landmarks for nav and main, labelled board and seat articles, <code>aria-current</code> on the phase track, polite live regions for the card rail, result and toast.</p>
+                                </div>
+                            </div>
+
+                            <div class="dl-callout">
+                                <strong>Theme note.</strong> <code>--ink-faint</code> was darkened from
+                                <code>#6b7972</code> to <code>#5f6f67</code> so small hints on paper reach
+                                4.55:1 AA instead of 3.91:1. Keep the token, not the old swatch.
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 10 PATTERNS ============================== -->
+                <section class="dl-section" id="patterns">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">10</span>
+                        <div>
+                            <p class="kicker kicker-light">Practice</p>
+                            <h2>Patterns</h2>
+                            <p class="dl-section-lede">
+                                Recurring compositions that keep new screens feeling native to the table.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="paper dl-sheet">
+                        <div class="paper-band accent-brass"></div>
+                        <div class="dl-sheet-body">
+                            <div class="dl-patterns">
+                                <div class="dl-pattern">
+                                    <p class="kicker">Screen recipe</p>
+                                    <h3>Felt room, paper sheet, one brass move.</h3>
+                                    <p>A screen is a room of felt with a max-width content column. The primary content sits on paper sheets. One brass action anchors the screen; secondary actions are quiet.</p>
+                                </div>
+                                <div class="dl-pattern">
+                                    <p class="kicker">Game loop</p>
+                                    <h3>Roll → Move → Resolve.</h3>
+                                    <p>The subbar shows the phase. The board shows where you are. The card rail holds exactly one decision: story, choices pinned to the bottom, then outcome and Pass the dice.</p>
+                                </div>
+                                <div class="dl-pattern">
+                                    <p class="kicker">Maker loop</p>
+                                    <h3>Brief → Studio → Playtest.</h3>
+                                    <p>The editor is a paper sheet with tabs and inline rows; the live preview sits beside it on felt. Playtest pushes the draft into the real table and setup screen.</p>
+                                </div>
+                                <div class="dl-pattern">
+                                    <p class="kicker">AI pattern</p>
+                                    <h3>One chip, one drawer.</h3>
+                                    <p>Status, usage, chat, audit and model choice live behind the top-bar AI chip. Chat and audit expand inline. Settings mirrors connection controls as a full screen, not a second drawer.</p>
+                                </div>
+                            </div>
+                            <ul class="dl-rules">
+                                <li>Empty and error states are explanations plus a next action, never a dead end or a shrug face.</li>
+                                <li>On phones, keep the next required action within the first screenful: card rail on top while resolving, roll stage first while rolling.</li>
+                                <li>Persistent navigation names the four jobs: Play, Create, Learn, Settings. In-game adds only Rules, About and End game.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== 11 GOVERNANCE ============================== -->
+                <section class="dl-section" id="governance">
+                    <header class="dl-section-head">
+                        <span class="dl-section-no">11</span>
+                        <div>
+                            <p class="kicker kicker-light">Practice</p>
+                            <h2>Governance</h2>
+                            <p class="dl-section-lede">
+                                The language lives in files, not memory. Change the token layer first, then
+                                the reference page, then production — never the other way round.
+                            </p>
+                        </div>
+                    </header>
+
+                    <div class="dl-grid-2">
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-felt"></div>
+                            <div class="dl-sheet-body">
+                                <h3 class="dl-inner-heading dl-inner-heading--flush">Before adding something new</h3>
+                                <ul class="dl-check-list">
+                                    <li><strong>Start with the task.</strong> What does the player need to do next? Remove anything that does not help that.</li>
+                                    <li><strong>Pick the surface from the grammar.</strong> Felt for room, paper for content, brass for the live move, seal for destruction. If it needs a new surface, question the design first.</li>
+                                    <li><strong>Reuse a component.</strong> Buttons, paper sheets, bands, pills, seat cards, tiles, deltas and the card rail already cover most needs.</li>
+                                    <li><strong>State the copy.</strong> Sentence case, verb-first label, empty/error next move, destructive consequence.</li>
+                                    <li><strong>Check the floor.</strong> Contrast 4.5:1, visible focus, 44px touch targets, keyboard path, reduced-motion path, no colour-only meaning, no emoji.</li>
+                                    <li><strong>Update all three.</strong> Token or component changes touch <code>tokens.css</code>, <code>tokens.json</code>, <code>language.html</code> and <code>DESIGN-LANGUAGE.md</code> in the same change.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="paper dl-sheet">
+                            <div class="paper-band accent-brass"></div>
+                            <div class="dl-sheet-body">
+                                <h3 class="dl-inner-heading dl-inner-heading--flush">Production mapping</h3>
+                                <div class="dl-table-wrap" tabindex="0">
+                                    <table class="dl-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Design token</th>
+                                                <th scope="col">Production name</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr><td><code>--felt-950 … --felt-600</code></td><td><code>colors.felt.950 … 600</code></td></tr>
+                                            <tr><td><code>--paper*</code> / <code>--ink*</code></td><td><code>colors.paper.*</code> / <code>colors.ink.*</code></td></tr>
+                                            <tr><td><code>--brass*</code></td><td><code>colors.brass.*</code></td></tr>
+                                            <tr><td><code>--seal*</code></td><td><code>colors.seal.*</code></td></tr>
+                                            <tr><td><code>--deed-*</code></td><td><code>colors.deed.*</code></td></tr>
+                                            <tr><td><code>--font-display/body/mono</code></td><td><code>fontFamily.display/body/mono</code></td></tr>
+                                            <tr><td><code>--r-*</code></td><td><code>borderRadius.*</code></td></tr>
+                                            <tr><td><code>--shadow-*</code></td><td><code>boxShadow.paper/board</code></td></tr>
+                                            <tr><td><code>--dur-*</code> / <code>--ease-*</code></td><td><code>transitionDuration/easing</code></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <p class="dl-note">
+                                    <code>prototype.css</code> is the component recipe reference, not a mandated
+                                    DOM. Phase 0 ports tokens into the Tailwind/CSS layer and adds a parity
+                                    test against <code>tokens.json</code>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dl-file-list">
+                        <a href="./prototype.html"><strong>prototype.html</strong><span>Flows and screens</span></a>
+                        <a href="./language.html" aria-current="page"><strong>language.html</strong><span>This living reference</span></a>
+                        <a href="./DESIGN-LANGUAGE.md"><strong>DESIGN-LANGUAGE.md</strong><span>Rules, rationale, rollout</span></a>
+                        <a href="./SPEC.md"><strong>SPEC.md</strong><span>Critique, IA and phased plan</span></a>
+                        <a href="./tokens.css"><strong>tokens.css</strong><span>Theme source of truth</span></a>
+                        <a href="./tokens.json"><strong>tokens.json</strong><span>Machine manifest</span></a>
+                    </div>
+                </section>
+
+                <footer class="dl-footer">
+                    <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                    <p>QuestCraft · The Game Table design language v1 — part of the design proposal, not shipped.</p>
+                </footer>
+            </main>
+        </div>
+
+        <script src="./language.js"></script>
+    </body>
+</html>

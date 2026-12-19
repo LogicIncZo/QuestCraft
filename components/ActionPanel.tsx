@@ -1,273 +1,439 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import type {
-    Player,
-    GamePhase,
-    ManagedScenario,
-    Choice,
-    ChanceCard,
     LanguageCode,
+    TableCard,
+    TableDelta,
+    TableGameData,
+    TablePlayer,
 } from '../types';
 import { getLocalizedString } from '../utils/localization';
-import { useTranslation } from '../services/i18n';
-
-// Cards are drawn from a deck and laid on the felt: printed paper with a
-// deed-style color band encoding the card type (chance, chest, scenario...).
-const ActionCard: React.FC<{ children: React.ReactNode; title: string; band?: string }> = ({
-    children,
-    title,
-    band,
-}) => (
-    <div className="bg-paper text-ink rounded-lg border border-ink/10 shadow-xl animate-fade-in flex flex-col h-full overflow-hidden">
-        {band && <div className={`h-2.5 w-full ${band} flex-shrink-0`}></div>}
-        <div className="p-6 flex flex-col flex-grow min-h-0">
-            <h3 className="text-xl font-bold font-display tracking-tight text-felt-700 mb-4">
-                {title}
-            </h3>
-            <div className="text-ink/90 space-y-4 flex-grow overflow-y-auto">{children}</div>
-        </div>
-    </div>
-);
-
-const CardButton: React.FC<{ children: React.ReactNode; onClick: () => void }> = ({
-    children,
-    onClick,
-}) => (
-    <button
-        onClick={onClick}
-        className="w-full bg-felt-700 hover:bg-felt-600 text-paper font-bold py-3 px-4 rounded-lg transition-colors"
-    >
-        {children}
-    </button>
-);
+import {
+    PLAYER_COLORS,
+    PLAYER_SHAPES,
+    formatNumber,
+    initials,
+} from '../utils/table';
+import { playerScore } from '../utils/tableGame';
+import { resourceDisplayName } from '../utils/questView';
+import { Icon } from './Icon';
 
 interface ActionPanelProps {
-    players: Player[];
-    currentPlayer: Player;
-    gamePhase: GamePhase;
-    diceResult: [number, number] | null;
-    activeScenario: ManagedScenario | null;
-    activeChoiceOutcome: Choice['outcome'] | null;
-    activeCard: ChanceCard | null;
-    gameError: string | null;
-    onRollDice: () => void;
-    onScenarioChoice: (choice: Choice) => void;
-    onNextTurn: () => void;
-    onSelectScenarioSource: (source: 'pregen' | 'dynamic') => void;
-    onCancelGeneration: () => void;
+    data: TableGameData;
     language: LanguageCode;
+    onChoose: (index: number) => void;
+    onContinue: () => void;
+    onPlayAgain: () => void;
+    onBackToShelf: () => void;
+    onRequestPregen: () => void;
+    onRequestDynamic: () => void;
+    onCancelGeneration: () => void;
+    hasPregen: boolean;
 }
 
-const ActionPanel: React.FC<ActionPanelProps> = ({
-    players,
-    currentPlayer,
-    gamePhase,
-    diceResult,
-    activeScenario,
-    activeChoiceOutcome,
-    activeCard,
-    gameError,
-    onRollDice,
-    onScenarioChoice,
-    onNextTurn,
-    onSelectScenarioSource,
-    onCancelGeneration,
+const deltaSign = (value: number) => (value < 0 ? '−' : value > 0 ? '+' : '');
+
+const DeltaChip: React.FC<{
+    delta: TableDelta;
+    config: TableGameData['questConfig'];
+    language: LanguageCode;
+}> = ({ delta, config, language }) => {
+    const value = Number(delta.value) || 0;
+    const cls = value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+    const shown = Math.abs(value) >= 1000 ? formatNumber(Math.abs(value)) : Math.abs(value);
+    const name = resourceDisplayName(config, delta.name, language);
+    return (
+        <span className={`delta ${cls}`}>
+            {name} {deltaSign(value)}
+            {shown}
+        </span>
+    );
+};
+
+const IdleCard: React.FC<{ data: TableGameData; language: LanguageCode }> = ({
+    data,
     language,
 }) => {
-    const { t } = useTranslation();
-    const [loadingMessage, setLoadingMessage] = useState<string>('');
-    const [elapsedSeconds, setElapsedSeconds] = useState(0);
+    const quest = data.questConfig;
+    const player = data.players[data.current];
+    if (!player) return null;
+    const locations = quest.board.locations;
+    const loc =
+        locations.length > 0
+            ? locations[((player.position % locations.length) + locations.length) % locations.length]
+            : null;
+    const locName = loc ? getLocalizedString(loc.name, language) : '';
+    const rolling = data.phase === 'rolling';
+    const moving = data.phase === 'moving';
+    let title = 'Roll the dice';
+    let story = `${player.name} rolls two dice, moves clockwise, and resolves the space they land on.`;
+    if (rolling) {
+        title = 'Dice in the air';
+        story = `${player.name} rolls two dice — the table is watching.`;
+    } else if (moving) {
+        title = 'On the move';
+        story = `${player.name} is counting spaces from ${locName}.`;
+    } else if (player.isAI) {
+        title = `${player.name} is up`;
+        story = `${player.name} is an AI seat. It rolls and chooses on its own, then passes the dice.`;
+    }
+    return (
+        <article className="paper action-card">
+            <div className="paper-band accent-felt" />
+            <div className="card-body">
+                <p className="card-kicker">
+                    Turn {data.turn} · {player.name}
+                </p>
+                <h2 className="card-title">{title}</h2>
+                <p className="card-story">{story}</p>
+                <ul className="idle-guide" aria-label="What each space means">
+                    <li>
+                        <span className="guide-swatch" />
+                        <span>
+                            <strong>Property</strong> — a story scenario with a choice that
+                            shifts resources.
+                        </span>
+                    </li>
+                    <li>
+                        <span className="guide-swatch plum" />
+                        <span>
+                            <strong>Chance</strong> — draw from the chance deck for an immediate
+                            twist.
+                        </span>
+                    </li>
+                    <li>
+                        <span className="guide-swatch tide" />
+                        <span>
+                            <strong>Community</strong> — a shared event from the community
+                            chest deck.
+                        </span>
+                    </li>
+                    <li>
+                        <span className="guide-swatch clay" />
+                        <span>
+                            <strong>Fee</strong> — a mandatory cost; the card shows exactly what
+                            changes.
+                        </span>
+                    </li>
+                    <li>
+                        <span className="guide-swatch stone" />
+                        <span>
+                            <strong>Corners</strong> — start, jail, and parking resolve at no
+                            cost.
+                        </span>
+                    </li>
+                </ul>
+            </div>
+        </article>
+    );
+};
 
-    useEffect(() => {
-        if (gamePhase === 'GENERATING_SCENARIO') {
-            setElapsedSeconds(0);
-            const elapsed = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
-            return () => clearInterval(elapsed);
-        }
-    }, [gamePhase]);
+const CardFrame: React.FC<{
+    band: string;
+    children: React.ReactNode;
+    className?: string;
+}> = ({ band, children, className }) => (
+    <article className={`paper action-card${className ? ` ${className}` : ''}`}>
+        <div className={`paper-band ${band}`} />
+        <div className="card-body">{children}</div>
+    </article>
+);
 
-    useEffect(() => {
-        if (gamePhase === 'GENERATING_SCENARIO') {
-            const loadingMessages = [
-                t('generatingScenario'),
-                t('aiConnecting'),
-                t('aiCrafting'),
-                t('aiInspiration'),
-                t('aiPatience'),
-            ];
-
-            let messageIndex = 0;
-            setLoadingMessage(loadingMessages[messageIndex]);
-
-            const interval = setInterval(() => {
-                messageIndex = (messageIndex + 1) % loadingMessages.length;
-                setLoadingMessage(loadingMessages[messageIndex]);
-            }, 3000); // Change message every 3 seconds
-
-            return () => clearInterval(interval);
-        }
-    }, [gamePhase, t]);
-
-    const renderContent = () => {
-        if (gameError) {
-            return (
-                <ActionCard title={t('error')} band="bg-clay">
-                    <p className="text-clay-deep">{gameError}</p>
-                    <CardButton onClick={onNextTurn}>{t('continue')}</CardButton>
-                </ActionCard>
-            );
-        }
-
-        if (gamePhase === 'GAME_OVER') {
-            const winner = players.find((p) => !p.isBankrupt);
-            return (
-                <ActionCard title={t('gameOver')} band="bg-brass">
-                    <p className="text-lg text-center">
-                        {t('gameOverMessage', { winnerName: winner?.name || '' })}
-                    </p>
-                    <CardButton onClick={() => window.location.reload()}>
-                        {t('playAgain')}
-                    </CardButton>
-                </ActionCard>
-            );
-        }
-
-        if (activeChoiceOutcome) {
-            return (
-                <ActionCard title={t('outcome')} band="bg-brass">
-                    <p>{getLocalizedString(activeChoiceOutcome.explanation, language)}</p>
-                    <CardButton onClick={onNextTurn}>{t('endTurn')}</CardButton>
-                </ActionCard>
-            );
-        }
-
-        if (activeScenario && gamePhase === 'SCENARIO_CHOICE') {
-            if (currentPlayer.isAI) {
-                return (
-                    <ActionCard
-                        title={getLocalizedString(activeScenario.title, language)}
-                        band="bg-felt-500"
-                    >
-                        <p className="flex-grow overflow-y-auto">
-                            {getLocalizedString(activeScenario.description, language)}
-                        </p>
-                        <div className="text-center p-4">
-                            <p className="text-lg animate-pulse text-ink/60">
-                                {t('aiIsThinking')}
-                            </p>
-                        </div>
-                    </ActionCard>
-                );
-            }
-
-            return (
-                <ActionCard
-                    title={getLocalizedString(activeScenario.title, language)}
-                    band="bg-felt-500"
-                >
-                    <p className="flex-grow overflow-y-auto">
-                        {getLocalizedString(activeScenario.description, language)}
-                    </p>
-                    {activeScenario.sourceUrl && (
-                        <a
-                            href={activeScenario.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-brass-deep hover:underline text-sm block mt-2"
-                        >
-                            {t('source', {
-                                sourceTitle:
-                                    getLocalizedString(activeScenario.sourceTitle, language) ||
-                                    activeScenario.sourceUrl,
-                            })}
-                        </a>
-                    )}
-                    <div className="flex flex-col space-y-3 pt-2">
-                        {activeScenario.choices.map((choice, index) => (
-                            <button
-                                key={index}
-                                onClick={() => onScenarioChoice(choice)}
-                                className="w-full text-left bg-felt-900/5 hover:bg-felt-900/10 border border-ink/15 hover:border-felt-600 text-ink font-semibold py-3 px-4 rounded-lg transition-colors"
+const GameOverCard: React.FC<{
+    data: TableGameData;
+    language: LanguageCode;
+    onPlayAgain: () => void;
+    onBackToShelf: () => void;
+}> = ({ data, language, onPlayAgain, onBackToShelf }) => {
+    const quest = data.questConfig;
+    const locations = quest.board.locations;
+    const ranked = data.players
+        .map((player, index) => ({ player, index }))
+        .sort(
+            (a, b) =>
+                Number(a.player.out) - Number(b.player.out) ||
+                playerScore(quest, b.player) - playerScore(quest, a.player)
+        );
+    const winnerIdx = data.winner ?? ranked[0]?.index ?? data.current;
+    const winner = data.players[winnerIdx] || data.players[data.current];
+    if (!winner) return null;
+    const questName = getLocalizedString(quest.name, language);
+    return (
+        <CardFrame band="accent-brass">
+            <p className="card-kicker">Quest complete</p>
+            <h2 className="card-title">{winner.name} wins the table</h2>
+            <p className="card-story">
+                The last seat with positive resources takes {questName}.
+            </p>
+            <ol className="ranking">
+                {ranked.map(({ player, index }) => {
+                    const loc =
+                        locations.length > 0
+                            ? locations[
+                                  ((player.position % locations.length) + locations.length) %
+                                      locations.length
+                              ]
+                            : null;
+                    const status =
+                        index === winnerIdx
+                            ? 'Winner'
+                            : player.out
+                              ? 'Out of resources'
+                              : `On ${loc ? getLocalizedString(loc.name, language) : ''}`;
+                    return (
+                        <li key={index}>
+                            <span
+                                className="token"
+                                data-shape={PLAYER_SHAPES[index % PLAYER_SHAPES.length]}
+                                style={{
+                                    ['--pc' as never]:
+                                        PLAYER_COLORS[index % PLAYER_COLORS.length],
+                                }}
+                                aria-hidden="true"
                             >
-                                {getLocalizedString(choice.text, language)}
-                            </button>
-                        ))}
-                    </div>
-                </ActionCard>
-            );
-        }
-
-        if (gamePhase === 'SCENARIO_SOURCE_SELECTION') {
-            return (
-                <ActionCard title={t('choosePath')} band="bg-felt-500">
-                    <p className="text-center">{t('choosePathDescription')}</p>
-                    <div className="flex flex-col space-y-3 pt-4">
-                        <button
-                            onClick={() => onSelectScenarioSource('pregen')}
-                            className="w-full bg-brass hover:bg-brass-bright text-felt-900 font-bold py-3 px-4 rounded-lg transition-colors"
-                        >
-                            {t('playStoryScenario')}
-                        </button>
-                        <button
-                            onClick={() => onSelectScenarioSource('dynamic')}
-                            className="w-full bg-felt-700 hover:bg-felt-600 text-paper font-bold py-3 px-4 rounded-lg transition-colors"
-                        >
-                            {t('generateDynamicEvent')}
-                        </button>
-                    </div>
-                </ActionCard>
-            );
-        }
-
-        if (activeCard && (gamePhase === 'CHANCE_CARD' || gamePhase === 'COMMUNITY_CHEST_CARD')) {
-            const isChance = gamePhase === 'CHANCE_CARD';
-            return (
-                <ActionCard
-                    title={isChance ? 'Chance' : 'Community Chest'}
-                    band={isChance ? 'bg-amber-500' : 'bg-sky-600'}
-                >
-                    <p className="text-lg text-center font-medium">
-                        "{getLocalizedString(activeCard.description, language)}"
-                    </p>
-                    <CardButton onClick={onNextTurn}>{t('continue')}</CardButton>
-                </ActionCard>
-            );
-        }
-
-        if (gamePhase === 'GENERATING_SCENARIO') {
-            return (
-                <div className="text-center space-y-4 flex flex-col justify-center items-center h-full">
-                    <p className="text-lg animate-pulse text-sage">{loadingMessage}</p>
-                    <p className="text-sm text-sage/80">
-                        {t('elapsedTime', { seconds: elapsedSeconds })}
-                    </p>
-                    <CardButton onClick={onCancelGeneration}>{t('cancelGeneration')}</CardButton>
-                </div>
-            );
-        }
-
-        return (
-            <div className="flex flex-col justify-center items-center h-full space-y-4">
-                {diceResult && (
-                    <p className="text-lg text-paper">
-                        {t('youRolled', { roll: diceResult[0] + diceResult[1] })}
-                    </p>
-                )}
+                                {initials(player.name)}
+                            </span>
+                            <span>{player.name}</span>
+                            <span>{status}</span>
+                        </li>
+                    );
+                })}
+            </ol>
+            <div className="card-actions">
                 <button
-                    onClick={onRollDice}
-                    disabled={gamePhase !== 'TURN_START' || currentPlayer.isAI}
-                    className="w-full bg-brass hover:bg-brass-bright disabled:bg-felt-700 disabled:text-sage/50 disabled:cursor-not-allowed text-felt-900 font-bold py-3 px-4 rounded-lg transition-colors"
+                    className="btn btn-primary btn-wide"
+                    type="button"
+                    data-action="again"
+                    onClick={onPlayAgain}
                 >
-                    {t('rollDice')}
+                    <Icon name="play" />
+                    Play again
+                </button>
+                <button
+                    className="btn btn-paper btn-wide"
+                    type="button"
+                    data-action="shelf"
+                    onClick={onBackToShelf}
+                >
+                    Back to the shelf
                 </button>
             </div>
-        );
-    };
-
-    return (
-        <div className="w-full h-full bg-felt-800 p-4 md:p-6 rounded-xl border border-felt-700 flex flex-col">
-            {renderContent()}
-        </div>
+            <p className="card-foot-note">A rematch keeps the same quest and seats.</p>
+        </CardFrame>
     );
+};
+
+const ActionCard: React.FC<{
+    data: TableGameData;
+    card: TableCard;
+    player: TablePlayer;
+    language: LanguageCode;
+    onChoose: (index: number) => void;
+    onContinue: () => void;
+    onRequestPregen: () => void;
+    onRequestDynamic: () => void;
+    onCancelGeneration: () => void;
+    hasPregen: boolean;
+}> = ({
+    data,
+    card,
+    player,
+    language,
+    onChoose,
+    onContinue,
+    onRequestPregen,
+    onRequestDynamic,
+    onCancelGeneration,
+    hasPregen,
+}) => {
+    const isAI = player.isAI;
+    const band = card.band || 'band-brass';
+
+    if (card.stage === 'source') {
+        return (
+            <CardFrame band={band}>
+                <p className="card-kicker">{card.kicker}</p>
+                <h2 className="card-title">{card.title}</h2>
+                <p className="card-story">{card.story}</p>
+                {card.error && (
+                    <p className="form-error" role="alert">
+                        {card.error}
+                    </p>
+                )}
+                <div className="choice-list">
+                    {hasPregen && (
+                        <button
+                            className="choice-btn"
+                            type="button"
+                            data-action="pregen"
+                            onClick={onRequestPregen}
+                        >
+                            <span>Read a pre-written story</span>
+                            <Icon name="arrow" />
+                        </button>
+                    )}
+                    <button
+                        className="choice-btn"
+                        type="button"
+                        data-action="dynamic"
+                        onClick={onRequestDynamic}
+                    >
+                        <span>Ask AI for a fresh event</span>
+                        <Icon name="arrow" />
+                    </button>
+                </div>
+                <p className="card-foot-note">
+                    Fresh events use the AI connection; offline, the table uses a safe
+                    fallback story.
+                </p>
+            </CardFrame>
+        );
+    }
+
+    if (card.stage === 'generating') {
+        return (
+            <CardFrame band={band}>
+                <p className="card-kicker">{card.kicker}</p>
+                <h2 className="card-title">{card.title}</h2>
+                <p className="card-story">{card.story}</p>
+                <div className="card-actions">
+                    <button
+                        className="btn btn-secondary btn-wide"
+                        type="button"
+                        data-action="cancel-generation"
+                        onClick={onCancelGeneration}
+                    >
+                        {hasPregen ? 'Choose a pre-written story' : 'Use a quick dilemma'}
+                    </button>
+                </div>
+                <p className="card-foot-note">The table waits for the AI to finish.</p>
+            </CardFrame>
+        );
+    }
+
+    if (card.stage === 'choice') {
+        return (
+            <CardFrame band={band} className="action-card--choice">
+                <p className="card-kicker">{card.kicker}</p>
+                <h2 className="card-title">{card.title}</h2>
+                <p className="card-story">{card.story}</p>
+                <div className="choice-list">
+                    {(card.choices || []).map((choice, index) => (
+                        <button
+                            className="choice-btn"
+                            type="button"
+                            key={index}
+                            data-action="choose"
+                            data-index={index}
+                            disabled={isAI}
+                            onClick={() => onChoose(index)}
+                        >
+                            <span>{choice.text}</span>
+                            <Icon name="arrow" />
+                        </button>
+                    ))}
+                </div>
+                <p className="card-foot-note">
+                    {isAI
+                        ? `${player.name} is choosing…`
+                        : `${player.name} chooses — the outcome applies immediately.`}
+                </p>
+            </CardFrame>
+        );
+    }
+
+    const deltas = card.deltas || [];
+    const outNote = player.out ? (
+        <p
+            className="card-foot-note"
+            style={{ color: '#8a3324', fontWeight: 700 }}
+        >
+            {player.name} has run out of a resource and leaves the table.
+        </p>
+    ) : null;
+    return (
+        <CardFrame band={band}>
+            <p className="card-kicker">{card.kicker}</p>
+            <h2 className="card-title">{card.title}</h2>
+            {card.chosenText && (
+                <div className="choice-recap">You chose: {card.chosenText}</div>
+            )}
+            <p className="outcome-text">{card.outcomeText || card.story || ''}</p>
+            <div className="delta-list">
+                {deltas.length ? (
+                    deltas.map((delta, index) => (
+                        <DeltaChip
+                            key={`${delta.name}-${index}`}
+                            delta={delta}
+                            config={data.questConfig}
+                            language={language}
+                        />
+                    ))
+                ) : (
+                    <span className="delta flat">No resource change</span>
+                )}
+            </div>
+            {outNote}
+            <div className="card-actions">
+                <button
+                    className="btn btn-primary btn-wide"
+                    type="button"
+                    data-action="continue"
+                    disabled={isAI}
+                    onClick={onContinue}
+                >
+                    {isAI ? 'Passing the dice…' : 'Pass the dice'}
+                    <Icon name="arrow" />
+                </button>
+            </div>
+            <p className="card-foot-note">
+                {isAI
+                    ? `${player.name} is wrapping up the turn…`
+                    : 'The dice pass clockwise when you continue.'}
+            </p>
+        </CardFrame>
+    );
+};
+
+const ActionPanel: React.FC<ActionPanelProps> = ({
+    data,
+    language,
+    onChoose,
+    onContinue,
+    onPlayAgain,
+    onBackToShelf,
+    onRequestPregen,
+    onRequestDynamic,
+    onCancelGeneration,
+    hasPregen,
+}) => {
+    if (data.phase === 'over') {
+        return (
+            <GameOverCard
+                data={data}
+                language={language}
+                onPlayAgain={onPlayAgain}
+                onBackToShelf={onBackToShelf}
+            />
+        );
+    }
+    const player = data.players[data.current];
+    if (player && data.card) {
+        return (
+            <ActionCard
+                data={data}
+                card={data.card}
+                player={player}
+                language={language}
+                onChoose={onChoose}
+                onContinue={onContinue}
+                onRequestPregen={onRequestPregen}
+                onRequestDynamic={onRequestDynamic}
+                onCancelGeneration={onCancelGeneration}
+                hasPregen={hasPregen}
+            />
+        );
+    }
+    return <IdleCard data={data} language={language} />;
 };
 
 export default ActionPanel;

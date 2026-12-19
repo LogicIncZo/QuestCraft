@@ -31,13 +31,17 @@ npx vite preview --port 4173 &
 npm run test:e2e      # drives http://localhost:4173
 ```
 
-**Testing:** Vitest unit/component tests live in `tests/` (167 tests across
-19 files; the count moves — run `npm test`, don't trust this number). The e2e
-suite in `e2e/e2e.mjs` drives key flows (home, quest list, asset content-types,
-game start, docs, settings/i18n, console error scan) via agent-browser against
+**Testing:** Vitest unit/component tests live in `tests/` (the count moves —
+run `npm test`, don't trust a fixed number). On Node 25+ the built-in
+experimental web storage shadows jsdom's `localStorage`; run tests with
+`NODE_OPTIONS="--no-experimental-webstorage" npm test` locally (CI uses Node 22,
+where this is not needed). The e2e suite in `e2e/e2e.mjs` drives the key flows
+(library, static asset content-types, all shipped quest boards, full seeded
+game flow/reload/resume, AI drawer, settings/i18n, docs, 390px phone flow,
+360px overflow sweep, console/page error scan) via agent-browser against
 `localhost:4173` and runs in CI as the `e2e` job in `.github/workflows/ci.yml`.
-The suite needs the preview server running first; it exits non-zero on any
-failure.
+The suite needs a fresh production build and the preview server running first;
+it exits non-zero on any failure.
 
 **Gates & promotion:** `.github/workflows/ci.yml` runs on pushes to `dev` and
 `main` plus PRs to `main`; its `verification-gate` job aggregates
@@ -67,7 +71,7 @@ Verify a deploy end-to-end: `gatewayStatus` (chain health) + `testConnection`
 - **Build Tool:** Vite 7.1.2
 - **Path Alias:** `@/*` maps to root directory
 - **Type Checking:** TypeScript compiler with ES2022 target
-- **Styling:** Tailwind CSS classes for UI components
+- **Styling:** The Game Table design system — `styles/tokens.css` (canonical tokens, mirrored in `design/tokens.json`), `styles/table.css`, and `styles/app.css`, imported after Tailwind utilities in `index.tsx`. Tailwind utilities remain available.
 
 ## Code Style Guidelines
 
@@ -271,25 +275,31 @@ const Component: React.FC<ComponentProps> = ({ requiredProp, optionalProp, onAct
 
 ```
 /
-├── components/          # React UI components
-│   ├── GamePage.tsx    # Main game interface
-│   ├── SettingsDrawer.tsx
-│   └── ...
+├── design/             # Design system reference (SPEC.md, DESIGN-LANGUAGE.md, tokens, prototype)
+├── styles/             # Production styles: tokens.css, table.css, app.css
+├── components/         # React UI components
+│   ├── HomePage.tsx    # Library shelf, search, saved-session card, import
+│   ├── SetupScreen.tsx # Table setup (mode, seats, names, brief)
+│   ├── GamePage.tsx    # Game runtime; GameBoard/PlayerDashboard/ActionPanel render the table
+│   ├── QuestMakerWizard.tsx # Brief -> Studio -> Playtest & share
+│   ├── DocsPage.tsx / DocContent.tsx # Learn documentation
+│   ├── SettingsScreen.tsx # AI & connection, Language, Quests, Data & privacy
+│   ├── AiDrawer.tsx    # Single AI entry: chat, audit log, usage, model
+│   ├── Icon.tsx        # Single-stroke SVG icon set
+│   └── InfoDialog.tsx / ConfirmDialog.tsx / ImportQuestModal.tsx
 ├── services/           # Singleton services
 │   ├── aiService.ts    # AI integration (Gemini, OpenAI, etc.)
 │   ├── settingsService.ts # App settings management
 │   ├── statsService.ts  # Usage statistics
 │   └── i18n.ts        # Internationalization
-├── utils/              # Utility functions
+├── utils/              # Utility functions and pure table helpers
 │   ├── localization.ts # String localization helpers
-│   └── staticAssets.ts # SPA-fallback-safe fetchers for /quests + /docs assets
-├── locales/           # Translation files (public/locales in production)
-│   ├── en.json        # English (default)
-│   ├── es.json        # Spanish
-│   ├── hi.json        # Hindi
-│   └── ta.json        # Tamil
-├── types.ts           # Central TypeScript type definitions
-├── constants.tsx      # React components used as constants (icons)
+│   ├── staticAssets.ts # SPA-fallback-safe fetchers for /quests + /docs assets
+│   ├── questView.ts    # Quest normalization and view models
+│   ├── table.ts        # Layout, tokens, formatting helpers
+│   └── tableGame.ts    # Pure game rules/state helpers (create, move, scenario, save)
+├── types.ts           # Central TypeScript type definitions (incl. Table types)
+├── constants.tsx      # Quest paths, docs links, and shared constants
 ├── tests/             # Vitest unit/component tests
 ├── e2e/e2e.mjs        # agent-browser e2e suite (key flows)
 ├── public/            # Static assets served verbatim in production builds
@@ -297,9 +307,29 @@ const Component: React.FC<ComponentProps> = ({ requiredProp, optionalProp, onAct
 │   ├── docs/          # Documentation markdown shown on the Docs page
 │   ├── locales/       # Translation JSON
 │   └── prompts/       # AI prompt templates
-├── App.tsx           # Main application component
-└── index.tsx         # Application entry point
+├── App.tsx            # App shell, routing/hashes, top bar/bottom nav, dialogs, AI drawer
+└── index.tsx          # Application entry point (imports Tailwind + design layers)
 ```
+
+### Design System (The Game Table)
+
+Authoritative behaviour lives in `design/SPEC.md` and the design language rules
+in `design/DESIGN-LANGUAGE.md`. Keep changes consistent with them:
+
+- **Palette roles:** felt is the room/canvas; paper is content and actions;
+  brass is primary action, current turn, and focus; seal red is destructive
+  only.
+- **Type & icons:** sentence case everywhere, mono only for numbers, dice and
+  small labels; no emoji in UI or docs; one icon stroke weight via
+  `components/Icon.tsx`.
+- **Tokens:** `styles/tokens.css` is canonical and must stay at parity with
+  `design/tokens.json` (`tests/theme-tokens.test.ts` enforces it). Don't
+  hardcode token values in components unless a rule explicitly calls for it.
+- **Board layouts:** `chooseLayout` renders rings for 20/24/32-space quests and
+  a track for 3/7; tests in `tests/board-layout.test.ts` cover the mapping.
+- **Accessibility/responsive:** no horizontal overflow at 360px, reduced motion
+  respected, desktop three-column table collapses to stacked board + card rail
+  on phones, single AI entry is `AiDrawer`.
 
 ## Important Notes
 
@@ -321,7 +351,9 @@ const Component: React.FC<ComponentProps> = ({ requiredProp, optionalProp, onAct
 ### Linting/Formatting
 
 - ESLint (`npm run lint`) and Prettier (`npm run format`) are configured.
+  `design/` is ignored by ESLint (reference prototype assets).
 - Keep `npx tsc --noEmit` clean; CI enforces all three.
+- Never introduce emoji in UI strings, locale files, or docs.
 
 ### Community Gateway Architecture (api/generate.ts, edge fn)
 

@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>QuestCraft - AI Powered Board Game Engine</title>
+        <title>QuestCraft — The Game Table</title>
         <meta
             name="description"
             content="AI-powered educational board game engine. Turn any topic into a playable quest with Gemini, OpenAI, Groq, or OpenRouter. 8 built-in quests, 4 languages, classroom-ready."
@@ -50,31 +50,7 @@
             }
         </script>
     </head>
-    <body class="bg-felt-900 text-paper font-sans antialiased">
-        <style>
-            /* The app shell is a fixed-height flex column; the window itself never scrolls. */
-            html,
-            body {
-                height: 100%;
-                overflow: hidden;
-            }
-            /* Visible keyboard focus everywhere, without changing mouse aesthetics. */
-            :focus-visible {
-                outline: 2px solid #d9a13b;
-                outline-offset: 2px;
-                border-radius: 4px;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                *,
-                *::before,
-                *::after {
-                    animation-duration: 0.01ms !important;
-                    animation-iteration-count: 1 !important;
-                    transition-duration: 0.01ms !important;
-                    scroll-behavior: auto !important;
-                }
-            }
-        </style>
+    <body>
         <div id="root"></div>
         <script type="module" src="/index.tsx"></script>
     </body>
