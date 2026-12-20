@@ -1,0 +1,145 @@
+/* ==========================================================================
+   QuestCraft — "The Game Table" theme tokens
+   Canonical source for the theme shared by design/prototype.html and
+   design/language.html. Mirrors design/tokens.json and design/DESIGN-LANGUAGE.md.
+   Not shipped. Phase 0 maps these into the production Tailwind/CSS layer.
+   ========================================================================== */
+
+:root {
+    /* Felt: the table / canvas only
+       Use for the room: app background, board, preview stage, docs/settings
+       rails, mobile nav, game subbar. Never for content. */
+    --felt-950: #081b15;
+    --felt-900: #0e2a22;
+    --felt-850: #123329;
+    --felt-800: #163b30;
+    --felt-700: #1f4e3e;
+    --felt-600: #2a604d;
+    --felt-line: rgba(244, 237, 221, 0.12);
+    --felt-line-strong: rgba(244, 237, 221, 0.22);
+
+    /* Paper: content, cards, dialogs, editor
+       Use for anything the player reads or acts on. */
+    --paper: #f4eddd;
+    --paper-bright: #fbf7ec;
+    --paper-dim: #e6dcc8;
+    --paper-deep: #ece3d0;
+    --ink: #23302a;
+    --ink-strong: #1a241f;
+    --ink-soft: #58685f;
+    --ink-faint: #5f6f67;
+    --paper-line: rgba(35, 48, 42, 0.14);
+    --paper-line-strong: rgba(35, 48, 42, 0.24);
+
+    /* Brass: turn state, primary action, focus
+       Scarce by rule. If everything is brass, nothing is. */
+    --brass: #c9962e;
+    --brass-bright: #e0b25a;
+    --brass-deep: #9a7018;
+    --brass-ink: #7a5a18;
+
+    /* Seal: destructive only */
+    --seal: #b24a38;
+    --seal-deep: #8f3729;
+    --seal-soft: #f2dfd8;
+
+    /* Felt-safe supporting tones */
+    --felt-ink: #f4eddd;
+    --felt-muted: #b9cec2;
+    --felt-faint: #8fa99b;
+
+    /* Deed bands: mapped deterministically from quest JSON tailwind colours */
+    --deed-clay: #a85442;
+    --deed-brass: #c9962e;
+    --deed-moss: #5c8362;
+    --deed-tide: #4c7c89;
+    --deed-plum: #75688f;
+    --deed-stone: #7a817a;
+
+    /* Status: live/ready and outcome feedback only */
+    --status-live: #7fd1a2;
+    --status-live-soft: rgba(127, 209, 162, 0.16);
+    --status-good-text: #24583a;
+    --status-good-bg: rgba(63, 125, 88, 0.13);
+    --status-good-line: rgba(63, 125, 88, 0.28);
+    --status-bad-text: #8a3324;
+
+    /* Type: three faces, three jobs */
+    --font-display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+    --font-body: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+    /* Shape & depth */
+    --r-xs: 4px;
+    --r-sm: 6px;
+    --r-control: 8px;
+    --r-md: 10px;
+    --r-sheet: 12px;
+    --r-lg: 14px;
+    --r-tray: 16px;
+    --r-pill: 999px;
+    --shadow-paper: 0 26px 52px -30px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+    --shadow-board:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 18px 60px rgba(0, 0, 0, 0.35),
+        0 30px 60px -30px rgba(0, 0, 0, 0.85);
+    --shadow-card-hover: 0 34px 60px -30px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.55) inset;
+
+    /* Spacing rhythm (base 4px) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* Layout: measured from the prototype */
+    --topbar-h: 64px;
+    --topbar-h-phone: 58px;
+    --content-wide: 1320px;
+    --content: 1240px;
+    --measure: 58ch;
+    --rail-seat: 212px;
+    --rail-card: 336px;
+    --rail-seat-compact: 190px;
+    --rail-card-compact: 296px;
+    --board-max-tablet: 640px;
+    --target-touch: 44px;
+    --target-nav: 52px;
+    --target-drawer-row: 58px;
+
+    /* Breakpoints: reference only — media queries repeat literal values */
+    --bp-compact: 1320px;
+    --bp-tablet: 1024px;
+    --bp-phone: 720px;
+    --bp-phone-sm: 600px;
+    --bp-phone-xs: 420px;
+
+    /* Motion: fast, purposeful, never blocking */
+    --dur-fast: 150ms;
+    --dur-base: 200ms;
+    --dur-drawer: 240ms;
+    --dur-card: 280ms;
+    --dur-bar: 550ms;
+    --dur-dice: 620ms;
+    --dur-hop: 95ms;
+    --dur-flash: 1500ms;
+    --ease-standard: ease;
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-land: cubic-bezier(0.2, 1.6, 0.3, 1);
+
+    /* Focus */
+    --focus-width: 3px;
+    --focus-offset: 2px;
+
+    /* Layers */
+    --z-subbar: 10;
+    --z-topbar: 30;
+    --z-drawer-backdrop: 55;
+    --z-drawer: 60;
+    --z-modal: 70;
+    --z-toast: 90;
+}

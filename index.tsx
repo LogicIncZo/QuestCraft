@@ -1,4 +1,7 @@
 import './styles/index.css';
+import './styles/tokens.css';
+import './styles/table.css';
+import './styles/app.css';
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';

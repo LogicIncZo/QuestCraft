@@ -1,0 +1,253 @@
+import { describe, it, expect } from 'vitest';
+import {
+    applyChanges,
+    checkGameOver,
+    chooseScenarioOption,
+    createTableGame,
+    finishTurn,
+    makeCardForSpace,
+    makeDeckCard,
+    makeScenarioCard,
+    normalizeTableGame,
+    toGameState,
+} from '../utils/tableGame';
+import { BoardLocationType } from '../types';
+import type { ManagedScenario, QuestConfig } from '../types';
+
+const scenario: ManagedScenario = {
+    id: 's1',
+    title: { en: 'A test dilemma' },
+    description: { en: 'Something happens.' },
+    choices: [
+        {
+            text: { en: 'Pay up' },
+            outcome: {
+                explanation: { en: 'You pay.' },
+                resourceChanges: [{ name: 'money', value: -10 }],
+            },
+        },
+        {
+            text: { en: 'Hold firm' },
+            outcome: {
+                explanation: { en: 'You hold.' },
+                resourceChanges: [{ name: 'trust', value: -5 }],
+            },
+        },
+    ],
+    custom: false,
+    enabled: true,
+};
+
+const makeQuest = (): QuestConfig => ({
+    name: { en: 'Test Quest' },
+    description: { en: 'A test.' },
+    resources: [
+        {
+            name: { en: 'Money' },
+            icon: 'MoneyIcon',
+            barColor: 'bg-amber-500',
+            initialValue: 100,
+            minimumValue: 0,
+            maximumValue: 150,
+        },
+        {
+            name: { en: 'Trust' },
+            icon: 'InfoIcon',
+            barColor: 'bg-rose-500',
+            initialValue: 50,
+            minimumValue: 0,
+        },
+        {
+            name: { en: 'Time' },
+            icon: 'TimeIcon',
+            barColor: 'bg-emerald-500',
+            initialValue: 40,
+            minimumValue: 0,
+        },
+    ],
+    playerColors: ['bg-amber-500', 'bg-sky-500'],
+    board: {
+        jailPosition: 2,
+        locations: [
+            {
+                name: { en: 'Start' },
+                description: { en: 'Begin.' },
+                type: BoardLocationType.START,
+            },
+            {
+                name: { en: 'Market' },
+                description: { en: 'Buy things.' },
+                type: BoardLocationType.PROPERTY,
+                color: 'bg-amber-600',
+            },
+            {
+                name: { en: 'Jail' },
+                description: { en: 'Held.' },
+                type: BoardLocationType.JAIL,
+            },
+            {
+                name: { en: 'Chance' },
+                description: { en: 'Fate.' },
+                type: BoardLocationType.CHANCE,
+            },
+            {
+                name: { en: 'Tax' },
+                description: { en: 'Fees.' },
+                type: BoardLocationType.TAX,
+            },
+        ],
+    },
+    chanceCards: [
+        {
+            description: { en: 'A small windfall.' },
+            resourceChanges: [{ name: 'money', value: 15 }],
+        },
+    ],
+    footerSections: [],
+    pregeneratedScenarios: { Market: [scenario] },
+});
+
+const makeGame = (players = 3) =>
+    createTableGame(
+        makeQuest(),
+        'quests/test.json',
+        Array.from({ length: players }).map((_, i) => ({ name: `Player ${i + 1}`, isAI: false }))
+    );
+
+describe('createTableGame', () => {
+    it('seeds players with resource values and places them on Start', () => {
+        const data = makeGame(2);
+        expect(data.players).toHaveLength(2);
+        expect(data.players[0].position).toBe(0);
+        expect(data.players[0].resources).toEqual({ money: 100, trust: 50, time: 40 });
+        expect(data.phase).toBe('roll');
+        expect(data.turn).toBe(1);
+    });
+});
+
+describe('applyChanges', () => {
+    it('applies signed changes, clamps to maximum, and records deltas', () => {
+        const data = makeGame();
+        const deltas = applyChanges(data.questConfig, data, [
+            { name: 'money', value: 100 },
+            { name: 'trust', value: -10 },
+        ]);
+        expect(data.players[0].resources.money).toBe(150);
+        expect(data.players[0].resources.trust).toBe(40);
+        expect(deltas).toEqual([
+            { name: 'money', value: 100, next: 150 },
+            { name: 'trust', value: -10, next: 40 },
+        ]);
+        expect(data.flash?.dirs).toEqual({ money: 'up', trust: 'down' });
+    });
+
+    it('marks the active player out when a resource reaches its floor', () => {
+        const data = makeGame();
+        applyChanges(data.questConfig, data, [{ name: 'money', value: -500 }]);
+        expect(data.players[0].resources.money).toBe(-400);
+        expect(data.players[0].isBankrupt).toBe(true);
+        expect(data.players[0].out).toBe(true);
+    });
+});
+
+describe('scenario cards and turn flow', () => {
+    it('resolves a choice into an outcome and applies the deltas', () => {
+        const data = makeGame();
+        data.phase = 'resolve';
+        data.card = makeScenarioCard(
+            data.questConfig,
+            'en',
+            data,
+            1,
+            scenario,
+            'pregen'
+        );
+        expect(data.card.stage).toBe('choice');
+        expect(chooseScenarioOption(data.questConfig, data, 0)).toBe(true);
+        expect(data.card.stage).toBe('outcome');
+        expect(data.card.chosenText).toBe('Pay up');
+        expect(data.players[0].resources.money).toBe(90);
+        expect(data.card.deltas?.[0]).toEqual({ name: 'money', value: -10, next: 90 });
+    });
+
+    it('passes the turn clockwise and skips banked-out players', () => {
+        const data = makeGame(3);
+        data.phase = 'resolve';
+        data.players[1].out = true;
+        data.players[1].isBankrupt = true;
+        finishTurn(data);
+        expect(data.current).toBe(2);
+        expect(data.turn).toBe(1);
+        expect(data.phase).toBe('roll');
+        expect(data.card).toBeNull();
+
+        data.phase = 'resolve';
+        finishTurn(data);
+        expect(data.current).toBe(0);
+        expect(data.turn).toBe(2);
+    });
+
+    it('ends the game when only one player remains', () => {
+        const data = makeGame(2);
+        data.players[1].out = true;
+        data.players[1].isBankrupt = true;
+        expect(checkGameOver(data)).toBe(true);
+        expect(data.phase).toBe('over');
+        expect(data.winner).toBe(0);
+        expect(data.card?.kind).toBe('over');
+    });
+});
+
+describe('deck and fee cards', () => {
+    it('draws a chance card, applies its changes and advances the deck cursor', () => {
+        const data = makeGame();
+        const card = makeCardForSpace(data.questConfig, 'en', data, 3);
+        expect(card?.kind).toBe('chance');
+        expect(data.players[0].resources.money).toBe(115);
+        expect(data.chanceCursor).toBe(1);
+    });
+
+    it('falls back to a deterministic twist when a deck is empty', () => {
+        const data = makeGame();
+        data.questConfig.chanceCards = [];
+        const card = makeDeckCard(data.questConfig, 'en', data, 'chest', 3);
+        expect(card.kind).toBe('chest');
+        expect(card.deltas?.length).toBeGreaterThan(0);
+    });
+
+    it('deducts a fee on tax spaces', () => {
+        const data = makeGame();
+        const card = makeCardForSpace(data.questConfig, 'en', data, 4);
+        expect(card?.kind).toBe('fee');
+        expect(data.players[0].resources.money).toBeLessThan(100);
+    });
+});
+
+describe('persistence helpers', () => {
+    it('normalizes interrupted phases back to roll without losing resources', () => {
+        const data = makeGame(2);
+        data.phase = 'moving';
+        data.card = makeScenarioCard(
+            data.questConfig,
+            'en',
+            data,
+            1,
+            scenario,
+            'pregen'
+        );
+        data.players[0].resources.money = 77;
+        const normalized = normalizeTableGame(data);
+        expect(normalized.phase).toBe('roll');
+        expect(normalized.card).toBeNull();
+        expect(normalized.players[0].resources.money).toBe(77);
+    });
+
+    it('packs the full table state into the versioned GameState envelope', () => {
+        const data = makeGame(2);
+        data.lastRoll = 7;
+        const state = toGameState(data);
+        expect(state.table).toEqual(data);
+        expect(state.questKey).toBe('quests/test.json');
+        expect(state.players[0].isBankrupt).toBe(false);
+    });
+});

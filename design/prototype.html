@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>QuestCraft — The Game Table · UX Prototype</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Spline+Sans+Mono:wght@400..700&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="./tokens.css" />
+        <link rel="stylesheet" href="./prototype.css" />
+    </head>
+    <body data-screen="library">
+        <!-- Icon sprite: one stroke weight, no emoji in UI -->
+        <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+            <symbol id="i-coin" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.25" />
+                <path d="M9.2 8.6h4.3a2.2 2.2 0 0 1 0 4.4h-3a2.2 2.2 0 0 0 0 4.4h4.6" />
+            </symbol>
+            <symbol id="i-clock" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.25" />
+                <path d="M12 7.5V12l3 1.8" />
+            </symbol>
+            <symbol id="i-info" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.25" />
+                <path d="M12 10.8v5.2M12 7.8v.2" />
+            </symbol>
+            <symbol id="i-search" viewBox="0 0 24 24">
+                <circle cx="10.8" cy="10.8" r="6.3" />
+                <path d="m15.6 15.6 4.2 4.2" />
+            </symbol>
+            <symbol id="i-import" viewBox="0 0 24 24">
+                <path d="M12 4.5v10M8 11l4 4 4-4M5 19.5h14" />
+            </symbol>
+            <symbol id="i-plus" viewBox="0 0 24 24">
+                <path d="M12 5v14M5 12h14" />
+            </symbol>
+            <symbol id="i-close" viewBox="0 0 24 24">
+                <path d="m6 6 12 12M18 6 6 18" />
+            </symbol>
+            <symbol id="i-chevron" viewBox="0 0 24 24">
+                <path d="m6 9 6 6 6-6" />
+            </symbol>
+            <symbol id="i-spark" viewBox="0 0 24 24">
+                <path d="M12 3.5 14.1 9.9 20.5 12l-6.4 2.1L12 20.5 9.9 14.1 3.5 12l6.4-2.1z" />
+            </symbol>
+            <symbol id="i-chat" viewBox="0 0 24 24">
+                <path d="M4.5 6.5h15v9.8h-8.2L7 19.8v-3.5H4.5z" />
+            </symbol>
+            <symbol id="i-audit" viewBox="0 0 24 24">
+                <path d="M6.5 4.5h8l3 3v12h-11zM9 10h6M9 13.2h6M9 16.4h4" />
+            </symbol>
+            <symbol id="i-gear" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                    d="M12 3.8v2.1M12 18.1v2.1M4.8 12H6.9M17.1 12h2.1M6.9 6.9l1.5 1.5M15.6 15.6l1.5 1.5M17.1 6.9l-1.5 1.5M8.4 15.6l-1.5 1.5"
+                />
+            </symbol>
+            <symbol id="i-play" viewBox="0 0 24 24">
+                <path d="M8 5.5 18.5 12 8 18.5z" />
+            </symbol>
+            <symbol id="i-edit" viewBox="0 0 24 24">
+                <path d="M5 19h3.2l9.6-9.6-3.2-3.2L5 15.8zM13.8 6.8l2.3-2.3 3.2 3.2-2.3 2.3" />
+            </symbol>
+            <symbol id="i-book" viewBox="0 0 24 24">
+                <path d="M4.5 5.5c2.6-.8 5.2-.5 7.5 1v12.3c-2.3-1.5-4.9-1.8-7.5-1zM19.5 5.5c-2.6-.8-5.2-.5-7.5 1v12.3c2.3-1.5 4.9-1.8 7.5-1z" />
+            </symbol>
+            <symbol id="i-flag" viewBox="0 0 24 24">
+                <path d="M7 20V4.8M7 5.2h10.5l-2.4 3.8 2.4 3.8H7" />
+            </symbol>
+            <symbol id="i-chest" viewBox="0 0 24 24">
+                <path d="M4.5 10h15v9.5h-15zM4.5 10c0-3 3.3-5 7.5-5s7.5 2 7.5 5M10.3 10v3h3.4v-3" />
+            </symbol>
+            <symbol id="i-receipt" viewBox="0 0 24 24">
+                <path d="M6.5 4.5h11v15l-2.2-1.4-2.2 1.4-2.2-1.4-2.2 1.4-2.2-1.4zM9 9h6M9 12.4h6" />
+            </symbol>
+            <symbol id="i-bolt" viewBox="0 0 24 24">
+                <path d="M13.2 3.5 5.8 13.4h5.1l-.9 7.1 7.4-9.9h-5.1z" />
+            </symbol>
+            <symbol id="i-bars" viewBox="0 0 24 24">
+                <path d="M5.5 18.5v-13M10 18.5v-13M14 18.5v-13M18.5 18.5v-13M4 8h16M4 15h16" />
+            </symbol>
+            <symbol id="i-parking" viewBox="0 0 24 24">
+                <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+                <path d="M10 16.5v-9h3.1a2.7 2.7 0 0 1 0 5.4H10" />
+            </symbol>
+            <symbol id="i-arrow" viewBox="0 0 24 24">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+            </symbol>
+            <symbol id="i-back" viewBox="0 0 24 24">
+                <path d="M19 12H5M11 6l-6 6 6 6" />
+            </symbol>
+            <symbol id="i-check" viewBox="0 0 24 24">
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </symbol>
+            <symbol id="i-trash" viewBox="0 0 24 24">
+                <path d="M5.5 7.5h13M9.5 7.5V5.2h5v2.3M7.2 7.5l.8 12h8l.8-12M10.2 11v5M13.8 11v5" />
+            </symbol>
+            <symbol id="i-drag" viewBox="0 0 24 24">
+                <circle cx="9" cy="7" r="1" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="7" r="1" fill="currentColor" stroke="none" />
+                <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" />
+                <circle cx="9" cy="17" r="1" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="17" r="1" fill="currentColor" stroke="none" />
+            </symbol>
+            <symbol id="i-shield" viewBox="0 0 24 24">
+                <path d="M12 4 19 6.5v5c0 4.2-2.8 7.2-7 8.5-4.2-1.3-7-4.3-7-8.5v-5z" />
+            </symbol>
+            <symbol id="i-alert" viewBox="0 0 24 24">
+                <path d="M12 4.5 21 19.5H3zM12 9.5v4.2M12 16.6v.2" />
+            </symbol>
+        </svg>
+
+        <div class="app">
+            <header class="topbar">
+                <button class="brand" data-nav="library" aria-label="QuestCraft home">
+                    <span class="brand-mark" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span>
+                    </span>
+                    <span>QuestCraft</span>
+                </button>
+                <nav class="mainnav" aria-label="Primary">
+                    <button data-nav="library">Play</button>
+                    <button data-nav="maker">Create</button>
+                    <button data-nav="docs">Learn</button>
+                    <button data-nav="settings">Settings</button>
+                </nav>
+                <div class="topbar-right">
+                    <div class="game-actions">
+                        <button class="top-text-btn" id="gameRulesBtn">Rules</button>
+                        <button class="top-text-btn" id="gameAboutBtn">About</button>
+                    </div>
+                    <button class="ai-chip" id="aiToggle" aria-label="Open AI panel">
+                        <span class="status-dot" aria-hidden="true"></span>
+                        <span class="ai-chip-label">AI</span>
+                        <span class="ai-chip-model">Community</span>
+                    </button>
+                    <button class="btn-endgame" id="endGameBtn">End game</button>
+                </div>
+            </header>
+
+            <div class="screen-host">
+                <!-- ============================== LIBRARY ============================== -->
+                <section class="screen" id="screen-library" aria-labelledby="library-title">
+                    <div class="library">
+                        <section class="hero">
+                            <div class="hero-copy-block">
+                                <h1 id="library-title">Pick a quest.<br />Pull up a chair.</h1>
+                                <p class="hero-lede">
+                                    QuestCraft turns any subject into a playable board game. Choose a
+                                    quest below, or bring your own idea to the table.
+                                </p>
+                                <div class="hero-actions">
+                                    <button class="btn btn-primary" data-nav="maker">
+                                        Create a quest
+                                    </button>
+                                    <button class="btn btn-secondary" id="openImport">
+                                        <svg class="icon"><use href="#i-import" /></svg>
+                                        Import a quest file
+                                    </button>
+                                </div>
+                                <p class="hero-note">
+                                    No account needed. Quests and progress save in this browser.
+                                </p>
+                            </div>
+                            <aside class="session-card paper" aria-label="Continue saved game">
+                                <div class="paper-band accent-brass"></div>
+                                <div class="session-body">
+                                    <div class="session-kicker">Saved at the table</div>
+                                    <h2>Aadhaar Quest</h2>
+                                    <p class="session-meta">Turn 3 · Player 1's turn · 3 players</p>
+                                    <p class="session-copy">
+                                        Pension Blocked by Fingerprint is on the table.
+                                    </p>
+                                    <button class="btn btn-dark" id="resumeGame">
+                                        Resume game
+                                        <svg class="icon"><use href="#i-arrow" /></svg>
+                                    </button>
+                                </div>
+                            </aside>
+                        </section>
+
+                        <section class="shelf" aria-labelledby="shelf-title">
+                            <div class="shelf-head">
+                                <div class="shelf-title-row">
+                                    <h2 id="shelf-title">Quest shelf</h2>
+                                    <span class="quest-count" id="questCount">6 quests</span>
+                                </div>
+                                <label class="search-box">
+                                    <svg class="icon"><use href="#i-search" /></svg>
+                                    <input
+                                        type="search"
+                                        id="questSearch"
+                                        placeholder="Search quests"
+                                        aria-label="Search quests"
+                                    />
+                                </label>
+                            </div>
+                            <div class="quest-grid" id="questGrid"></div>
+                        </section>
+                    </div>
+                </section>
+
+                <!-- ============================== SETUP ============================== -->
+                <section class="screen" id="screen-setup" aria-labelledby="setup-title">
+                    <div class="setup">
+                        <button class="back-link" data-nav="library">
+                            <svg class="icon"><use href="#i-back" /></svg>
+                            Quest shelf
+                        </button>
+                        <div class="setup-grid">
+                            <article class="paper brief-sheet">
+                                <div class="paper-band accent-brass" id="briefBand"></div>
+                                <div class="brief-body">
+                                    <p class="kicker">Quest brief</p>
+                                    <h1 id="setup-title">Aadhaar Quest</h1>
+                                    <p class="brief-lede" id="setupDescription">
+                                        Navigate the challenges and opportunities of India's digital
+                                        identity system.
+                                    </p>
+                                    <div class="brief-meta" id="setupMeta">
+                                        32 spaces · 2–4 players · 1 story scenario
+                                    </div>
+                                    <hr class="rule" />
+                                    <h2 class="section-title">What you'll track</h2>
+                                    <div class="resource-list" id="setupResources"></div>
+                                    <hr class="rule" />
+                                    <h2 class="section-title">How a turn works</h2>
+                                    <ol class="turn-steps">
+                                        <li>
+                                            <span class="step-no">1</span>
+                                            <div>
+                                                <strong>Roll and move</strong>
+                                                <p>
+                                                    Roll two dice and move around the board in
+                                                    order.
+                                                </p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <span class="step-no">2</span>
+                                            <div>
+                                                <strong>Resolve the space</strong>
+                                                <p>
+                                                    Read a story scenario, or ask the AI for a
+                                                    fresh event.
+                                                </p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <span class="step-no">3</span>
+                                            <div>
+                                                <strong>Apply the outcome</strong>
+                                                <p>
+                                                    Your choice shifts your resources, then the
+                                                    dice pass on.
+                                                </p>
+                                            </div>
+                                        </li>
+                                    </ol>
+                                    <hr class="rule" />
+                                    <div class="brief-links" id="briefLinks">
+                                        <button class="text-link" id="briefRulesBtn">Rules</button>
+                                        <button class="text-link" id="briefAboutBtn">
+                                            About this quest
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <section class="paper setup-panel" aria-labelledby="setup-panel-title">
+                                <div class="paper-band accent-felt"></div>
+                                <div class="setup-body">
+                                    <p class="kicker">Table setup</p>
+                                    <h2 id="setup-panel-title">Who's playing?</h2>
+                                    <p class="setup-sub">
+                                        Pick a mode and name your seats. You can start playing in one
+                                        click.
+                                    </p>
+
+                                    <div class="field">
+                                        <span class="field-label" id="mode-label">Game mode</span>
+                                        <div
+                                            class="segmented"
+                                            role="group"
+                                            aria-labelledby="mode-label"
+                                        >
+                                            <button class="segment active" data-mode="multi">
+                                                Multiplayer
+                                            </button>
+                                            <button class="segment" data-mode="single">
+                                                Single player vs AI
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="field">
+                                        <span class="field-label" id="count-label"
+                                            >Players</span
+                                        >
+                                        <div
+                                            class="segmented segmented-short"
+                                            role="group"
+                                            aria-labelledby="count-label"
+                                            id="countControl"
+                                        >
+                                            <button class="segment" data-count="2">2</button>
+                                            <button class="segment" data-count="3">3</button>
+                                            <button class="segment" data-count="4">4</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="field">
+                                        <span class="field-label">Player names</span>
+                                        <div class="name-list" id="nameList"></div>
+                                    </div>
+
+                                    <button class="btn btn-primary btn-wide" id="startGameBtn">
+                                        Start game
+                                        <svg class="icon"><use href="#i-arrow" /></svg>
+                                    </button>
+                                    <p class="save-note">
+                                        Progress saves automatically. Leave anytime and pick it up
+                                        from the shelf.
+                                    </p>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== GAME ============================== -->
+                <section class="screen" id="screen-game" aria-label="Game table">
+                    <div class="game-subbar">
+                        <div class="subbar-left">
+                            <span class="quest-tag" id="gameQuestName">Aadhaar Quest</span>
+                            <span class="subbar-turn" id="gameTurnText">Player 1's turn · Turn 3</span>
+                        </div>
+                        <ol class="phase-track" id="phaseTrack" aria-label="Turn phases">
+                            <li data-phase="roll"><span>1</span>Roll</li>
+                            <li data-phase="move"><span>2</span>Move</li>
+                            <li data-phase="resolve"><span>3</span>Resolve</li>
+                        </ol>
+                    </div>
+                    <div class="table-layout">
+                        <aside class="seat-rail" aria-label="Players at the table">
+                            <div class="rail-label">At the table</div>
+                            <div id="seatList"></div>
+                            <div class="rail-note">
+                                Land on a space to draw its card. Choices change your resources and
+                                pass the dice.
+                            </div>
+                        </aside>
+
+                        <section class="board-stage">
+                            <div class="mobile-caption" id="mobileCaption"></div>
+                            <div class="board" id="board"></div>
+                        </section>
+
+                        <aside class="card-rail" id="cardRail" aria-live="polite"></aside>
+                    </div>
+                </section>
+
+                <!-- ============================== MAKER ============================== -->
+                <section class="screen" id="screen-maker" aria-labelledby="maker-title">
+                    <div class="maker">
+                        <div class="maker-head">
+                            <div>
+                                <h1 id="maker-title">Quest Maker</h1>
+                                <p class="page-lede">
+                                    Turn an idea into a playable table, one step at a time.
+                                </p>
+                            </div>
+                            <button class="btn btn-secondary btn-sm" id="jsonToggle">
+                                Advanced JSON
+                            </button>
+                        </div>
+
+                        <ol class="maker-steps" aria-label="Quest creation steps">
+                            <li class="done">
+                                <span class="step-dot"><svg class="icon"><use href="#i-check" /></svg></span>
+                                Brief
+                            </li>
+                            <li class="active" aria-current="step">
+                                <span class="step-dot">2</span>
+                                Studio
+                            </li>
+                            <li>
+                                <span class="step-dot">3</span>
+                                Playtest &amp; share
+                            </li>
+                        </ol>
+
+                        <div class="maker-grid">
+                            <section class="paper studio-paper" aria-label="Quest editor">
+                                <div class="paper-band accent-felt"></div>
+                                <div class="studio-body">
+                                    <div class="studio-title-row">
+                                        <div>
+                                            <p class="kicker">Monsoon Ready · draft</p>
+                                            <h2>Board locations</h2>
+                                        </div>
+                                        <span class="spaces-pill">20 spaces</span>
+                                    </div>
+
+                                    <div class="paper-tabs" role="tablist" aria-label="Quest sections">
+                                        <button role="tab" aria-selected="false">Overview</button>
+                                        <button role="tab" aria-selected="false">Resources</button>
+                                        <button role="tab" aria-selected="true" class="active">
+                                            Board
+                                        </button>
+                                        <button role="tab" aria-selected="false">Cards</button>
+                                        <button role="tab" aria-selected="false">Scenarios</button>
+                                    </div>
+
+                                    <div class="space-list" id="spaceList">
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">01</span>
+                                            <input
+                                                class="space-input"
+                                                value="Chennai Central Station"
+                                                aria-label="Space 1 name"
+                                            />
+                                            <span class="type-chip type-special">Start</span>
+                                            <span class="space-band band-felt"></span>
+                                        </div>
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">02</span>
+                                            <input
+                                                class="space-input"
+                                                value="Mylapore Heritage Zone"
+                                                aria-label="Space 2 name"
+                                            />
+                                            <span class="type-chip">Property</span>
+                                            <span class="space-band band-rose"></span>
+                                        </div>
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">03</span>
+                                            <input
+                                                class="space-input"
+                                                value="Mayor's Discretion"
+                                                aria-label="Space 3 name"
+                                            />
+                                            <span class="type-chip type-event">Chance</span>
+                                        </div>
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">04</span>
+                                            <input
+                                                class="space-input"
+                                                value="T. Nagar Commercial Hub"
+                                                aria-label="Space 4 name"
+                                            />
+                                            <span class="type-chip">Property</span>
+                                            <span class="space-band band-rose"></span>
+                                        </div>
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">05</span>
+                                            <input
+                                                class="space-input"
+                                                value="Police Headquarters"
+                                                aria-label="Space 5 name"
+                                            />
+                                            <span class="type-chip type-special">Jail</span>
+                                        </div>
+                                        <div class="space-row">
+                                            <span class="drag" aria-hidden="true">
+                                                <svg class="icon"><use href="#i-drag" /></svg>
+                                            </span>
+                                            <span class="space-no">06</span>
+                                            <input
+                                                class="space-input"
+                                                value="Besant Nagar Beachfront"
+                                                aria-label="Space 6 name"
+                                            />
+                                            <span class="type-chip">Property</span>
+                                            <span class="space-band band-brass"></span>
+                                        </div>
+                                    </div>
+                                    <div class="space-footer">
+                                        <button class="btn btn-paper btn-sm">
+                                            <svg class="icon"><use href="#i-plus" /></svg>
+                                            Add a space
+                                        </button>
+                                        <span class="tiny">Showing 6 of 20 · Board size: Standard</span>
+                                    </div>
+
+                                    <pre class="json-panel" id="jsonPanel" hidden><code>{
+  "name": { "en": "Monsoon Ready: A Chennai Flood Game" },
+  "resources": [
+    { "name": { "en": "Public Trust" }, "initialValue": 100 },
+    { "name": { "en": "City Funds" }, "initialValue": 2000 },
+    { "name": { "en": "Urban Resilience" }, "initialValue": 50 }
+  ],
+  "board": { "locations": [ … 20 spaces ] }
+}</code></pre>
+                                </div>
+                            </section>
+
+                            <section class="preview-felt" aria-label="Live preview">
+                                <div class="preview-head">
+                                    <div>
+                                        <p class="kicker kicker-light">Live preview</p>
+                                        <h2>Your table, as players see it</h2>
+                                    </div>
+                                    <button class="btn btn-primary btn-sm">Playtest</button>
+                                </div>
+                                <div class="mini-board" id="miniBoard" aria-hidden="true"></div>
+                                <article class="mini-card paper">
+                                    <div class="paper-band accent-felt"></div>
+                                    <div class="mini-card-body">
+                                        <p class="card-kicker">Scenario · T. Nagar Commercial Hub</p>
+                                        <h3>Water at the Market</h3>
+                                        <p class="mini-story">
+                                            A sudden downpour has flooded the market lanes. Vendors
+                                            need a decision before the evening rush.
+                                        </p>
+                                        <div class="mini-choice-grid">
+                                            <div class="mini-choice">
+                                                Open the relief pumps now
+                                                <span>City Funds −150 · Resilience +8</span>
+                                            </div>
+                                            <div class="mini-choice">
+                                                Wait until the water drains
+                                                <span>Public Trust −5</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </article>
+                                <div class="preview-foot">
+                                    <span class="tiny-light">20 spaces · 3 resources · 1 story each</span>
+                                    <button class="text-link-light">Generate scenarios</button>
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="maker-footer">
+                            <button class="btn btn-secondary" data-nav="library">Save draft</button>
+                            <button class="btn btn-primary">
+                                Continue to Playtest
+                                <svg class="icon"><use href="#i-arrow" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================== DOCS ============================== -->
+                <section class="screen" id="screen-docs" aria-label="Learn">
+                    <div class="docs-layout">
+                        <aside class="docs-nav" aria-label="Documentation">
+                            <div class="docs-nav-head">Learn</div>
+                            <nav>
+                                <button class="docs-nav-item active">Introduction to QuestCraft</button>
+                                <button class="docs-nav-item">Quest JSON Schema</button>
+                                <button class="docs-nav-item">Quest Maker Guide</button>
+                                <button class="docs-nav-item">Architecture &amp; Design</button>
+                                <button class="docs-nav-item">Privacy &amp; Data Safety</button>
+                                <button class="docs-nav-item">AI Model Evals</button>
+                            </nav>
+                        </aside>
+
+                        <main class="doc-scroll">
+                            <article class="paper doc-sheet">
+                                <div class="paper-band accent-brass"></div>
+                                <div class="doc-body">
+                                    <p class="kicker">Introduction</p>
+                                    <h1>Welcome to QuestCraft</h1>
+                                    <p class="doc-lede">
+                                        QuestCraft is an interactive board game engine powered by
+                                        generative AI. It turns educational topics, training
+                                        materials, or any creative idea into a playable, Monopoly-style
+                                        board game that runs entirely in your browser.
+                                    </p>
+                                    <h2>The problem we solve</h2>
+                                    <p>
+                                        Making a classroom or workshop game usually means hours of
+                                        design: building the board, writing event cards, balancing
+                                        resources, and printing everything. QuestCraft compresses that
+                                        work into a short conversation and leaves the play in the
+                                        room, not on a screen.
+                                    </p>
+                                    <div class="doc-callout">
+                                        <strong>Play and create in the same place.</strong>
+                                        <p>
+                                            Every quest is a portable JSON file. Make one with the
+                                            Quest Maker, share it with a URL or file, and load it on
+                                            any table.
+                                        </p>
+                                    </div>
+                                    <h2>Key features</h2>
+                                    <ul>
+                                        <li>Nine shipped quests across civics, climate, transit, and AI.</li>
+                                        <li>Two dice, resources, chance cards, and branching choices.</li>
+                                        <li>AI-written dynamic events that fall back to offline stories.</li>
+                                        <li>Four interface languages: English, Spanish, Hindi, Tamil.</li>
+                                    </ul>
+                                    <h2>Getting started</h2>
+                                    <p>
+                                        Open <strong>Play</strong> to choose a quest, or{' '}
+                                        <strong>Create</strong> to describe an idea. When you start a
+                                        game, QuestCraft keeps a saved seat for you until the game
+                                        ends.
+                                    </p>
+                                    <pre><code>npm install
+npm run dev</code></pre>
+                                </div>
+                            </article>
+                        </main>
+
+                        <aside class="docs-toc" aria-label="On this page">
+                            <div class="toc-head">On this page</div>
+                            <a href="#" class="active">Welcome to QuestCraft</a>
+                            <a href="#">The problem we solve</a>
+                            <a href="#">Key features</a>
+                            <a href="#">Getting started</a>
+                        </aside>
+                    </div>
+                </section>
+
+                <!-- ============================== SETTINGS ============================== -->
+                <section class="screen" id="screen-settings" aria-labelledby="settings-title">
+                    <div class="settings">
+                        <aside class="settings-nav" aria-label="Settings sections">
+                            <div class="settings-nav-head">Settings</div>
+                            <a href="#" class="active">AI &amp; connection</a>
+                            <a href="#">Language</a>
+                            <a href="#">Quests</a>
+                            <a href="#">Data &amp; privacy</a>
+                        </aside>
+                        <div class="settings-main">
+                            <h1 id="settings-title">Settings</h1>
+                            <p class="page-lede">
+                                Choose how QuestCraft connects to AI, and what stays in this browser.
+                            </p>
+
+                            <section class="paper settings-card">
+                                <div class="paper-band accent-felt"></div>
+                                <div class="settings-card-body">
+                                    <div class="settings-card-head">
+                                        <div>
+                                            <h2>AI connection</h2>
+                                            <p class="settings-desc">
+                                                Used for story generation, quest creation, and chat.
+                                            </p>
+                                        </div>
+                                        <span class="status-pill">
+                                            <span class="status-dot"></span>
+                                            Connected
+                                        </span>
+                                    </div>
+                                    <div class="form-grid">
+                                        <label class="form-field">
+                                            <span class="field-label">Provider</span>
+                                            <span class="select-wrap">
+                                                <select>
+                                                    <option value="community">Community Gateway — Free tier</option>
+                                                    <option value="gemini">Google Gemini</option>
+                                                    <option value="openai">OpenAI-compatible</option>
+                                                    <option value="openrouter">OpenRouter</option>
+                                                    <option value="nim">NVIDIA NIM</option>
+                                                </select>
+                                                <svg class="icon"><use href="#i-chevron" /></svg>
+                                            </span>
+                                        </label>
+                                        <label class="form-field">
+                                            <span class="field-label">Model</span>
+                                            <span class="readonly-field">Automatic (resilient chain)</span>
+                                        </label>
+                                    </div>
+                                    <div class="settings-actions">
+                                        <button class="btn btn-paper btn-sm" id="testConnBtn">
+                                            Test connection
+                                        </button>
+                                        <span class="test-result" id="testResult" aria-live="polite"></span>
+                                    </div>
+                                    <hr class="rule" />
+                                    <div class="usage-block">
+                                        <div class="usage-head">
+                                            <span class="field-label">Shared token usage</span>
+                                            <span class="mono">18,420 / 1,000,000</span>
+                                        </div>
+                                        <div class="usage-bar"><span style="width: 18%"></span></div>
+                                        <p class="tiny">
+                                            Free community tier resets monthly. Add your own key for
+                                            heavier use.
+                                        </p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="paper settings-card">
+                                <div class="settings-card-body">
+                                    <div class="form-grid">
+                                        <label class="form-field">
+                                            <span class="field-label">Language</span>
+                                            <span class="select-wrap">
+                                                <select>
+                                                    <option value="en">English</option>
+                                                    <option value="es">Español</option>
+                                                    <option value="hi">हिन्दी</option>
+                                                    <option value="ta">தமிழ்</option>
+                                                </select>
+                                                <svg class="icon"><use href="#i-chevron" /></svg>
+                                            </span>
+                                        </label>
+                                        <div class="form-field">
+                                            <span class="field-label">Your quests</span>
+                                            <span class="settings-inline-note">
+                                                2 custom quests
+                                                <button class="text-link" data-nav="library">
+                                                    Manage in library
+                                                </button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="paper settings-card danger-card">
+                                <div class="settings-card-body">
+                                    <h2>Data &amp; privacy</h2>
+                                    <p class="settings-desc">
+                                        Quests, stats, and game progress live in this browser only.
+                                    </p>
+                                    <div class="danger-row">
+                                        <div>
+                                            <strong>Reset application data</strong>
+                                            <p class="tiny">
+                                                Deletes custom quests, AI logs, stats, and saved
+                                                games on this device.
+                                            </p>
+                                        </div>
+                                        <button class="btn btn-danger-ghost" id="resetBtn">
+                                            Reset data
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <nav class="mobile-nav" aria-label="Primary mobile">
+                <button data-nav="library">
+                    <svg class="icon"><use href="#i-play" /></svg>
+                    <span>Play</span>
+                </button>
+                <button data-nav="maker">
+                    <svg class="icon"><use href="#i-edit" /></svg>
+                    <span>Create</span>
+                </button>
+                <button data-nav="docs">
+                    <svg class="icon"><use href="#i-book" /></svg>
+                    <span>Learn</span>
+                </button>
+                <button data-nav="settings">
+                    <svg class="icon"><use href="#i-gear" /></svg>
+                    <span>Settings</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- AI drawer -->
+        <div class="drawer-backdrop" id="aiBackdrop" hidden></div>
+        <aside class="ai-drawer" id="aiDrawer" aria-label="AI panel" hidden>
+            <header class="drawer-head">
+                <div>
+                    <p class="kicker">Assistant</p>
+                    <h2>AI at the table</h2>
+                </div>
+                <button class="icon-btn" id="aiClose" aria-label="Close AI panel">
+                    <svg class="icon"><use href="#i-close" /></svg>
+                </button>
+            </header>
+            <div class="drawer-body">
+                <div class="drawer-status">
+                    <div class="drawer-status-icon">
+                        <svg class="icon"><use href="#i-spark" /></svg>
+                    </div>
+                    <div>
+                        <strong>Community Gateway</strong>
+                        <p class="tiny">Free tier · connected · resilient chain</p>
+                    </div>
+                    <span class="status-pill small"><span class="status-dot"></span>Ready</span>
+                </div>
+
+                <div class="drawer-usage">
+                    <div class="usage-head">
+                        <span class="field-label">Shared token usage</span>
+                        <span class="mono">18,420 / 1M</span>
+                    </div>
+                    <div class="usage-bar"><span style="width: 18%"></span></div>
+                </div>
+
+                <div class="drawer-actions">
+                    <button class="drawer-row">
+                        <span class="drawer-row-icon"><svg class="icon"><use href="#i-chat" /></svg></span>
+                        <span>
+                            <strong>Open chat</strong>
+                            <small>Ask about rules, the story, or your quest draft</small>
+                        </span>
+                        <svg class="icon arrow"><use href="#i-arrow" /></svg>
+                    </button>
+                    <button class="drawer-row">
+                        <span class="drawer-row-icon"><svg class="icon"><use href="#i-audit" /></svg></span>
+                        <span>
+                            <strong>View audit log</strong>
+                            <small>Every prompt and response sent to the provider</small>
+                        </span>
+                        <svg class="icon arrow"><use href="#i-arrow" /></svg>
+                    </button>
+                    <button class="drawer-row" data-nav="settings">
+                        <span class="drawer-row-icon"><svg class="icon"><use href="#i-gear" /></svg></span>
+                        <span>
+                            <strong>Change model</strong>
+                            <small>Community, Gemini, OpenAI-compatible, OpenRouter, NIM</small>
+                        </span>
+                        <svg class="icon arrow"><use href="#i-arrow" /></svg>
+                    </button>
+                </div>
+
+                <div class="drawer-section">
+                    <div class="drawer-section-head">Recent activity</div>
+                    <div class="activity-row">
+                        <span class="activity-dot ok"></span>
+                        <div>
+                            <strong>Scenario generated</strong>
+                            <p class="tiny">Biometric Mismatch · 1.2s · 640 tokens</p>
+                        </div>
+                    </div>
+                    <div class="activity-row">
+                        <span class="activity-dot ok"></span>
+                        <div>
+                            <strong>Connection check</strong>
+                            <p class="tiny">Community chain healthy · 2 min ago</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Import dialog -->
+        <div class="modal-backdrop" id="importModal" hidden>
+            <div class="paper modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
+                <div class="paper-band accent-brass"></div>
+                <div class="modal-body">
+                    <div class="modal-head">
+                        <div>
+                            <p class="kicker">Add to shelf</p>
+                            <h2 id="import-title">Import a quest</h2>
+                        </div>
+                        <button class="icon-btn" id="importClose" aria-label="Close import dialog">
+                            <svg class="icon"><use href="#i-close" /></svg>
+                        </button>
+                    </div>
+                    <p class="settings-desc">
+                        Paste a Gist or raw JSON URL, or drop the quest file contents below.
+                    </p>
+                    <label class="form-field">
+                        <span class="field-label">Quest URL</span>
+                        <div class="input-row">
+                            <input
+                                class="text-input"
+                                type="url"
+                                placeholder="https://gist.github.com/..."
+                                aria-label="Quest URL"
+                            />
+                            <button class="btn btn-paper btn-sm" id="importLoad">Load</button>
+                        </div>
+                    </label>
+                    <div class="or-rule"><span>or paste JSON</span></div>
+                    <label class="form-field">
+                        <span class="field-label">Quest JSON</span>
+                        <textarea
+                            class="text-input mono-input"
+                            rows="5"
+                            placeholder='{ "name": { "en": "My Quest" }, ... }'
+                            aria-label="Quest JSON"
+                        ></textarea>
+                    </label>
+                    <p class="form-error" id="importError" hidden>
+                        That file is missing a name, board, or resources.
+                    </p>
+                    <div class="modal-actions">
+                        <button class="btn btn-secondary btn-sm" id="importCancel">Cancel</button>
+                        <button class="btn btn-primary btn-sm" id="importSubmit">
+                            Add to shelf
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Small toast for prototype feedback -->
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+        <script src="./quests-data.js"></script>
+        <script src="./prototype.js"></script>
+    </body>
+</html>

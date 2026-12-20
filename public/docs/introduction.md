@@ -2,7 +2,7 @@
 
 QuestCraft is an interactive board game engine powered by generative AI. It transforms educational topics, training materials, or any creative idea into a playable, Monopoly-style board game that runs entirely in your browser. Our goal is to make learning and content creation more engaging and hands-on through the power of play and generative AI.
 
-The application is structured into logical pages for a seamless user experience, including a home screen, a game area, a dedicated Quest Maker, and settings. It features a fully responsive design that adapts beautifully to both desktop and mobile devices, with a convenient tab-based interface for gameplay on smaller screens. Best of all, your game progress is automatically saved to your browser, so you can leave and come back to your quest at any time.
+The application is structured into logical pages for a seamless user experience, including a home screen, a game area, a dedicated Quest Maker, and settings. It features a fully responsive design that adapts to desktop and mobile devices, with the board and action cards stacking vertically and bottom navigation on smaller screens. Best of all, your game progress is automatically saved to your browser, so you can leave and come back to your quest at any time.
 
 ## The Problem We Solve
 
@@ -37,7 +37,7 @@ For advanced users, all application configuration is managed through a `.env` fi
 
 #### Essential Configuration (Advanced): API Keys
 
-By default, you do not need an API key. If you want to use your own private models, you need an API key. This key **must** be provided through an environment variable; the application will **never** ask you to enter it in the UI for security reasons.
+By default, you do not need an API key. If you want to use your own private models, you need an API key. You can set `API_KEY` or provider-specific keys as environment variables, or paste a session key in **Settings → AI connection**. Session keys are kept in session storage for the current tab only and are never saved to `localStorage`.
 
 You can provide a generic key:
 

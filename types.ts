@@ -164,7 +164,78 @@ export interface AppSettings {
     language: LanguageCode;
 }
 
-export type Page = 'home' | 'welcome' | 'game' | 'maker' | 'docs' | 'settings';
+export type Page = 'home' | 'welcome' | 'game' | 'setup' | 'maker' | 'docs' | 'settings';
+
+export type TablePhase = 'roll' | 'rolling' | 'moving' | 'resolve' | 'over';
+
+export interface TablePlayer {
+    id: number;
+    name: string;
+    isAI: boolean;
+    position: number;
+    resources: Record<string, number>;
+    color: string;
+    inJail: boolean;
+    jailTurns: number;
+    isBankrupt: boolean;
+    out: boolean;
+}
+
+export interface TableCardChoice {
+    text: string;
+    explanation: string;
+    changes: ResourceChange[];
+}
+
+export interface TableDelta {
+    name: string;
+    value: number;
+    next: number;
+}
+
+export type TableCardKind =
+    | 'scenario'
+    | 'chance'
+    | 'chest'
+    | 'fee'
+    | 'rest'
+    | 'info'
+    | 'jail'
+    | 'over';
+
+export interface TableCard {
+    kind: TableCardKind;
+    stage: 'source' | 'generating' | 'choice' | 'outcome';
+    kicker: string;
+    title: string;
+    story: string;
+    band: string;
+    locIndex?: number;
+    choices?: TableCardChoice[];
+    chosenText?: string;
+    outcomeText?: string;
+    deltas?: TableDelta[];
+    scenario?: ManagedScenario;
+    source?: 'pregen' | 'dynamic' | 'fallback' | 'synth';
+    error?: string | null;
+}
+
+export interface TableGameData {
+    questConfig: QuestConfig;
+    questKey: string;
+    players: TablePlayer[];
+    current: number;
+    turn: number;
+    phase: TablePhase;
+    dice: [number, number];
+    lastRoll: number | null;
+    card: TableCard | null;
+    scenarioCursor: Record<number, number>;
+    chanceCursor: number;
+    chestCursor: number;
+    flash: { player: number; dirs: Record<string, 'up' | 'down' | 'flat'> } | null;
+    winner: number | null;
+}
 
 export interface GameState {
     players: Player[];
@@ -175,6 +246,10 @@ export interface GameState {
     activeChoiceOutcome: Choice['outcome'] | null;
     activeCard: ChanceCard | null;
     activeLocation: BoardLocation | null;
+    /** Full "Game Table" runtime state (added by the rebuilt table). */
+    table?: TableGameData;
+    /** Stable key of the active quest (default path or custom name). */
+    questKey?: string;
 }
 
 export interface LoadedQuest {

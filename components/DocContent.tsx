@@ -17,19 +17,22 @@ export interface Heading {
 
 interface DocContentProps {
     docId: string;
+    kicker?: string;
     onHeadingsExtracted: (headings: Heading[]) => void;
 }
 
-const DocContent: React.FC<DocContentProps> = ({ docId, onHeadingsExtracted }) => {
+const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtracted }) => {
     const [content, setContent] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        let cancelled = false;
         setIsLoading(true);
         setError(null);
         fetchTextAsset(`/docs/${docId}.md`)
             .then((text) => {
+                if (cancelled) return;
                 const html = sanitizeHtml(converter.makeHtml(text));
 
                 const tempDiv = document.createElement('div');
@@ -46,29 +49,43 @@ const DocContent: React.FC<DocContentProps> = ({ docId, onHeadingsExtracted }) =
                 setContent(html);
             })
             .catch((err) => {
+                if (cancelled) return;
                 console.error(err);
                 setError(
-                    'Error: Could not load documentation content. Please check the console for details.'
+                    'Could not load this documentation page. Check your connection and try again.'
                 );
             })
             .finally(() => {
-                setIsLoading(false);
+                if (!cancelled) setIsLoading(false);
             });
+        return () => {
+            cancelled = true;
+        };
     }, [docId, onHeadingsExtracted]);
 
     if (isLoading) {
-        return <p className="text-lg text-sage animate-pulse">Loading documentation...</p>;
+        return (
+            <div className="doc-body">
+                {kicker && <p className="kicker">{kicker}</p>}
+                <p role="status">Loading documentation…</p>
+            </div>
+        );
     }
 
     if (error) {
-        return <p className="text-clay">{error}</p>;
+        return (
+            <div className="doc-body">
+                {kicker && <p className="kicker">{kicker}</p>}
+                <p role="alert">{error}</p>
+            </div>
+        );
     }
 
     return (
-        <article
-            className="prose prose-p:text-ink/90 prose-li:text-ink/90 prose-strong:text-ink prose-headings:text-felt-700 prose-a:text-brass-deep hover:prose-a:text-brass prose-code:text-clay-deep prose-pre:bg-felt-900 prose-pre-code:text-brass-bright prose-th-borders:border-ink/20 prose-td-borders:border-ink/10 prose-hr:border-ink/20 max-w-none bg-paper text-ink rounded-lg border border-ink/10 shadow-xl p-6 md:p-10"
-            dangerouslySetInnerHTML={{ __html: content }}
-        />
+        <div className="doc-body">
+            {kicker && <p className="kicker">{kicker}</p>}
+            <div dangerouslySetInnerHTML={{ __html: content }} />
+        </div>
     );
 };
 

@@ -1,755 +1,673 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-    QuestConfig,
-    Player,
-    GamePhase,
+    LanguageCode,
     ManagedScenario,
-    Choice,
-    ChanceCard,
-    BoardLocation,
-    ResourceChange,
-    GameState,
+    TableCard,
+    TableGameData,
 } from '../types';
 import { BoardLocationType } from '../types';
-import GameBoard from './GameBoard';
+import { useTranslation } from '../services/i18n';
+import { gameStateService } from '../services/gameStateService';
 import { generateDynamicScenario, getAIChoice } from '../services/aiService';
+import { buildFallbackScenario } from '../services/fallbackScenario';
+import { logger } from '../services/logger';
+import { getLocalizedString } from '../utils/localization';
+import { buildQuestView } from '../utils/questView';
+import {
+    checkGameOver,
+    chooseScenarioOption,
+    cloneGame,
+    createTableGame,
+    finishTurn,
+    isReducedMotion,
+    makeCardForSpace,
+    makeGeneratingCard,
+    makeScenarioCard,
+    makeSourceCard,
+    makeSynthScenarioCard,
+    normalizeTableGame,
+    toGameState,
+    toProductionPlayer,
+} from '../utils/tableGame';
+import GameBoard from './GameBoard';
 import PlayerDashboard from './PlayerDashboard';
 import ActionPanel from './ActionPanel';
-import { useTranslation } from '../services/i18n';
-import { getLocalizedString } from '../utils/localization';
-import { gameStateService } from '../services/gameStateService';
-import { buildFallbackScenario } from '../services/fallbackScenario';
-import { BoardIcon, PlayerIcon, UtilityIcon } from '../constants';
-import { logger } from '../services/logger';
 
 interface GamePageProps {
-    questConfig: QuestConfig;
+    initialData: TableGameData;
     onExit: () => void;
-    onOpenFooterDrawer: (drawerContent: { title: string; content: string }) => void;
 }
 
-const defaultGameState: Omit<GameState, 'players'> = {
-    currentPlayerIndex: 0,
-    gamePhase: 'SETUP',
-    diceResult: null,
-    activeScenario: null,
-    activeChoiceOutcome: null,
-    activeCard: null,
-    activeLocation: null,
+const pregenRawList = (
+    data: TableGameData,
+    language: LanguageCode,
+    locIndex: number
+): ManagedScenario[] => {
+    const view = buildQuestView(data.questConfig, language, data.questKey);
+    return view
+        .scenarios(locIndex)
+        .map((scenario) => scenario.raw)
+        .filter((scenario) => scenario.enabled !== false);
 };
 
-type MobileTab = 'board' | 'turn' | 'scenario';
-type GameMode = 'single' | 'multi';
+const drawPregenCard = (
+    data: TableGameData,
+    language: LanguageCode,
+    locIndex: number
+): TableCard | null => {
+    const pool = pregenRawList(data, language, locIndex);
+    if (!pool.length) return null;
+    const cursor = data.scenarioCursor[locIndex] || 0;
+    const scenario = pool[cursor % pool.length];
+    data.scenarioCursor[locIndex] = cursor + 1;
+    return makeScenarioCard(data.questConfig, language, data, locIndex, scenario, 'pregen');
+};
 
-const TabButton: React.FC<{
-    label: string;
-    icon: React.ReactNode;
-    isActive: boolean;
-    onClick: () => void;
-}> = ({ label, icon, isActive, onClick }) => (
-    <button
-        onClick={onClick}
-        className={`p-2 rounded-lg text-center text-xs font-medium transition-colors w-full ${
-            isActive ? 'bg-brass text-felt-900 font-bold' : 'text-sage hover:bg-felt-700'
-        }`}
-    >
-        {icon}
-        <span className="block truncate">{label}</span>
-    </button>
-);
+const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
+    const { language } = useTranslation();
+    const initial = useMemo(() => normalizeTableGame(initialData), [initialData]);
+    const dataRef = useRef<TableGameData>(initial);
+    const [data, setData] = useState<TableGameData>(initial);
+    const [hop, setHop] = useState<{ player: number; index: number } | null>(null);
+    const [tumblingDice, setTumblingDice] = useState<[number, number] | null>(null);
+    const screenRef = useRef<HTMLElement>(null);
+    const flowTimers = useRef<number[]>([]);
+    const tumbleInterval = useRef<number | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
 
-const GamePage: React.FC<GamePageProps> = ({ questConfig, onExit, onOpenFooterDrawer }) => {
-    const { t, language } = useTranslation();
-
-    // State for the setup screen
-    const [gameMode, setGameMode] = useState<GameMode>('multi');
-    const [numPlayers, setNumPlayers] = useState(2);
-    const [playerNames, setPlayerNames] = useState<string[]>(['Player 1', 'Player 2']);
-
-    // Core game state
-    const [players, setPlayers] = useState<Player[]>([]);
-    const [gameState, setGameState] = useState<Omit<GameState, 'players'>>(defaultGameState);
-    const {
-        currentPlayerIndex,
-        gamePhase,
-        diceResult,
-        activeScenario,
-        activeChoiceOutcome,
-        activeCard,
-        activeLocation,
-    } = gameState;
-    const [gameError, setGameError] = useState<string | null>(null);
-
-    // Mobile-specific state
-    const [activeTab, setActiveTab] = useState<MobileTab>('board');
-    const scenarioAbortRef = useRef<AbortController | null>(null);
-    const preGenPhaseRef = useRef<GamePhase>('TURN_START');
-    const gamePhaseRef = useRef<GamePhase>(gamePhase);
-    gamePhaseRef.current = gamePhase;
-
-    // Cancel must live above the early returns (rules-of-hooks)
-    const handleCancelScenario = useCallback(() => {
-        scenarioAbortRef.current?.abort();
+    const commit = useCallback((mutator: (draft: TableGameData) => void) => {
+        const next = cloneGame(dataRef.current);
+        mutator(next);
+        dataRef.current = next;
+        setData(next);
     }, []);
 
-    // Load game state on mount
-    useEffect(() => {
-        const loadedState = gameStateService.load();
-        if (loadedState && loadedState.players.length > 0) {
-            setPlayers(loadedState.players);
-            setGameState(loadedState);
+    const schedule = useCallback((fn: () => void, ms: number) => {
+        const id = window.setTimeout(() => {
+            flowTimers.current = flowTimers.current.filter((timer) => timer !== id);
+            fn();
+        }, ms);
+        flowTimers.current.push(id);
+        return id;
+    }, []);
+
+    const clearFlowTimers = useCallback(() => {
+        flowTimers.current.forEach((id) => window.clearTimeout(id));
+        flowTimers.current = [];
+        if (tumbleInterval.current !== null) {
+            window.clearInterval(tumbleInterval.current);
+            tumbleInterval.current = null;
         }
     }, []);
 
-    // Save game state whenever it changes
+    // Persist every table change through the versioned game-state service.
     useEffect(() => {
-        if (gamePhase !== 'SETUP') {
-            gameStateService.save({ players, ...gameState });
-        }
-    }, [players, gameState, gamePhase]);
-
-    // Auto-switch tab based on game phase for mobile
-    useEffect(() => {
-        if (gameError) {
-            setActiveTab('scenario');
-            return;
-        }
-        if (gamePhase === 'TURN_START') {
-            // Roll lives on the Turn tab on mobile — bring it to the player.
-            setActiveTab('turn');
-        } else if (gamePhase === 'PLAYER_MOVE') {
-            setActiveTab('board');
-        } else if (
-            gamePhase === 'SCENARIO_SOURCE_SELECTION' ||
-            gamePhase === 'GENERATING_SCENARIO' ||
-            gamePhase === 'CHANCE_CARD' ||
-            gamePhase === 'COMMUNITY_CHEST_CARD' ||
-            gamePhase === 'SCENARIO_CHOICE' ||
-            gamePhase === 'SCENARIO_OUTCOME'
-        ) {
-            setActiveTab('scenario');
-        }
-    }, [gamePhase, gameError]);
-
-    const updateGameState = (newState: Partial<Omit<GameState, 'players'>>) => {
-        setGameState((prev) => {
-            const nextState = { ...prev, ...newState };
-            if (prev.gamePhase !== nextState.gamePhase) {
-                logger.info(
-                    `[Game] Game phase changed from ${prev.gamePhase} to ${nextState.gamePhase}`
-                );
-            }
-            return nextState;
-        });
-    };
-
-    const initializePlayers = useCallback(
-        (count: number, names: string[], mode: GameMode) => {
-            const initialPlayers: Player[] = Array.from({ length: count }, (_, i) => ({
-                id: i,
-                name: names[i]?.trim() || `${t('player')} ${i + 1}`,
-                color: questConfig.playerColors[i % questConfig.playerColors.length],
-                position: 0,
-                resources: questConfig.resources.reduce(
-                    (acc, resource) => {
-                        acc[getLocalizedString(resource.name, 'en').toLowerCase()] =
-                            resource.initialValue;
-                        return acc;
-                    },
-                    {} as Record<string, number>
-                ),
-                inJail: false,
-                jailTurns: 0,
-                isBankrupt: false,
-                isAI: mode === 'single' && i === 1,
-            }));
-            setPlayers(initialPlayers);
-        },
-        [t, questConfig]
-    );
-
-    const handleStartGame = () => {
-        const playerCount = gameMode === 'single' ? 2 : numPlayers;
-        const names = gameMode === 'single' ? [playerNames[0], t('aiOpponent')] : playerNames;
-        logger.info(`[Game] Starting new game with ${playerCount} players in ${gameMode} mode.`);
-        initializePlayers(playerCount, names, gameMode);
-        updateGameState({ gamePhase: 'TURN_START' });
-    };
-
-    const handleGameModeChange = (mode: GameMode) => {
-        setGameMode(mode);
-        if (mode === 'single') {
-            setNumPlayers(2);
-            setPlayerNames(['Player 1', t('aiOpponent')]);
+        if (data.phase === 'over') {
+            gameStateService.clear();
         } else {
-            setNumPlayers(2);
-            setPlayerNames(['Player 1', 'Player 2']);
+            gameStateService.save(toGameState(data));
         }
-    };
+    }, [data]);
 
-    const handleNumPlayersChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const count = parseInt(e.target.value, 10);
-        setNumPlayers(count);
-        setPlayerNames((prev) => {
-            const newNames = Array.from(
-                { length: count },
-                (_, i) => prev[i] || `${t('player')} ${i + 1}`
-            );
-            return newNames;
-        });
-    };
+    useEffect(() => {
+        return () => {
+            clearFlowTimers();
+            abortRef.current?.abort();
+        };
+    }, [clearFlowTimers]);
 
-    const handlePlayerNameChange = (index: number, name: string) => {
-        setPlayerNames((prev) => {
-            const newNames = [...prev];
-            newNames[index] = name;
-            return newNames;
-        });
-    };
-
-    const nextTurn = useCallback(() => {
-        if (gameError) setGameError(null);
-        updateGameState({
-            activeScenario: null,
-            activeChoiceOutcome: null,
-            activeCard: null,
-            activeLocation: null,
-        });
-
-        const activePlayersCount = players.filter((p) => !p.isBankrupt).length;
-        if (activePlayersCount <= 1) {
-            updateGameState({ gamePhase: 'GAME_OVER' });
-            return;
-        }
-
-        let nextIndex = (currentPlayerIndex + 1) % players.length;
-        while (players[nextIndex]?.isBankrupt) {
-            nextIndex = (nextIndex + 1) % players.length;
-        }
-
-        updateGameState({ currentPlayerIndex: nextIndex, gamePhase: 'TURN_START' });
-    }, [currentPlayerIndex, players, updateGameState, gameError]);
-
-    const applyResourceChanges = useCallback(
-        (changes: ResourceChange[]) => {
-            setPlayers((prevPlayers) => {
-                const newPlayers = JSON.parse(JSON.stringify(prevPlayers));
-                const player = newPlayers[currentPlayerIndex];
-                if (!player) return newPlayers;
-
-                for (const change of changes) {
-                    const resourceName = change.name.toLowerCase();
-                    const resourceDef = questConfig.resources.find(
-                        (r) => getLocalizedString(r.name, 'en').toLowerCase() === resourceName
-                    );
-
-                    if (player.resources[resourceName] !== undefined && resourceDef) {
-                        let newValue = player.resources[resourceName] + change.value;
-
-                        if (resourceDef.maximumValue !== undefined) {
-                            newValue = Math.min(newValue, resourceDef.maximumValue);
-                        }
-                        player.resources[resourceName] = newValue;
-                    }
-                }
-
-                const isBankrupt = questConfig.resources.some((resourceDef) => {
-                    const resourceName = getLocalizedString(resourceDef.name, 'en').toLowerCase();
-                    const playerResourceValue = player.resources[resourceName];
-                    const minimumValue = resourceDef.minimumValue ?? 0;
-                    return playerResourceValue <= minimumValue;
-                });
-
-                if (isBankrupt && !player.isBankrupt) {
-                    player.isBankrupt = true;
-                    const activePlayers = newPlayers.filter((p: Player) => !p.isBankrupt);
-                    if (activePlayers.length <= 1) {
-                        setTimeout(() => updateGameState({ gamePhase: 'GAME_OVER' }), 100);
-                    }
-                }
-                return newPlayers;
+    // Clear transient resource highlights after 1.5s.
+    useEffect(() => {
+        if (!data.flash) return;
+        const id = window.setTimeout(() => {
+            commit((draft) => {
+                draft.flash = null;
             });
-        },
-        [currentPlayerIndex, questConfig, updateGameState]
-    );
+        }, 1500);
+        return () => window.clearTimeout(id);
+    }, [data.flash, commit]);
 
-    const triggerDynamicScenario = useCallback(
-        async (location: BoardLocation) => {
-            preGenPhaseRef.current = gamePhaseRef.current;
-            const controller = new AbortController();
-            scenarioAbortRef.current = controller;
-            updateGameState({ gamePhase: 'GENERATING_SCENARIO' });
-            try {
-                const dynamicScenario = await generateDynamicScenario(
-                    questConfig,
-                    players[currentPlayerIndex],
-                    location,
-                    { signal: controller.signal }
-                );
-                updateGameState({ activeScenario: dynamicScenario, gamePhase: 'SCENARIO_CHOICE' });
-            } catch (error: any) {
-                if (controller.signal.aborted) {
-                    // User cancelled (issue #91): put the turn back where it was,
-                    // letting them pick pregen/fictional instead.
-                    logger.info('[GamePage] Scenario generation cancelled by user.');
-                    updateGameState({ gamePhase: preGenPhaseRef.current });
-                    return;
-                }
-                if (error.name === 'TokenLimitExceededError') {
-                    setGameError(error.message);
-                    return;
-                }
-                logger.warn('Failed to generate dynamic scenario, checking for fallback.', error);
-                const locationNameEn = getLocalizedString(location.name, 'en');
-                const pregenScenarios = questConfig.pregeneratedScenarios?.[locationNameEn];
-
-                if (pregenScenarios && pregenScenarios.length > 0) {
-                    logger.info('Fallback to pre-generated scenario is available.');
-                    const scenario =
-                        pregenScenarios[Math.floor(Math.random() * pregenScenarios.length)];
-                    updateGameState({ activeScenario: scenario, gamePhase: 'SCENARIO_CHOICE' });
-                } else {
-                    logger.warn(
-                        'No pre-generated fallback available; using deterministic offline scenario to keep the turn playable.'
-                    );
-                    const fallbackScenario = buildFallbackScenario(
-                        questConfig,
-                        players[currentPlayerIndex],
-                        location
-                    );
-                    updateGameState({
-                        activeScenario: fallbackScenario,
-                        gamePhase: 'SCENARIO_CHOICE',
-                    });
-                }
-            } finally {
-                scenarioAbortRef.current = null;
+    // On phones/tablets bring the card rail into view when a card arrives.
+    useEffect(() => {
+        if (data.phase !== 'resolve' && data.phase !== 'over') return;
+        if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+            const el = screenRef.current;
+            if (el) {
+                if (typeof el.scrollTo === 'function') el.scrollTo({ top: 0 });
+                el.scrollTop = 0;
             }
+        }
+    }, [data.phase]);
+
+    const currentLocIndex = (() => {
+        const player = data.players[data.current];
+        const locations = data.questConfig.board.locations;
+        if (!player || !locations.length) return -1;
+        return ((player.position % locations.length) + locations.length) % locations.length;
+    })();
+
+    const hasPregen =
+        currentLocIndex >= 0 && pregenRawList(data, language as LanguageCode, currentLocIndex).length > 0;
+
+    const startDynamic = useCallback(
+        (locIndex: number) => {
+            abortRef.current?.abort();
+            const snapshot = cloneGame(dataRef.current);
+            const loc = snapshot.questConfig.board.locations[locIndex];
+            const player = snapshot.players[snapshot.current];
+            if (!loc || !player) return;
+            const controller = new AbortController();
+            abortRef.current = controller;
+            commit((draft) => {
+                draft.phase = 'resolve';
+                draft.card = makeGeneratingCard(
+                    draft.questConfig,
+                    language as LanguageCode,
+                    locIndex
+                );
+            });
+            void generateDynamicScenario(
+                snapshot.questConfig,
+                toProductionPlayer(player),
+                loc,
+                { signal: controller.signal }
+            )
+                .then((scenario) => {
+                    if (controller.signal.aborted) return;
+                    commit((draft) => {
+                        if (draft.phase === 'over') return;
+                        draft.phase = 'resolve';
+                        draft.card = makeScenarioCard(
+                            draft.questConfig,
+                            language as LanguageCode,
+                            draft,
+                            locIndex,
+                            scenario,
+                            'dynamic'
+                        );
+                    });
+                })
+                .catch((error: any) => {
+                    if (controller.signal.aborted) return;
+                    if (error?.name === 'TokenLimitExceededError') {
+                        commit((draft) => {
+                            draft.phase = 'resolve';
+                            draft.card = {
+                                ...makeSourceCard(
+                                    draft.questConfig,
+                                    language as LanguageCode,
+                                    locIndex
+                                ),
+                                error: error.message || 'Token limit reached.',
+                            };
+                        });
+                        return;
+                    }
+                    logger.warn(
+                        'Failed to generate dynamic scenario, checking for fallback.',
+                        error
+                    );
+                    commit((draft) => {
+                        const pregen = drawPregenCard(
+                            draft,
+                            language as LanguageCode,
+                            locIndex
+                        );
+                        if (pregen) {
+                            draft.card = pregen;
+                        } else {
+                            const currentPlayer = draft.players[draft.current];
+                            const fallback = buildFallbackScenario(
+                                draft.questConfig,
+                                toProductionPlayer(currentPlayer),
+                                draft.questConfig.board.locations[locIndex]
+                            );
+                            draft.card = makeScenarioCard(
+                                draft.questConfig,
+                                language as LanguageCode,
+                                draft,
+                                locIndex,
+                                fallback,
+                                'fallback'
+                            );
+                        }
+                        draft.phase = 'resolve';
+                    });
+                })
+                .finally(() => {
+                    if (abortRef.current === controller) abortRef.current = null;
+                });
         },
-        [questConfig, players, currentPlayerIndex, nextTurn, updateGameState]
+        [commit, language]
     );
 
-    const handleSelectScenarioSource = useCallback(
-        async (source: 'pregen' | 'dynamic') => {
-            if (!activeLocation) {
-                // This can happen if AI triggers this function
-                const currentPosition = players[currentPlayerIndex].position;
-                const location = questConfig.board.locations[currentPosition];
-                if (!location) return;
+    const finishMove = useCallback(() => {
+        const current = dataRef.current;
+        const quest = current.questConfig;
+        const locations = quest.board.locations;
+        if (!locations.length) return;
+        const player = current.players[current.current];
+        if (!player) return;
+        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const loc = locations[locIndex];
 
-                if (source === 'pregen') {
-                    const pregenScenarios =
-                        questConfig.pregeneratedScenarios?.[
-                            getLocalizedString(location.name, 'en')
-                        ];
-                    if (pregenScenarios && pregenScenarios.length > 0) {
-                        const scenario =
-                            pregenScenarios[Math.floor(Math.random() * pregenScenarios.length)];
-                        updateGameState({ activeScenario: scenario, gamePhase: 'SCENARIO_CHOICE' });
-                    } else {
-                        nextTurn();
-                    }
-                }
+        if (
+            loc.type === BoardLocationType.PROPERTY ||
+            loc.type === BoardLocationType.UTILITY
+        ) {
+            const pool = pregenRawList(current, language as LanguageCode, locIndex);
+            const needsDynamic = Boolean(quest.groundingInReality) || pool.length === 0;
+            if (needsDynamic) {
+                startDynamic(locIndex);
                 return;
             }
-
-            const locationNameEn = getLocalizedString(activeLocation.name, 'en');
-
-            if (source === 'pregen') {
-                const pregenScenarios = questConfig.pregeneratedScenarios?.[locationNameEn];
-                if (pregenScenarios && pregenScenarios.length > 0) {
-                    const scenario =
-                        pregenScenarios[Math.floor(Math.random() * pregenScenarios.length)];
-                    updateGameState({ activeScenario: scenario, gamePhase: 'SCENARIO_CHOICE' });
-                } else {
-                    nextTurn(); // Fallback
-                }
-            } else if (source === 'dynamic') {
-                await triggerDynamicScenario(activeLocation);
-            }
-            updateGameState({ activeLocation: null });
-        },
-        [
-            activeLocation,
-            questConfig,
-            players,
-            currentPlayerIndex,
-            nextTurn,
-            triggerDynamicScenario,
-            updateGameState,
-        ]
-    );
-
-    const handleLocationAction = useCallback(
-        async (location: BoardLocation) => {
-            switch (location.type) {
-                case BoardLocationType.PROPERTY:
-                case BoardLocationType.UTILITY: {
-                    const locationNameEn = getLocalizedString(location.name, 'en');
-                    const pregenScenarios = questConfig.pregeneratedScenarios?.[locationNameEn];
-                    const hasPregen = pregenScenarios && pregenScenarios.length > 0;
-
-                    if (questConfig.groundingInReality || !hasPregen) {
-                        await triggerDynamicScenario(location);
-                    } else {
-                        const currentPlayer = players[currentPlayerIndex];
-                        if (currentPlayer?.isAI) {
-                            handleSelectScenarioSource('pregen'); // AI prefers pre-written stories
-                        } else {
-                            updateGameState({
-                                activeLocation: location,
-                                gamePhase: 'SCENARIO_SOURCE_SELECTION',
-                            });
-                        }
-                    }
-                    break;
-                }
-                case BoardLocationType.CHANCE:
-                    if (questConfig.chanceCards.length > 0) {
-                        const card =
-                            questConfig.chanceCards[
-                                Math.floor(Math.random() * questConfig.chanceCards.length)
-                            ];
-                        updateGameState({ activeCard: card, gamePhase: 'CHANCE_CARD' });
-                        if (card.resourceChanges) applyResourceChanges(card.resourceChanges);
-                    } else {
-                        nextTurn();
-                    }
-                    break;
-                case BoardLocationType.COMMUNITY_CHEST:
-                    if (
-                        questConfig.communityChestCards &&
-                        questConfig.communityChestCards.length > 0
-                    ) {
-                        const card =
-                            questConfig.communityChestCards[
-                                Math.floor(Math.random() * questConfig.communityChestCards.length)
-                            ];
-                        updateGameState({ activeCard: card, gamePhase: 'COMMUNITY_CHEST_CARD' });
-                        if (card.resourceChanges) applyResourceChanges(card.resourceChanges);
-                    } else {
-                        nextTurn();
-                    }
-                    break;
-                case BoardLocationType.GO_TO_JAIL:
-                    setPlayers((ps) =>
-                        ps.map((p, i) =>
-                            i === currentPlayerIndex
-                                ? {
-                                      ...p,
-                                      position: questConfig.board.jailPosition,
-                                      inJail: true,
-                                      jailTurns: 0,
-                                  }
-                                : p
-                        )
+            if (player.isAI) {
+                commit((draft) => {
+                    draft.phase = 'resolve';
+                    draft.card = drawPregenCard(
+                        draft,
+                        language as LanguageCode,
+                        locIndex
                     );
-                    setTimeout(nextTurn, 500);
-                    break;
-                case BoardLocationType.TAX:
-                    applyResourceChanges([{ name: 'money', value: -100 }]);
-                    setTimeout(nextTurn, 500);
-                    break;
-                default:
-                    setTimeout(nextTurn, 500);
+                });
+                return;
             }
+            commit((draft) => {
+                draft.phase = 'resolve';
+                draft.card = makeSourceCard(
+                    draft.questConfig,
+                    language as LanguageCode,
+                    locIndex
+                );
+            });
+            return;
+        }
+
+        commit((draft) => {
+            draft.phase = 'resolve';
+            const card = makeCardForSpace(
+                draft.questConfig,
+                language as LanguageCode,
+                draft,
+                locIndex
+            );
+            draft.card = card;
+            if (checkGameOver(draft)) {
+                draft.phase = 'over';
+            }
+        });
+    }, [commit, language, startDynamic]);
+
+    const rollDice = useCallback(() => {
+        const current = dataRef.current;
+        if (!current || current.phase !== 'roll') return;
+        const locations = current.questConfig.board.locations;
+        if (!locations.length) return;
+        clearFlowTimers();
+        setHop(null);
+        setTumblingDice(null);
+        const d1 = 1 + Math.floor(Math.random() * 6);
+        const d2 = 1 + Math.floor(Math.random() * 6);
+        const total = d1 + d2;
+        commit((draft) => {
+            draft.phase = 'rolling';
+            draft.card = null;
+            draft.lastRoll = null;
+            draft.dice = [d1, d2];
+        });
+
+        const reduced = isReducedMotion();
+        if (!reduced) {
+            let tick = 0;
+            tumbleInterval.current = window.setInterval(() => {
+                tick += 1;
+                const faces: [number, number] = [
+                    ((1 + Math.floor(Math.random() * 6)) + tick) % 6 || 1,
+                    ((1 + Math.floor(Math.random() * 6)) + tick + 1) % 6 || 1,
+                ];
+                setTumblingDice(faces);
+            }, 85);
+        }
+
+        const settleDelay = reduced ? 40 : 620;
+        schedule(() => {
+            if (tumbleInterval.current !== null) {
+                window.clearInterval(tumbleInterval.current);
+                tumbleInterval.current = null;
+            }
+            setTumblingDice(null);
+            commit((draft) => {
+                draft.dice = [d1, d2];
+                draft.lastRoll = total;
+                draft.phase = 'moving';
+            });
+            const n = locations.length;
+            if (reduced) {
+                commit((draft) => {
+                    const p = draft.players[draft.current];
+                    p.position = (p.position + total) % n;
+                });
+                schedule(() => finishMove(), 40);
+                return;
+            }
+            let remaining = total;
+            const stepMs = Math.max(
+                70,
+                Math.min(160, Math.round(1000 / Math.max(1, total)))
+            );
+            const step = () => {
+                commit((draft) => {
+                    const p = draft.players[draft.current];
+                    p.position = (p.position + 1) % n;
+                });
+                const cur = dataRef.current;
+                const p = cur.players[cur.current];
+                setHop({ player: cur.current, index: p.position });
+                remaining -= 1;
+                if (remaining > 0) {
+                    schedule(step, stepMs);
+                } else {
+                    schedule(() => {
+                        setHop(null);
+                        finishMove();
+                    }, 170);
+                }
+            };
+            schedule(step, 70);
+        }, settleDelay);
+    }, [clearFlowTimers, commit, finishMove, schedule]);
+
+    const chooseOption = useCallback(
+        (index: number) => {
+            const current = dataRef.current;
+            if (!current || current.phase !== 'resolve') return;
+            const card = current.card;
+            if (!card || card.kind !== 'scenario' || card.stage !== 'choice') return;
+            commit((draft) => {
+                const applied = chooseScenarioOption(draft.questConfig, draft, index);
+                if (!applied) return;
+                if (draft.phase !== 'over' && checkGameOver(draft)) {
+                    draft.phase = 'over';
+                }
+            });
         },
-        [
-            questConfig,
-            applyResourceChanges,
-            nextTurn,
-            players,
-            currentPlayerIndex,
-            triggerDynamicScenario,
-            updateGameState,
-            handleSelectScenarioSource,
-        ]
+        [commit]
     );
 
-    const handleRollDice = useCallback(() => {
-        if (gamePhase !== 'TURN_START') return;
+    const continueCard = useCallback(() => {
+        const current = dataRef.current;
+        if (!current || current.phase !== 'resolve' || !current.card) return;
+        if (current.card.stage !== 'outcome') return;
+        clearFlowTimers();
+        commit((draft) => {
+            finishTurn(draft);
+        });
+    }, [clearFlowTimers, commit]);
 
-        updateGameState({ gamePhase: 'DICE_ROLL' });
-        const roll1 = Math.floor(Math.random() * 6) + 1;
-        const roll2 = Math.floor(Math.random() * 6) + 1;
-        updateGameState({ diceResult: [roll1, roll2] });
+    const handleRequestPregen = useCallback(() => {
+        const current = dataRef.current;
+        const locations = current.questConfig.board.locations;
+        const player = current.players[current.current];
+        if (!locations.length || !player) return;
+        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        commit((draft) => {
+            drawPregenCard(draft, language as LanguageCode, locIndex);
+            draft.phase = 'resolve';
+        });
+    }, [commit, language]);
 
-        setTimeout(() => {
-            updateGameState({ gamePhase: 'PLAYER_MOVE' });
-            const totalRoll = roll1 + roll2;
-            const currentPlayer = players[currentPlayerIndex];
-            const newPosition =
-                (currentPlayer.position + totalRoll) % questConfig.board.locations.length;
+    const handleRequestDynamic = useCallback(() => {
+        const current = dataRef.current;
+        const locations = current.questConfig.board.locations;
+        const player = current.players[current.current];
+        if (!locations.length || !player) return;
+        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        startDynamic(locIndex);
+    }, [startDynamic]);
 
-            setPlayers((ps) =>
-                ps.map((p, i) => (i === currentPlayerIndex ? { ...p, position: newPosition } : p))
-            );
+    const handleCancelGeneration = useCallback(() => {
+        abortRef.current?.abort();
+        abortRef.current = null;
+        const current = dataRef.current;
+        const locations = current.questConfig.board.locations;
+        const player = current.players[current.current];
+        if (!locations.length || !player) return;
+        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        commit((draft) => {
+            const pregen = drawPregenCard(draft, language as LanguageCode, locIndex);
+            if (pregen) {
+                draft.card = pregen;
+            } else {
+                const loc = draft.questConfig.board.locations[locIndex];
+                const locName = getLocalizedString(loc.name, language as LanguageCode);
+                const locDesc = getLocalizedString(loc.description, language as LanguageCode);
+                draft.card = makeSynthScenarioCard(
+                    draft.questConfig,
+                    language as LanguageCode,
+                    draft,
+                    locIndex,
+                    locName,
+                    locDesc
+                );
+            }
+            draft.phase = 'resolve';
+        });
+    }, [commit, language]);
 
-            setTimeout(() => {
-                const location = questConfig.board.locations[newPosition];
-                handleLocationAction(location);
-            }, 500);
-        }, 500);
+    const playAgain = useCallback(() => {
+        clearFlowTimers();
+        abortRef.current?.abort();
+        abortRef.current = null;
+        setHop(null);
+        setTumblingDice(null);
+        const current = dataRef.current;
+        const configs = current.players.map((player) => ({
+            name: player.name,
+            isAI: player.isAI,
+        }));
+        const next = createTableGame(
+            current.questConfig,
+            current.questKey,
+            configs
+        );
+        dataRef.current = next;
+        setData(next);
+    }, [clearFlowTimers]);
+
+    const backToShelf = useCallback(() => {
+        clearFlowTimers();
+        abortRef.current?.abort();
+        abortRef.current = null;
+        gameStateService.clear();
+        onExit();
+    }, [clearFlowTimers, onExit]);
+
+    // AI seats: roll, choose (real AI choice when available), and pass automatically.
+    useEffect(() => {
+        if (data.phase === 'over') return;
+        const current = dataRef.current;
+        const player = current.players[current.current];
+        if (!player?.isAI) return;
+        let cancelled = false;
+        let timer: number | undefined;
+
+        if (current.phase === 'roll') {
+            timer = window.setTimeout(() => {
+                if (cancelled) return;
+                const live = dataRef.current;
+                if (
+                    live.phase === 'roll' &&
+                    live.players[live.current]?.isAI
+                ) {
+                    rollDice();
+                }
+            }, 1000);
+        } else if (current.phase === 'resolve' && current.card) {
+            if (current.card.stage === 'source') {
+                timer = window.setTimeout(() => {
+                    if (!cancelled) handleRequestPregen();
+                }, 700);
+            } else if (current.card.stage === 'choice') {
+                if (current.card.kind === 'scenario' && current.card.scenario) {
+                    const scenario = current.card.scenario;
+                    const playerObj = toProductionPlayer(player);
+                    const run = async () => {
+                        let choiceIndex = 0;
+                        try {
+                            const result = await getAIChoice(
+                                current.questConfig,
+                                scenario,
+                                playerObj
+                            );
+                            if (
+                                Number.isInteger(result) &&
+                                result >= 0 &&
+                                result < (scenario.choices?.length || 0)
+                            ) {
+                                choiceIndex = result;
+                            }
+                        } catch (error: any) {
+                            if (error?.name !== 'TokenLimitExceededError') {
+                                logger.warn('AI choice failed, picking first option.', error);
+                            }
+                            choiceIndex = 0;
+                        }
+                        if (cancelled) return;
+                        timer = window.setTimeout(() => {
+                            if (!cancelled) chooseOption(choiceIndex);
+                        }, 500);
+                    };
+                    void run();
+                } else {
+                    timer = window.setTimeout(() => {
+                        if (!cancelled) chooseOption(0);
+                    }, 1300);
+                }
+            } else if (current.card.stage === 'outcome') {
+                timer = window.setTimeout(() => {
+                    if (!cancelled) continueCard();
+                }, 1600);
+            }
+        }
+
+        return () => {
+            cancelled = true;
+            if (timer) window.clearTimeout(timer);
+        };
+        // Deliberately keyed on the turn shape, not full state identity (flash clears
+        // happen while an AI seat is thinking and must not restart its timer).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
-        gamePhase,
-        players,
-        currentPlayerIndex,
-        questConfig,
-        handleLocationAction,
-        updateGameState,
+        data.phase,
+        data.current,
+        data.turn,
+        data.card?.stage,
+        data.card?.kind,
+        data.card?.locIndex,
+        data.card?.scenario?.id,
     ]);
 
-    const handleScenarioChoice = useCallback(
-        (choice: Choice) => {
-            updateGameState({ activeChoiceOutcome: choice.outcome, gamePhase: 'SCENARIO_OUTCOME' });
-            applyResourceChanges(choice.outcome.resourceChanges);
-        },
-        [applyResourceChanges, updateGameState]
-    );
-
-    const handleAIChoice = useCallback(
-        async (scenario: ManagedScenario) => {
-            try {
-                const choiceIndex = await getAIChoice(
-                    questConfig,
-                    scenario,
-                    players[currentPlayerIndex]
-                );
-                const chosenChoice = scenario.choices[choiceIndex];
-                setTimeout(() => {
-                    handleScenarioChoice(chosenChoice);
-                }, 1500); // Simulate thinking
-            } catch (e: any) {
-                console.error('AI choice failed, picking randomly.', e);
-                if (e.name === 'TokenLimitExceededError') {
-                    setGameError(e.message);
-                    return;
-                }
-                const randomChoice = scenario.choices[Math.floor(Math.random() * 2)];
-                setTimeout(() => {
-                    handleScenarioChoice(randomChoice);
-                }, 500);
-            }
-        },
-        [questConfig, players, currentPlayerIndex, handleScenarioChoice]
-    );
-
-    useEffect(() => {
-        const currentPlayer = players[currentPlayerIndex];
-        if (gamePhase === 'TURN_START' && currentPlayer?.isAI) {
-            setTimeout(() => handleRollDice(), 1500);
-        } else if (gamePhase === 'SCENARIO_CHOICE' && activeScenario && currentPlayer?.isAI) {
-            handleAIChoice(activeScenario);
-        }
-    }, [gamePhase, currentPlayerIndex, players, activeScenario, handleRollDice, handleAIChoice]);
-
-
-    const renderGameSetup = () => (
-        <div className="min-h-full flex items-center justify-center p-4 bg-felt-900">
-            <div className="w-full max-w-md bg-felt-800 rounded-xl border border-felt-700 shadow-2xl p-8">
-                <h2 className="text-3xl font-bold font-display tracking-tight mb-2 text-center text-paper">
-                    {getLocalizedString(questConfig.name, language)}
-                </h2>
-                <p className="text-sage mb-6 text-center">
-                    {getLocalizedString(questConfig.description, language)}
-                </p>
-
-                <div className="mb-6" role="group" aria-label={t('gameMode')}>
-                    <div className="block text-lg font-medium text-sage mb-2">{t('gameMode')}</div>
-                    <div className="flex gap-2">
-                        <button
-                            onClick={() => handleGameModeChange('multi')}
-                            className={`flex-1 p-3 rounded-lg font-semibold transition ${gameMode === 'multi' ? 'bg-brass text-felt-900 font-bold' : 'bg-felt-700 text-sage hover:text-paper'}`}
-                        >
-                            {t('multiplayer')}
-                        </button>
-                        <button
-                            onClick={() => handleGameModeChange('single')}
-                            className={`flex-1 p-3 rounded-lg font-semibold transition ${gameMode === 'single' ? 'bg-brass text-felt-900 font-bold' : 'bg-felt-700 text-sage hover:text-paper'}`}
-                        >
-                            {t('singlePlayer')}
-                        </button>
-                    </div>
-                </div>
-
-                {gameMode === 'multi' && (
-                    <div className="mb-6">
-                        <label
-                            htmlFor="numPlayers"
-                            className="block text-lg font-medium text-sage mb-2"
-                        >
-                            {t('howManyPlayers')}
-                        </label>
-                        <select
-                            id="numPlayers"
-                            value={numPlayers}
-                            onChange={handleNumPlayersChange}
-                            className="bg-felt-900 text-paper p-3 rounded-lg w-full border border-felt-600"
-                        >
-                            <option value="2">{t('2players')}</option>
-                            <option value="3">{t('3players')}</option>
-                            <option value="4">{t('4players')}</option>
-                        </select>
-                    </div>
-                )}
-
-                <div className="mb-8 space-y-3">
-                    <h3 className="text-lg font-medium text-sage">{t('playerNames')}</h3>
-                    {Array.from({ length: gameMode === 'single' ? 1 : numPlayers }).map((_, i) => (
-                        <input
-                            key={i}
-                            type="text"
-                            value={playerNames[i] || ''}
-                            onChange={(e) => handlePlayerNameChange(i, e.target.value)}
-                            placeholder={`${t('player')} ${i + 1}`}
-                            aria-label={`${t('player')} ${i + 1}`}
-                            className="bg-felt-900 text-paper placeholder:text-sage/60 p-3 rounded-lg w-full border border-felt-600 focus:border-brass focus:outline-none transition-colors"
-                        />
-                    ))}
-                    {gameMode === 'single' && (
-                        <input
-                            type="text"
-                            value={t('aiOpponent')}
-                            readOnly
-                            aria-label={t('aiOpponent')}
-                            className="bg-felt-900/60 text-sage p-3 rounded-lg w-full cursor-not-allowed border border-felt-700"
-                        />
-                    )}
-                </div>
-
-                <button
-                    onClick={handleStartGame}
-                    className="w-full bg-brass hover:bg-brass-bright text-felt-900 font-bold py-3 px-4 rounded-lg transition-colors"
-                >
-                    {t('startGame')}
-                </button>
-                <button
-                    onClick={onExit}
-                    className="w-full mt-3 bg-felt-700 hover:bg-felt-600 text-paper font-medium py-2 px-4 rounded-lg transition-colors"
-                >
-                    {t('backToMainMenu')}
-                </button>
-            </div>
-        </div>
-    );
-
-    if (gamePhase === 'SETUP') {
-        return renderGameSetup();
+    const player = data.players[data.current];
+    const phase = data.phase;
+    let activePhase: 'roll' | 'move' | 'resolve' | null = 'roll';
+    let doneCount = 0;
+    if (phase === 'roll' || phase === 'rolling') {
+        activePhase = 'roll';
+        doneCount = 0;
+    } else if (phase === 'moving') {
+        activePhase = 'move';
+        doneCount = 1;
+    } else if (phase === 'resolve') {
+        activePhase = 'resolve';
+        doneCount = 2;
+    } else {
+        activePhase = null;
+        doneCount = 3;
     }
-
-    if (players.length === 0) {
-        return (
-            <div
-                className="min-h-full bg-felt-900 flex items-center justify-center text-paper"
-                role="status"
-            >
-                {t('loadingQuest')}
-            </div>
-        );
-    }
-
-    const currentPlayer = players[currentPlayerIndex];
-
-    const commonActionPanel = (
-        <ActionPanel
-            players={players}
-            currentPlayer={currentPlayer}
-            gamePhase={gamePhase}
-            diceResult={diceResult}
-            activeScenario={activeScenario}
-            activeChoiceOutcome={activeChoiceOutcome}
-            activeCard={activeCard}
-            gameError={gameError}
-            onCancelGeneration={handleCancelScenario}
-            onRollDice={handleRollDice}
-            onScenarioChoice={handleScenarioChoice}
-            onNextTurn={nextTurn}
-            onSelectScenarioSource={handleSelectScenarioSource}
-            language={language}
-        />
-    );
-
-    const commonPlayerDashboard = (
-        <PlayerDashboard
-            players={players}
-            questConfig={questConfig}
-            currentPlayer={currentPlayer}
-            language={language}
-        />
-    );
-
-    const commonGameBoard = (
-        <GameBoard
-            board={questConfig.board}
-            players={players}
-            questName={getLocalizedString(questConfig.name, language)}
-            language={language}
-        />
-    );
+    const phaseOrder = ['roll', 'move', 'resolve'] as const;
+    const questName = getLocalizedString(data.questConfig.name, language as LanguageCode);
+    const turnText =
+        phase === 'over'
+            ? `Quest complete · ${data.turn} turns`
+            : player
+              ? `${player.name}'s turn · Turn ${data.turn}`
+              : '';
 
     return (
-        <div className="h-full">
-            {/* Desktop Layout (xl and up) */}
-            <div className="hidden xl:grid h-full grid-cols-1 xl:grid-cols-4 gap-4 p-4">
-                <div className="xl:col-span-1 xl:order-1">{commonPlayerDashboard}</div>
-                <div className="xl:col-span-2 xl:order-2 flex items-center justify-center">
-                    {commonGameBoard}
+        <section
+            className="screen active"
+            id="screen-game"
+            aria-label="Game table"
+            data-phase={phase}
+            ref={screenRef}
+        >
+            <div className="game-subbar">
+                <div className="subbar-left">
+                    <span className="quest-tag" id="gameQuestName">
+                        {questName}
+                    </span>
+                    <span className="subbar-turn" id="gameTurnText">
+                        {turnText}
+                    </span>
                 </div>
-                <div className="xl:col-span-1 xl:order-3">{commonActionPanel}</div>
+                <ol className="phase-track" id="phaseTrack" aria-label="Turn phases">
+                    {phaseOrder.map((step, idx) => {
+                        const isActive = activePhase === step;
+                        const isDone = idx < doneCount;
+                        return (
+                            <li
+                                key={step}
+                                data-phase={step}
+                                className={`${isActive ? 'active' : ''}${isDone ? ' done' : ''}`.trim()}
+                                aria-current={isActive ? 'step' : undefined}
+                            >
+                                <span>{step === 'roll' ? 1 : step === 'move' ? 2 : 3}</span>
+                                {step === 'roll' ? 'Roll' : step === 'move' ? 'Move' : 'Resolve'}
+                            </li>
+                        );
+                    })}
+                </ol>
             </div>
+            <div className="table-layout">
+                <aside className="seat-rail" aria-label="Players at the table">
+                    <div className="rail-label">At the table</div>
+                    <div id="seatList">
+                        <PlayerDashboard data={data} language={language as LanguageCode} />
+                    </div>
+                    <div className="rail-note">
+                        Land on a space to draw its card. Choices change your resources and
+                        pass the dice.
+                    </div>
+                </aside>
 
-            {/* Tablet Layout (md to xl) */}
-            <div className="hidden md:grid xl:hidden h-full grid-cols-3 gap-4 p-4">
-                <div className="col-span-2 flex items-center justify-center">{commonGameBoard}</div>
-                <div className="col-span-1 flex flex-col gap-4 overflow-hidden">
-                    <div className="flex-1 min-h-0">{commonPlayerDashboard}</div>
-                    <div className="flex-1 min-h-0">{commonActionPanel}</div>
-                </div>
-            </div>
+                <section className="board-stage">
+                    <div className="mobile-caption" />
+                    <GameBoard
+                        data={data}
+                        language={language as LanguageCode}
+                        hop={hop}
+                        tumblingDice={tumblingDice}
+                        onRoll={rollDice}
+                    />
+                </section>
 
-            {/* Mobile Layout (up to md) */}
-            <div className="md:hidden h-full flex flex-col">
-                <main className="flex-1 overflow-y-auto p-2">
-                    {activeTab === 'board' && (
-                        <div className="flex items-center justify-center h-full">
-                            {commonGameBoard}
-                        </div>
-                    )}
-                    {activeTab === 'turn' && (
-                        <div className="flex flex-col gap-2 h-full">
-                            <div className="flex-1 min-h-0 overflow-y-auto">
-                                {commonPlayerDashboard}
-                            </div>
-                            <div className="flex-1 min-h-0">{commonActionPanel}</div>
-                        </div>
-                    )}
-                    {activeTab === 'scenario' && commonActionPanel}
-                </main>
-                <nav className="flex-shrink-0 bg-felt-900/95 backdrop-blur-md border-t border-felt-700 grid grid-cols-3 gap-2 p-2">
-                    <TabButton
-                        label={t('tabBoard')}
-                        icon={<BoardIcon className="w-6 h-6 mx-auto mb-1" />}
-                        isActive={activeTab === 'board'}
-                        onClick={() => setActiveTab('board')}
+                <aside className="card-rail" id="cardRail" aria-live="polite">
+                    <ActionPanel
+                        data={data}
+                        language={language as LanguageCode}
+                        onChoose={chooseOption}
+                        onContinue={continueCard}
+                        onPlayAgain={playAgain}
+                        onBackToShelf={backToShelf}
+                        onRequestPregen={handleRequestPregen}
+                        onRequestDynamic={handleRequestDynamic}
+                        onCancelGeneration={handleCancelGeneration}
+                        hasPregen={hasPregen}
                     />
-                    <TabButton
-                        label={t('tabTurn')}
-                        icon={<PlayerIcon className="w-6 h-6 mx-auto mb-1" />}
-                        isActive={activeTab === 'turn'}
-                        onClick={() => setActiveTab('turn')}
-                    />
-                    <TabButton
-                        label={t('tabScenario')}
-                        icon={<UtilityIcon className="w-6 h-6 mx-auto mb-1" />}
-                        isActive={activeTab === 'scenario'}
-                        onClick={() => setActiveTab('scenario')}
-                    />
-                </nav>
+                </aside>
             </div>
-        </div>
+        </section>
     );
 };
 
 export default GamePage;
-
-

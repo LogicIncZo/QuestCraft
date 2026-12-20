@@ -14,16 +14,16 @@ For advanced users who want to use specific models or their own private keys, Qu
 
 **Important: Set Your API Key (Advanced)**
 
-If you choose to use your own provider, you must provide an API key. This key **must** be provided through an `API_KEY` environment variable. The application is designed to read this variable securely and will never ask you to input it in the user interface. For more details on setting this up, please see the "Getting Started & Configuration" section in the [Introduction](./introduction).
+If you choose to use your own provider, you must provide an API key. You can paste a session key in **Settings → AI connection** (kept in session storage for this tab only), or set `API_KEY` / provider-specific keys as environment variables. For more details, see the "Getting Started & Configuration" section in the [Introduction](./introduction).
 
 **To configure your provider in the app:**
 
-1.  Open the main navigation menu by clicking the hamburger icon (☰) in the top-left corner.
-2.  Select **Settings** from the menu.
-3.  In the "AI Configuration" section, select your desired provider from the dropdown menu. The "Community Tier" is the default.
-4.  If you select a different provider, the **Model Name** will be pre-filled with a recommended model, but you can change it to any compatible model you prefer (e.g., `gemini-2.5-flash` for Gemini, or `gpt-4o` for OpenAI).
-5.  If you are using an OpenAI-compatible provider other than OpenAI itself (like OpenRouter or Groq), you must also ensure the correct **Base URL** for that service's API is entered.
-6.  Click **"Save AI Settings"**.
+1.  Open **Settings** from the top navigation bar (Play, Create, Learn, Settings) or the bottom navigation on a phone.
+2.  In **AI connection**, select your desired provider from the Provider dropdown. The QuestCraft Community tier is the default.
+3.  If you select a different provider, the **Model** field is pre-filled with a recommended model, but you can change it to any compatible model you prefer (e.g., `gemini-2.5-flash` for Gemini, or `gpt-4o` for OpenAI).
+4.  If you are using an OpenAI-compatible provider other than OpenAI itself (like OpenRouter or Groq), make sure the correct **Base URL** for that service is entered.
+5.  For your own provider, paste a **Session API key** and confirm the security notice. The key is kept in session storage for this tab only.
+6.  Click **Save AI settings**, then **Test connection** to check the provider.
 
 #### A Note on Internationalization (i18n) and Model Selection
 
@@ -48,16 +48,17 @@ Now you're ready to create!
 
 ### Step-by-Step Guide
 
-1.  **Launch the Wizard:** Navigate to the Quest Maker page. You can do this from the main navigation menu (☰ -> Quest Maker) or by clicking **"🚀 Create a New Quest"** on the home screen.
-2.  **Describe Your Idea:** In the text box, describe the game you want to create. The more detail you provide, the better the AI's result will be.
+1.  **Launch the Wizard:** Open **Create** in the top navigation bar (or **Create a quest** on the home screen).
+2.  **Describe Your Idea:** On the **Brief** step, describe the game you want to create. The more detail you provide, the better the AI's result will be.
     > **Example Idea:**
     > "A game about the challenges of being a freelance artist. Players must balance three resources: **Money** from clients, personal **Well-being** to avoid burnout, and technical **Skills** to stay relevant in the industry."
-3.  **Check "Ground in Reality" (Optional):** If you want your quest's scenarios to be based on real-world events, check the box. Make sure you have configured a compatible provider (e.g., Gemini or a search-enabled OpenRouter model) in the settings.
-4.  **Generate the Outline:** Click the **"Generate Outline"** button. The AI will process your idea and generate a complete quest configuration, including resources, board spaces, and cards.
-5.  **Review and Refine:** The wizard will guide you through several screens where you can review and edit every aspect of the AI-generated quest.
-6.  **Finish and Play:** On the final screen, your quest is ready! You can:
+3.  **Check "Ground in Reality" (Optional):** If you want your quest's scenarios to be based on real-world events, check the box. Make sure you have configured a compatible provider (e.g., Gemini or a search-enabled OpenRouter model) in Settings.
+4.  **Generate the Outline:** Click **Enhance idea** if you want help shaping the brief, then **Generate outline**. The AI processes your idea and generates a complete quest configuration, including resources, board spaces, and cards.
+5.  **Review and Refine in Studio:** The **Studio** has tabs for Overview, Resources, Board, Cards, and Scenarios. Edit any part of the draft and watch the live preview update.
+6.  **Playtest and Share:** On **Playtest & share**, your quest is ready. You can:
     - **Download quest.json:** Save the generated file to your computer for later use or sharing.
-    - **Load & Play:** Immediately load the quest into the game engine and start playing.
+    - **Save to shelf:** Keep the quest in this browser's shelf.
+    - **Playtest:** Save the quest and open the setup screen to play it immediately.
 
 ## Method 2: Manual JSON Creation (Advanced)
 
@@ -65,13 +66,10 @@ For ultimate control, you can create or edit a `quest.json` file manually.
 
 1.  **Get a Template:** The easiest way to start is by downloading the JSON from a pre-made quest or one generated by the wizard.
 2.  **Edit the File:** Use the [Quest JSON Schema Guide](./quest-schema) as a reference to modify the file in any text editor.
-3.  **Load the Quest:** On the main screen, find the "Load from JSON" section, paste your entire JSON content into the text area, and click **"Load Custom Quest"**.
+3.  **Load the Quest:** On the home screen, click **Import a quest file**, then paste a quest URL or the full quest JSON and choose **Load**. Imported quests are added to your shelf.
 
 ## Monitoring AI Interactions
 
-All requests made by the Quest Maker to your configured AI provider are recorded in the **AI Audit Log**. You can access this log in two ways:
-
-1.  Navigate to the **Settings** page and click "View AI Audit Log".
-2.  Click the **AI Audit Log** button in the status bar at the bottom of the screen.
+All requests made by the Quest Maker to your configured AI provider are recorded in the **AI audit log**. Open the **AI** chip in the top-right corner of the app, then choose **View audit log** in the AI drawer. The same drawer also gives you **Open chat**, current token usage, and **Change model** (which opens Settings).
 
 The log is useful for reviewing prompts and responses, which helps in debugging and understanding the AI's behavior.
