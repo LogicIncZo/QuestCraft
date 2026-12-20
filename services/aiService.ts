@@ -350,7 +350,31 @@ const fetchOpenAICompatible = async (settings: AiProviderSettings, body: object)
 
 // --- Service Functions ---
 
-export const testConnection = async (settings: AiProviderSettings): Promise<void> => {
+export interface ConnectionTestResult {
+    /** True when the backend answered with reasoning tokens but no visible content. */
+    reasoningOnly: boolean;
+}
+
+const extractMessageText = (value: unknown): string => {
+    if (typeof value === 'string') return value.trim();
+    if (Array.isArray(value)) {
+        return value
+            .map((part) => {
+                if (typeof part === 'string') return part;
+                if (part && typeof part === 'object' && 'text' in part) {
+                    return String((part as { text?: unknown }).text ?? '');
+                }
+                return '';
+            })
+            .join('')
+            .trim();
+    }
+    return '';
+};
+
+export const testConnection = async (
+    settings: AiProviderSettings
+): Promise<ConnectionTestResult> => {
     logger.info(`[AI] Testing connection for provider: ${settings.providerId}`);
 
     if (settings.providerId === 'community') {
@@ -363,12 +387,12 @@ export const testConnection = async (settings: AiProviderSettings): Promise<void
             const errorText = await response.text();
             throw new Error(`Community Gateway connection failed: ${errorText}`);
         }
-        return;
+        return { reasoningOnly: false };
     }
 
     const apiKey = getApiKey(settings.providerId);
     const isGemini = settings.providerId === 'gemini';
-    const apiCall = async () => {
+    const apiCall = async (): Promise<ConnectionTestResult> => {
         if (isGemini) {
             if (!settings.model) throw new Error('Model Name is missing.');
             const ai = new GoogleGenAI({ apiKey });
@@ -377,17 +401,25 @@ export const testConnection = async (settings: AiProviderSettings): Promise<void
                 contents: 'test',
                 config: { thinkingConfig: { thinkingBudget: 0 } },
             });
-        } else {
-            // OpenAI-compatible
-            await fetchOpenAICompatible(settings, {
-                model: settings.model,
-                messages: [{ role: 'user', content: 'test' }],
-                max_tokens: 1,
-            });
+            return { reasoningOnly: false };
         }
+
+        // OpenAI-compatible: verify the probe actually produced a message.
+        const data = await fetchOpenAICompatible(settings, {
+            model: settings.model,
+            messages: [{ role: 'user', content: 'test' }],
+            max_tokens: 1,
+        });
+        const message = data?.choices?.[0]?.message;
+        const content = extractMessageText(message?.content);
+        const reasoning = extractMessageText(message?.reasoning_content ?? message?.reasoning);
+        if (!content && !reasoning) {
+            throw new Error('API returned a successful response with no content or reasoning.');
+        }
+        return { reasoningOnly: !content && reasoning.length > 0 };
     };
     // Don't retry tests aggressively
-    await withRetry(apiCall, 1, 0);
+    return withRetry(apiCall, 1, 0);
 };
 
 // --- Jev decision layer (community gateway) ---

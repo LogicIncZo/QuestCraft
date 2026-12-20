@@ -109,10 +109,14 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         setTestMessage('Sending a 1-token probe…');
         const started = performance.now();
         try {
-            await testConnection(aiSettings);
+            const result = await testConnection(aiSettings);
             const elapsed = ((performance.now() - started) / 1000).toFixed(1);
             setTestStatus('success');
-            setTestMessage(`Connected · 1-token reply in ${elapsed}s`);
+            setTestMessage(
+                result.reasoningOnly
+                    ? `Reachable · model returned reasoning tokens only (no visible content) in ${elapsed}s`
+                    : `Connected · 1-token reply in ${elapsed}s`
+            );
             aiConnectivityService.setConnected(true);
             setConnected(true);
         } catch (error: any) {

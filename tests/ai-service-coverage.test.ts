@@ -53,10 +53,86 @@ describe('aiService coverage (issue #59)', () => {
     describe('testConnection', () => {
         it('resolves for a healthy community gateway', async () => {
             fetchMock.mockResolvedValueOnce(okJson({ ok: true }));
-            await expect(testConnection({ ...defaultSettings.ai })).resolves.toBeUndefined();
+            await expect(testConnection({ ...defaultSettings.ai })).resolves.toEqual({
+                reasoningOnly: false,
+            });
             const [url, init] = fetchMock.mock.calls[0];
             expect(String(url)).toBe('/api/generate');
             expect(JSON.parse(init.body).action).toBe('testConnection');
+        });
+
+        it('reports reasoning-only replies without failing the connection', async () => {
+            settingsService.saveSettings({
+                ...defaultSettings,
+                ai: { providerId: 'custom', model: 'claude-sonnet-5-5', baseUrl: 'http://local/v1' },
+            });
+            settingsService.saveSessionApiKey('local-key');
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                text: async () =>
+                    JSON.stringify({
+                        choices: [
+                            {
+                                finish_reason: 'length',
+                                message: { content: '', reasoning_content: 'The' },
+                            },
+                        ],
+                    }),
+            });
+            await expect(
+                testConnection({
+                    providerId: 'custom',
+                    model: 'claude-sonnet-5-5',
+                    baseUrl: 'http://local/v1',
+                } as any)
+            ).resolves.toEqual({ reasoningOnly: true });
+        });
+
+        it('rejects an empty probe response with no content or reasoning', async () => {
+            settingsService.saveSettings({
+                ...defaultSettings,
+                ai: { providerId: 'custom', model: 'claude-sonnet-5-5', baseUrl: 'http://local/v1' },
+            });
+            settingsService.saveSessionApiKey('local-key');
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                text: async () =>
+                    JSON.stringify({
+                        choices: [{ finish_reason: 'length', message: { content: '  ' } }],
+                    }),
+            });
+            await expect(
+                testConnection({
+                    providerId: 'custom',
+                    model: 'claude-sonnet-5-5',
+                    baseUrl: 'http://local/v1',
+                } as any)
+            ).rejects.toThrow(/no content or reasoning/);
+        });
+
+        it('resolves for an OpenAI-compatible reply with visible content', async () => {
+            settingsService.saveSettings({
+                ...defaultSettings,
+                ai: { providerId: 'custom', model: 'claude-sonnet-5-5', baseUrl: 'http://local/v1' },
+            });
+            settingsService.saveSessionApiKey('local-key');
+            fetchMock.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                text: async () =>
+                    JSON.stringify({
+                        choices: [{ message: { content: 'OK' } }],
+                    }),
+            });
+            await expect(
+                testConnection({
+                    providerId: 'custom',
+                    model: 'claude-sonnet-5-5',
+                    baseUrl: 'http://local/v1',
+                } as any)
+            ).resolves.toEqual({ reasoningOnly: false });
         });
 
         it('throws with the gateway error text on failure', async () => {

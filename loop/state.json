@@ -90,9 +90,12 @@
             "id": 17,
             "title": "Test connection reports success for reasoning models that return no content",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Connection test validates usable content or reports accurate status for reasoning-only replies; tests cover both.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:37:40.825Z",
+            "verifiedHead": "ab60cad",
+            "verifiedDirty": true
         },
         {
             "id": 12,
