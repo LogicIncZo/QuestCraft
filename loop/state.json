@@ -2,15 +2,23 @@
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
     "branch": "loop/issue-sweep",
-    "gate": ["typecheck", "lint", "vitest", "build"],
+    "gate": [
+        "typecheck",
+        "lint",
+        "vitest",
+        "build"
+    ],
     "issues": [
         {
             "id": 5,
             "title": "Carbon Crawl: every player is eliminated on their first card",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "A valid Carbon Crawl starting state does not bankrupt a player on the first card; regression test covers first-card resolution.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T06:44:32.093Z",
+            "verifiedHead": "81562ea",
+            "verifiedDirty": true
         },
         {
             "id": 6,

@@ -229,6 +229,12 @@ export const applyChanges = (
         const key = resourceKey(resource);
         const value = player.resources[key];
         const minimum = resource.minimumValue ?? 0;
+        const initial = Number(resource.initialValue) || 0;
+        // Resources that begin at or below their floor (e.g. a zero-based
+        // pressure meter like Carbon Crawl's Irreversibility) are not
+        // survival resources; counting them would bankrupt every player on
+        // the first card.
+        if (initial <= minimum) return false;
         return Number.isFinite(value) && value <= minimum;
     });
     if (bankrupt) {

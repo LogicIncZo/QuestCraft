@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import path from 'path';
 import {
     applyChanges,
     checkGameOver,
@@ -147,6 +149,61 @@ describe('applyChanges', () => {
         expect(data.players[0].resources.money).toBe(-400);
         expect(data.players[0].isBankrupt).toBe(true);
         expect(data.players[0].out).toBe(true);
+    });
+
+    it('does not bankrupt a player for a resource that starts at its floor', () => {
+        const data = makeGame(2);
+        data.questConfig.resources[2].initialValue = 0;
+        data.questConfig.resources[2].minimumValue = 0;
+        data.players.forEach((p) => {
+            p.resources.time = 0;
+        });
+        applyChanges(data.questConfig, data, [
+            { name: 'money', value: 25 },
+            { name: 'time', value: 0 },
+        ]);
+        expect(data.players[0].isBankrupt).toBe(false);
+        expect(data.players[0].out).toBe(false);
+    });
+});
+
+describe('Carbon Crawl first-card regression', () => {
+    const carbonCrawl = JSON.parse(
+        readFileSync(path.resolve(__dirname, '../public/quests/carbon-crawl-quest.json'), 'utf-8')
+    ) as QuestConfig;
+
+    const firstCardGame = () => {
+        const data = createTableGame(carbonCrawl, 'quests/carbon-crawl-quest.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        return data;
+    };
+
+    it('starts both players alive even though Irreversibility begins at its minimum', () => {
+        const data = firstCardGame();
+        expect(data.players.every((p) => !p.isBankrupt && !p.out)).toBe(true);
+    });
+
+    it('resolves the first pregenerated property scenario without bankruptcy', () => {
+        const data = firstCardGame();
+        const scenario = carbonCrawl.pregeneratedScenarios?.['Eco Market']?.[0];
+        expect(scenario).toBeTruthy();
+        data.card = makeScenarioCard(data.questConfig, 'en', data, 1, scenario!, 'pregen');
+        expect(chooseScenarioOption(data.questConfig, data, 0)).toBe(true);
+        expect(data.players[0].isBankrupt).toBe(false);
+        expect(data.players[0].out).toBe(false);
+        expect(data.phase).toBe('resolve');
+    });
+
+    it('resolves the first chance and community chest cards without bankruptcy', () => {
+        for (const locIndex of [3, 7]) {
+            const data = firstCardGame();
+            makeCardForSpace(data.questConfig, 'en', data, locIndex);
+            expect(data.players[0].isBankrupt, `loc ${locIndex}`).toBe(false);
+            expect(data.players[0].out, `loc ${locIndex}`).toBe(false);
+        }
     });
 });
 
