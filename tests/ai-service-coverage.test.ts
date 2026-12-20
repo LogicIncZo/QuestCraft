@@ -214,14 +214,15 @@ describe('aiService coverage (issue #59)', () => {
             expect(() => chatManager.initialize('sys')).not.toThrow();
         });
 
-        it('yields a friendly message for unsupported providers', async () => {
+        it('reports missing OpenAI-compatible configuration cleanly', async () => {
             settingsService.saveSettings({
                 ...defaultSettings,
-                ai: { providerId: 'openai', model: 'gpt-4o' },
+                ai: { providerId: 'custom', model: '', baseUrl: '' },
             });
+            settingsService.saveSessionApiKey('local-key');
             const gen = chatManager.sendMessageStream('hi', []);
             const first = await gen.next();
-            expect(first.value).toMatch(/only available with/);
+            expect(first.value).toMatch(/Base URL or Model Name is missing/i);
             expect(first.done).toBe(false);
         });
 

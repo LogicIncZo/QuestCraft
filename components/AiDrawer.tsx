@@ -86,8 +86,6 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     const [welcomeMessage, setWelcomeMessage] = useState('');
     const [appliedUpdates, setAppliedUpdates] = useState<Set<string>>(new Set());
 
-    const isChatEnabled =
-        aiSettings.providerId === 'gemini' || aiSettings.providerId === 'community';
     const status = providerStatus(aiSettings.providerId, connected);
     const usagePct = usage.limit > 0 ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
 
@@ -207,7 +205,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     const handleSend = useCallback(
         async (event: React.FormEvent) => {
             event.preventDefault();
-            if (!input.trim() || isLoading || !isChatEnabled) return;
+            if (!input.trim() || isLoading) return;
 
             const chatHistory: { role: 'user' | 'model'; content: string }[] = messages
                 .filter((m) => m.role === 'user' || m.role === 'model')
@@ -290,7 +288,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                 setIsLoading(false);
             }
         },
-        [input, isLoading, isChatEnabled, messages, page, t]
+        [input, isLoading, messages, page, t]
     );
 
     const handleOpenSettings = useCallback(() => {
@@ -414,11 +412,6 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                     <Icon name="close" />
                                 </button>
                             </div>
-                            {!isChatEnabled && (
-                                <p className="tiny" style={{ marginBottom: 8 }}>
-                                    {t('chatUnavailable')}
-                                </p>
-                            )}
                             <div className="chat-log" aria-live="polite">
                                 {messages.map((msg) => (
                                     <React.Fragment key={msg.id}>
@@ -473,12 +466,12 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                     onChange={(event) => setInput(event.target.value)}
                                     placeholder={t('chatPlaceholder')}
                                     aria-label="Message the assistant"
-                                    disabled={isLoading || !isChatEnabled}
+                                    disabled={isLoading}
                                 />
                                 <button
                                     className="btn btn-dark btn-sm"
                                     type="submit"
-                                    disabled={isLoading || !input.trim() || !isChatEnabled}
+                                    disabled={isLoading || !input.trim()}
                                 >
                                     {isLoading ? 'Sending…' : 'Send'}
                                 </button>

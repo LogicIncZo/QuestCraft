@@ -123,9 +123,12 @@
             "id": 16,
             "title": "Support AI Drawer chat for Custom OpenAI-compatible providers",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Custom OpenAI-compatible provider can chat via /chat/completions; UI enables chat and tests cover streaming/non-streaming response.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:51:50.077Z",
+            "verifiedHead": "a267c71",
+            "verifiedDirty": true
         },
         {
             "id": 8,

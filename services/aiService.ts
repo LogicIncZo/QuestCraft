@@ -355,8 +355,8 @@ export interface ConnectionTestResult {
     reasoningOnly: boolean;
 }
 
-const extractMessageText = (value: unknown): string => {
-    if (typeof value === 'string') return value.trim();
+const extractContentText = (value: unknown): string => {
+    if (typeof value === 'string') return value;
     if (Array.isArray(value)) {
         return value
             .map((part) => {
@@ -366,11 +366,12 @@ const extractMessageText = (value: unknown): string => {
                 }
                 return '';
             })
-            .join('')
-            .trim();
+            .join('');
     }
     return '';
 };
+
+const extractMessageText = (value: unknown): string => extractContentText(value).trim();
 
 export const testConnection = async (
     settings: AiProviderSettings
@@ -1480,16 +1481,11 @@ let currentSystemInstruction: string | undefined = undefined;
 export const chatManager = {
     initialize: (systemInstruction: string) => {
         const settings = settingsService.getAiSettings();
-        if (settings.providerId === 'community') {
-            // Community provider uses stateless API endpoint, no instance to initialize
+        if (settings.providerId !== 'gemini') {
+            // Community and OpenAI-compatible providers build messages
+            // statelessly per request, so only retain the system prompt.
             chatInstance = null;
             currentSystemInstruction = systemInstruction;
-            return;
-        }
-        if (settings.providerId !== 'gemini') {
-            logger.warn('[AI Chat] Chat is only supported for Gemini provider.');
-            chatInstance = null;
-            currentSystemInstruction = undefined;
             return;
         }
 
@@ -1519,10 +1515,8 @@ export const chatManager = {
         history: { role: 'user' | 'model'; content: string }[]
     ): AsyncGenerator<string, void, unknown> {
         const settings = settingsService.getAiSettings();
-        if (settings.providerId !== 'gemini' && settings.providerId !== 'community') {
-            yield 'Chat is only available with the Google Gemini or Community Gateway provider. Please change your provider in the Settings menu.';
-            return;
-        }
+        const isGemini = settings.providerId === 'gemini';
+        const isCommunity = settings.providerId === 'community';
 
         logger.info('[AI Chat] Sending chat message.');
         const logDetails = {
@@ -1536,8 +1530,9 @@ export const chatManager = {
         try {
             preflightCheck();
             let fullResponse = '';
+            let tokenUsage: { inputTokens: number; outputTokens: number } | null = null;
 
-            if (settings.providerId === 'community') {
+            if (isCommunity) {
                 const response = await fetchWithTimeout('/api/generate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1571,7 +1566,7 @@ export const chatManager = {
                     fullResponse += chunkText;
                     yield chunkText;
                 }
-            } else {
+            } else if (isGemini) {
                 if (!chatInstance) throw new Error('Chat not initialized.');
                 const streamResult = await chatInstance.sendMessageStream({ message });
                 for await (const chunk of streamResult) {
@@ -1581,11 +1576,197 @@ export const chatManager = {
                         yield chunkText;
                     }
                 }
+            } else {
+                const apiKey = getApiKey(settings.providerId);
+                if (!settings.baseUrl || !settings.model) {
+                    throw new Error(
+                        'Base URL or Model Name is missing for OpenAI-compatible provider.'
+                    );
+                }
+                const messages: { role: string; content: string }[] = [];
+                if (currentSystemInstruction) {
+                    messages.push({ role: 'system', content: currentSystemInstruction });
+                }
+                for (const entry of history || []) {
+                    if (!entry?.content) continue;
+                    messages.push({
+                        role: entry.role === 'model' ? 'assistant' : 'user',
+                        content: entry.content,
+                    });
+                }
+                messages.push({ role: 'user', content: message });
+
+                const response = await fetchWithTimeout(
+                    `${settings.baseUrl}/chat/completions`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${apiKey}`,
+                        },
+                        body: JSON.stringify({
+                            model: settings.model,
+                            messages,
+                            stream: true,
+                        }),
+                    }
+                );
+                if (!response.ok) {
+                    const detail = (await response.text().catch(() => '')).trim();
+                    throw new Error(
+                        detail
+                            ? `API request failed with status ${response.status}: ${detail}`
+                            : `API request failed with status ${response.status}.`
+                    );
+                }
+                if (!response.body) {
+                    throw new Error('The API returned a successful but empty response.');
+                }
+
+                let usageSeen = false;
+                const recordUsage = (usage: any) => {
+                    if (!usage) return;
+                    tokenUsage = {
+                        inputTokens: usage.prompt_tokens || 0,
+                        outputTokens: usage.completion_tokens || 0,
+                    };
+                    usageSeen = true;
+                };
+                const applyUsage = () => {
+                    if (usageSeen && tokenUsage) statsService.updateTokens(tokenUsage);
+                };
+
+                const contentType = response.headers?.get?.('content-type') || '';
+                const isEventStream =
+                    contentType.includes('text/event-stream') ||
+                    contentType.includes('ndjson');
+
+                // Shared SSE line parser for both incremental and whole-body paths.
+                let sawDone = false;
+                const parseSseLine = (line: string): string => {
+                    const trimmed = line.trim();
+                    if (!trimmed || trimmed.startsWith(':')) return '';
+                    if (!trimmed.startsWith('data:')) return '';
+                    const data = trimmed.slice(5).trim();
+                    if (!data) return '';
+                    if (data === '[DONE]') {
+                        sawDone = true;
+                        return '';
+                    }
+                    let parsed: any;
+                    try {
+                        parsed = JSON.parse(data);
+                    } catch {
+                        return '';
+                    }
+                    if (parsed?.error) {
+                        throw new Error(
+                            parsed.error?.message ||
+                                (typeof parsed.error === 'string'
+                                    ? parsed.error
+                                    : 'Streaming error from provider.')
+                        );
+                    }
+                    recordUsage(parsed?.usage);
+                    const choice = parsed?.choices?.[0];
+                    return extractContentText((choice?.delta ?? choice?.message)?.content);
+                };
+
+                const contentStartedAsSse = async (text: string): Promise<string[]> => {
+                    const chunks: string[] = [];
+                    for (const line of text.split(/\r?\n/)) {
+                        const chunk = parseSseLine(line);
+                        if (chunk) chunks.push(chunk);
+                    }
+                    return chunks;
+                };
+
+                if (!isEventStream) {
+                    const bodyText = await response.text();
+                    if (!bodyText) {
+                        throw new Error('The API returned a successful but empty response.');
+                    }
+                    if (bodyText.trimStart().startsWith('data:')) {
+                        for (const chunk of await contentStartedAsSse(bodyText)) {
+                            fullResponse += chunk;
+                            yield chunk;
+                        }
+                    } else {
+                        let data: any;
+                        try {
+                            data = JSON.parse(bodyText);
+                        } catch {
+                            const snippet =
+                                bodyText.length > 100
+                                    ? bodyText.substring(0, 100) + '...'
+                                    : bodyText;
+                            throw new Error(
+                                `Failed to parse valid JSON from API response. Response text begins with: "${snippet}"`
+                            );
+                        }
+                        if (data?.error) {
+                            throw new Error(
+                                data.error?.message ||
+                                    (typeof data.error === 'string'
+                                        ? data.error
+                                        : 'API error from provider.')
+                            );
+                        }
+                        recordUsage(data?.usage);
+                        const content = extractContentText(data?.choices?.[0]?.message?.content);
+                        if (!content) {
+                            throw new Error('The API returned no visible chat content.');
+                        }
+                        fullResponse += content;
+                        yield content;
+                    }
+                    applyUsage();
+                } else {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+                    while (true) {
+                        const { done, value } = await readWithIdleTimeout(
+                            reader,
+                            STREAM_IDLE_TIMEOUT_MS
+                        );
+                        if (value) buffer += decoder.decode(value, { stream: true });
+                        let newlineIndex = buffer.indexOf('\n');
+                        while (newlineIndex !== -1) {
+                            const line = buffer.slice(0, newlineIndex);
+                            buffer = buffer.slice(newlineIndex + 1);
+                            const chunk = parseSseLine(line);
+                            if (chunk) {
+                                fullResponse += chunk;
+                                yield chunk;
+                            }
+                            newlineIndex = buffer.indexOf('\n');
+                        }
+                        if (done || sawDone) break;
+                    }
+                    buffer += decoder.decode();
+                    if (buffer.trim()) {
+                        const chunk = parseSseLine(buffer);
+                        if (chunk) {
+                            fullResponse += chunk;
+                            yield chunk;
+                        }
+                    }
+                    if (sawDone) {
+                        await reader.cancel().catch(() => {});
+                    }
+                    applyUsage();
+                }
             }
 
             logger.info('[AI Chat] Stream finished.');
             logger.finest('[AI Chat] Full response:', fullResponse);
-            auditLogService.addLog({ ...logDetails, response: fullResponse, error: null });
+            auditLogService.addLog({
+                ...logDetails,
+                ...(tokenUsage ?? {}),
+                response: fullResponse,
+                error: null,
+            });
         } catch (e: any) {
             logger.error('[AI Chat] Error during sendMessageStream', e);
             auditLogService.addLog({ ...logDetails, response: '', error: e.message });
