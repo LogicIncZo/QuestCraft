@@ -263,9 +263,20 @@ const AppShell: React.FC = () => {
 
             if (page === 'game') {
                 if (next === 'game') return;
-                // Always confirm when leaving an in-progress game.
-                await handleExitGameWithConfirm();
-                return;
+                const confirmed = await confirm({
+                    title: 'Leave the table?',
+                    message:
+                        'Your game is saved. You can pick it up from the Play shelf whenever you are ready.',
+                    confirmLabel: 'Leave & save',
+                    cancelLabel: 'Stay',
+                    tone: 'primary',
+                });
+                if (!confirmed) return;
+                // GamePage persists every turn; keep the saved session resumable
+                // instead of clearing progress when leaving for another screen.
+                setSavedGame(loadSavedTable());
+                setGameData(null);
+                setActiveQuest(null);
             }
             if (page === 'setup' && next !== 'setup' && next !== 'game') {
                 setActiveQuest(null);
@@ -289,7 +300,7 @@ const AppShell: React.FC = () => {
                 setPage(next);
             }
         },
-        [page, draftQuestForChat, handleExitGameWithConfirm, confirm]
+        [page, draftQuestForChat, confirm]
     );
 
     const handleOpenQuest = useCallback((config: QuestConfig, key: string) => {

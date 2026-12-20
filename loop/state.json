@@ -101,9 +101,12 @@
             "id": 12,
             "title": "Leaving an in-progress game (including Change model) only offers End Game and deletes progress",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Leaving the table saves resumable state (no data loss) and Change model does not require destroying the game; tests cover navigation and resume.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:42:01.984Z",
+            "verifiedHead": "98e72c9",
+            "verifiedDirty": true
         },
         {
             "id": 9,
