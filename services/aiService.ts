@@ -279,6 +279,14 @@ export const withRetry = async <T>(
     }
 };
 
+// Some OpenAI-compatible backends (notably proxied Claude models) reject a
+// system-only conversation. Always pair the system prompt with a short user
+// turn asking for the JSON object.
+const openAIJsonMessages = (systemInstruction: string) => [
+    { role: 'system', content: systemInstruction },
+    { role: 'user', content: 'Return only the JSON object described above.' },
+];
+
 // --- OpenAI-compatible API Helper ---
 const fetchOpenAICompatible = async (settings: AiProviderSettings, body: object): Promise<any> => {
     const apiKey = getApiKey(settings.providerId);
@@ -908,7 +916,7 @@ export const generatePregeneratedScenarios = async ({
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -938,7 +946,7 @@ export const generatePregeneratedScenarios = async ({
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -1129,7 +1137,7 @@ export const generateDynamicScenario = async (
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -1159,7 +1167,7 @@ export const generateDynamicScenario = async (
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {

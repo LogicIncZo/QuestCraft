@@ -46,9 +46,12 @@
             "id": 10,
             "title": "Dynamic/pre-generated scenarios fail on OpenAI-compatible backends that reject system-only messages",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "OpenAI-compatible scenario requests include a user turn; tests assert the request shape and a real local bitllm call succeeds.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T06:58:57.801Z",
+            "verifiedHead": "e299f62",
+            "verifiedDirty": true
         },
         {
             "id": 11,
