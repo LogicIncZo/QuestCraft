@@ -35,9 +35,12 @@
             "id": 7,
             "title": "START tile promises resources but grants none",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "START behaviour and quest copy agree; passing/landing START grants the promised resources per quest rules; tests cover wrap-around.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T06:53:26.737Z",
+            "verifiedHead": "1669d67",
+            "verifiedDirty": true
         },
         {
             "id": 10,

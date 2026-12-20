@@ -18,7 +18,9 @@ import {
     chooseScenarioOption,
     cloneGame,
     createTableGame,
+    crossedStart,
     finishTurn,
+    grantStartBonus,
     isReducedMotion,
     makeCardForSpace,
     makeGeneratingCard,
@@ -357,6 +359,14 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 draft.dice = [d1, d2];
                 draft.lastRoll = total;
                 draft.phase = 'moving';
+                const mover = draft.players[draft.current];
+                if (
+                    mover &&
+                    crossedStart(mover.position, total, n) &&
+                    ((mover.position + total) % n) !== 0
+                ) {
+                    grantStartBonus(draft.questConfig, draft);
+                }
             });
             const n = locations.length;
             if (reduced) {

@@ -6,12 +6,15 @@ import {
     checkGameOver,
     chooseScenarioOption,
     createTableGame,
+    crossedStart,
     finishTurn,
+    grantStartBonus,
     makeCardForSpace,
     makeDeckCard,
     makeScenarioCard,
     normalizeTableGame,
     resolveJailTurn,
+    startBonusChanges,
     toGameState,
 } from '../utils/tableGame';
 import { BoardLocationType } from '../types';
@@ -278,6 +281,46 @@ describe('deck and fee cards', () => {
         const card = makeCardForSpace(data.questConfig, 'en', data, 4);
         expect(card?.kind).toBe('fee');
         expect(data.players[0].resources.money).toBeLessThan(100);
+    });
+});
+
+describe('START space reward', () => {
+    it('grants a bonus to each positive resource when landing on START', () => {
+        const data = makeGame(2);
+        data.phase = 'resolve';
+        const card = makeCardForSpace(data.questConfig, 'en', data, 0);
+        expect(card?.kind).toBe('rest');
+        expect(card?.outcomeText).not.toMatch(/No resources change/i);
+        expect(data.players[0].resources.money).toBe(110);
+        expect(data.players[0].resources.trust).toBe(55);
+        expect(data.players[0].resources.time).toBe(44);
+        expect(card?.deltas?.map((d) => d.name)).toEqual(['money', 'trust', 'time']);
+        expect(startBonusChanges(data.questConfig)).toEqual([
+            { name: 'money', value: 10 },
+            { name: 'trust', value: 5 },
+            { name: 'time', value: 4 },
+        ]);
+    });
+
+    it('detects wrap-around when a move reaches or passes index 0', () => {
+        expect(crossedStart(18, 2, 20)).toBe(true);
+        expect(crossedStart(18, 3, 20)).toBe(true);
+        expect(crossedStart(17, 2, 20)).toBe(false);
+        expect(crossedStart(0, 0, 20)).toBe(false);
+        expect(crossedStart(0, 20, 20)).toBe(true);
+        expect(crossedStart(4, 2, 5)).toBe(true);
+    });
+
+    it('applies the start bonus when a roll wraps past START and lands elsewhere', () => {
+        const data = makeGame(2);
+        data.players[0].position = 4;
+        const roll = 2;
+        const wrapped = crossedStart(data.players[0].position, roll, 5);
+        expect(wrapped).toBe(true);
+        if (wrapped) grantStartBonus(data.questConfig, data);
+        expect(data.players[0].resources.money).toBe(110);
+        expect(data.players[0].resources.trust).toBe(55);
+        expect(data.players[0].resources.time).toBe(44);
     });
 });
 

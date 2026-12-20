@@ -569,24 +569,54 @@ export const makeCardForSpace = (
                 deltas: [],
             };
         }
-        case BoardLocationType.START:
+        case BoardLocationType.START: {
+            const deltas = grantStartBonus(config, data);
             return {
                 kind: 'rest',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
                 title: 'Back at the start',
                 story: locDesc || 'A fresh lap begins from here.',
-                outcomeText: locDesc
-                    ? `${locDesc} No resources change on this space.`
-                    : 'No resources change on this space. Roll again next turn.',
+                outcomeText: `${locDesc ? `${locDesc} ` : ''}You collect the start bonus for passing the start space.`,
                 band: 'band-moss',
                 locIndex,
-                deltas: [],
+                deltas,
             };
+        }
         default:
             return null;
     }
 };
+
+export const START_BONUS_FRACTION = 0.1;
+
+/** True when a move of `steps` from `fromPosition` reaches or wraps past index 0. */
+export const crossedStart = (
+    fromPosition: number,
+    steps: number,
+    boardLength: number
+): boolean => {
+    if (!Number.isFinite(fromPosition) || !Number.isFinite(steps) || boardLength <= 0) {
+        return false;
+    }
+    if (steps <= 0) return false;
+    const from = ((fromPosition % boardLength) + boardLength) % boardLength;
+    return from + steps >= boardLength;
+};
+
+export const startBonusChanges = (config: QuestConfig): ResourceChange[] => {
+    const changes: ResourceChange[] = [];
+    for (const resource of config.resources || []) {
+        const initial = Number(resource.initialValue) || 0;
+        if (initial <= 0) continue;
+        const bonus = Math.max(1, Math.round(initial * START_BONUS_FRACTION));
+        changes.push({ name: resourceKey(resource), value: bonus });
+    }
+    return changes;
+};
+
+export const grantStartBonus = (config: QuestConfig, data: TableGameData): TableDelta[] =>
+    applyChanges(config, data, startBonusChanges(config));
 
 /**
  * Resolves a jailed player's roll step.
