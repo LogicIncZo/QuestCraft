@@ -112,9 +112,12 @@
             "id": 9,
             "title": "Single-player vs AI uses random choices for all non-Gemini providers",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "AI seat choices use the configured OpenAI-compatible/community provider with deterministic fallback; tests cover request and parsing.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:46:40.717Z",
+            "verifiedHead": "a5c15dc",
+            "verifiedDirty": true
         },
         {
             "id": 16,

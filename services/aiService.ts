@@ -1275,6 +1275,60 @@ export const generateDynamicScenario = async (
     }
 };
 
+const resourceChangeScore = (scenario: ManagedScenario, choiceIndex: number): number => {
+    const choice = scenario.choices?.[choiceIndex];
+    const changes = choice?.outcome?.resourceChanges ?? [];
+    return changes.reduce((sum, change) => {
+        const value = Number((change as { value?: unknown })?.value ?? 0);
+        return sum + (Number.isFinite(value) ? value : 0);
+    }, 0);
+};
+
+/**
+ * Deterministic fallback when the model cannot produce a valid choice: pick
+ * the option with the higher total resource delta, breaking ties toward 0.
+ */
+export const deterministicAIChoice = (scenario: ManagedScenario): number => {
+    const choiceCount = scenario.choices?.length ?? 0;
+    if (choiceCount <= 1) return 0;
+    return resourceChangeScore(scenario, 1) > resourceChangeScore(scenario, 0) ? 1 : 0;
+};
+
+const parseAIChoiceResponse = (
+    text: string
+): { index: number; reasoning?: string } | null => {
+    const fenced = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/i);
+    const candidates = [fenced?.[1], text];
+    for (const raw of candidates) {
+        if (!raw) continue;
+        let jsonText = raw.trim();
+        if (!jsonText) continue;
+        try {
+            const json = JSON.parse(jsonText);
+            if (json?.choiceIndex === 0 || json?.choiceIndex === 1) {
+                return { index: json.choiceIndex, reasoning: json.reasoning };
+            }
+            continue;
+        } catch {
+            // Try the outermost object if prose wraps the JSON.
+        }
+        const start = jsonText.indexOf('{');
+        const end = jsonText.lastIndexOf('}');
+        if (start !== -1 && end > start) {
+            jsonText = jsonText.slice(start, end + 1);
+            try {
+                const json = JSON.parse(jsonText);
+                if (json?.choiceIndex === 0 || json?.choiceIndex === 1) {
+                    return { index: json.choiceIndex, reasoning: json.reasoning };
+                }
+            } catch {
+                // Not valid JSON; try next candidate.
+            }
+        }
+    }
+    return null;
+};
+
 export const getAIChoice = async (
     questConfig: QuestConfig,
     scenario: ManagedScenario,
@@ -1284,16 +1338,15 @@ export const getAIChoice = async (
     const settings = settingsService.getAiSettings();
     preflightCheck();
 
-    if (settings.providerId !== 'gemini') {
-        // Fallback for non-gemini providers to keep it simple
-        logger.warn(
-            'AI Player choice is only supported for Gemini provider. Falling back to random choice.'
-        );
-        return Math.floor(Math.random() * 2);
+    const fallbackIndex = deterministicAIChoice(scenario);
+    if (!scenario.choices || scenario.choices.length < 2) {
+        logger.warn('AI player choice requires two scenario options; using fallback.');
+        return fallbackIndex;
     }
-
-    const apiKey = getApiKey(settings.providerId);
-    const maskedSettings = { ...settings, apiKey: maskApiKey(apiKey) };
+    const maskedSettings: AiProviderSettings & { apiKey?: string } = {
+        ...settings,
+        apiKey: settings.providerId === 'community' ? 'N/A' : 'Not Set',
+    };
 
     const promptReplacements = {
         questDescription: getLocalizedString(questConfig.description, 'en'),
@@ -1331,51 +1384,93 @@ export const getAIChoice = async (
     };
 
     try {
-        const apiCall = async (): Promise<string> => {
-            const ai = new GoogleGenAI({ apiKey });
-            logger.info(`[AI] Calling Gemini for AI player choice: ${settings.model}`);
-            const response = await ai.models.generateContent({
-                model: settings.model,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: aiChoiceSchema,
-                },
-            });
-            if (response.usageMetadata) {
-                const inputTokens = response.usageMetadata.promptTokenCount || 0;
-                const totalTokens = response.usageMetadata.totalTokenCount || 0;
-                const outputTokens = Math.max(0, totalTokens - inputTokens);
-                logDetails.inputTokens = inputTokens;
-                logDetails.outputTokens = outputTokens;
-                statsService.updateTokens({ inputTokens, outputTokens });
-            }
-            return response.text ?? '';
-        };
+        let apiKey = 'N/A';
+        if (settings.providerId !== 'community') {
+            apiKey = getApiKey(settings.providerId);
+            maskedSettings.apiKey = maskApiKey(apiKey);
+        }
 
-        const text = await withRetry(apiCall);
+        let text: string;
+        if (settings.providerId === 'community') {
+            logger.info('[AI] Calling Community Gateway for AI player choice...');
+            const response = await fetchWithTimeout('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(
+                    apiRequestBody('chat', {
+                        message:
+                            'Choose option 0 or 1 and return only the JSON object described in the system prompt.',
+                        history: [],
+                        systemInstruction: prompt,
+                    })
+                ),
+            });
+            text = await processCommunityGatewayStream(response);
+        } else if (settings.providerId === 'gemini') {
+            const apiCall = async (): Promise<string> => {
+                const ai = new GoogleGenAI({ apiKey });
+                logger.info(`[AI] Calling Gemini for AI player choice: ${settings.model}`);
+                const response = await ai.models.generateContent({
+                    model: settings.model,
+                    contents: prompt,
+                    config: {
+                        responseMimeType: 'application/json',
+                        responseSchema: aiChoiceSchema,
+                    },
+                });
+                if (response.usageMetadata) {
+                    const inputTokens = response.usageMetadata.promptTokenCount || 0;
+                    const totalTokens = response.usageMetadata.totalTokenCount || 0;
+                    const outputTokens = Math.max(0, totalTokens - inputTokens);
+                    logDetails.inputTokens = inputTokens;
+                    logDetails.outputTokens = outputTokens;
+                    statsService.updateTokens({ inputTokens, outputTokens });
+                }
+                return response.text ?? '';
+            };
+            text = await withRetry(apiCall);
+        } else {
+            logger.info(`[AI] Calling OpenAI-compatible for AI player choice: ${settings.model}`);
+            const jsonResponse = await fetchOpenAICompatible(settings, {
+                model: settings.model,
+                messages: openAIJsonMessages(prompt),
+                response_format: { type: 'json_object' },
+            });
+            if (jsonResponse.usage) {
+                logDetails.inputTokens = jsonResponse.usage.prompt_tokens || 0;
+                logDetails.outputTokens = jsonResponse.usage.completion_tokens || 0;
+                statsService.updateTokens({
+                    inputTokens: logDetails.inputTokens,
+                    outputTokens: logDetails.outputTokens,
+                });
+            }
+            text = extractMessageText(jsonResponse?.choices?.[0]?.message?.content);
+        }
+
         if (!text) throw new Error('API returned empty response for AI choice.');
+
+        const parsed = parseAIChoiceResponse(text);
+        if (!parsed) {
+            logger.warn('AI returned invalid choice response, using deterministic fallback.', text);
+            auditLogService.addLog({
+                ...logDetails,
+                response: text,
+                error: 'Invalid AI choice response',
+            });
+            return fallbackIndex;
+        }
 
         logger.info('[AI] getAIChoice call successful.');
         logger.finest('[AI] AI choice response:', text);
         auditLogService.addLog({ ...logDetails, response: text, error: null });
-        const jsonMatch = text.match(/```json\n([\s\S]*?)\n```/);
-        const jsonText = jsonMatch ? jsonMatch[1] : text;
-        const json = JSON.parse(jsonText);
-        const choiceIndex = json.choiceIndex;
-
-        if (choiceIndex === 0 || choiceIndex === 1) {
-            logger.debug(
-                `[AI] Player "${aiPlayer.name}" chose option ${choiceIndex}. Reasoning: ${json.reasoning}`
-            );
-            return choiceIndex;
-        }
-
-        logger.warn('AI returned invalid choice index, picking randomly.', json);
-        return Math.floor(Math.random() * 2);
+        logger.debug(
+            `[AI] Player "${aiPlayer.name}" chose option ${parsed.index}. Reasoning: ${parsed.reasoning}`
+        );
+        return parsed.index;
     } catch (e: any) {
+        logger.warn('AI player choice failed; using deterministic fallback.', e);
         auditLogService.addLog({ ...logDetails, response: '', error: e.message });
-        throw e;
+        return fallbackIndex;
     }
 };
 

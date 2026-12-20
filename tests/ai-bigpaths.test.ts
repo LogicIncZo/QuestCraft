@@ -110,8 +110,8 @@ describe('aiService big paths via community gateway (issue #59 coverage)', () =>
         expect(result.title.en).toBe('Market deal');
     });
 
-    it('getAIChoice falls back to a random choice for non-gemini providers', async () => {
+    it('getAIChoice falls back deterministically for an unavailable provider', async () => {
         const choice = await getAIChoice(quest, market as unknown as ManagedScenario, player);
-        expect([0, 1]).toContain(choice);
+        expect(choice).toBe(0);
     });
 });
