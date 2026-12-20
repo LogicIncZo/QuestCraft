@@ -26,6 +26,7 @@ import {
     makeSourceCard,
     makeSynthScenarioCard,
     normalizeTableGame,
+    resolveJailTurn,
     toGameState,
     toProductionPlayer,
 } from '../utils/tableGame';
@@ -306,6 +307,22 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         clearFlowTimers();
         setHop(null);
         setTumblingDice(null);
+        if (current.players[current.current]?.inJail) {
+            let jailCard: TableCard | null = null;
+            commit((draft) => {
+                jailCard = resolveJailTurn(
+                    draft.questConfig,
+                    language as LanguageCode,
+                    draft
+                );
+                if (jailCard) {
+                    draft.phase = 'resolve';
+                    draft.card = jailCard;
+                    draft.lastRoll = null;
+                }
+            });
+            if (jailCard) return;
+        }
         const d1 = 1 + Math.floor(Math.random() * 6);
         const d2 = 1 + Math.floor(Math.random() * 6);
         const total = d1 + d2;
@@ -375,7 +392,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             };
             schedule(step, 70);
         }, settleDelay);
-    }, [clearFlowTimers, commit, finishMove, schedule]);
+    }, [clearFlowTimers, commit, finishMove, language, schedule]);
 
     const chooseOption = useCallback(
         (index: number) => {

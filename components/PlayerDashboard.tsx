@@ -54,6 +54,8 @@ const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ data, language }) => 
                             {player.isAI && <span className="seat-ai">AI</span>}
                             {player.out ? (
                                 <span className="seat-badge">Out</span>
+                            ) : player.inJail ? (
+                                <span className="seat-badge">Jailed</span>
                             ) : isCurrent ? (
                                 <span className="seat-badge">Turn</span>
                             ) : null}

@@ -563,7 +563,7 @@ export const makeCardForSpace = (
                 kicker: `Corner · ${locName}`,
                 title: 'Sent to jail',
                 story: locDesc || 'Move straight to the jail space.',
-                outcomeText: `${player?.name || 'The player'} moves directly to ${jailName}. No resources change this turn.`,
+                outcomeText: `${player?.name || 'The player'} moves directly to ${jailName} and will serve one turn in jail. No resources change this turn.`,
                 band: 'band-clay',
                 locIndex,
                 deltas: [],
@@ -586,6 +586,46 @@ export const makeCardForSpace = (
         default:
             return null;
     }
+};
+
+/**
+ * Resolves a jailed player's roll step.
+ * - First jailed turn: returns a jail card and consumes one turn (jailTurns += 1).
+ * - Next turn (jailTurns >= 1): releases the player and returns null so they roll normally.
+ * - Non-jailed players: returns null (landing on the JAIL corner is just visiting).
+ */
+export const resolveJailTurn = (
+    config: QuestConfig,
+    language: LanguageCode,
+    data: TableGameData
+): TableCard | null => {
+    const player = data.players[data.current];
+    if (!player || !player.inJail) return null;
+    if (player.jailTurns >= 1) {
+        player.inJail = false;
+        player.jailTurns = 0;
+        return null;
+    }
+    const jailIdx =
+        config.board.jailPosition != null && config.board.jailPosition >= 0
+            ? config.board.jailPosition
+            : config.board.locations.findIndex((l) => l.type === BoardLocationType.JAIL);
+    const locIndex = jailIdx >= 0 ? jailIdx : player.position;
+    const jailLoc = config.board.locations[locIndex];
+    const jailName = jailLoc ? getLocalizedString(jailLoc.name, language) : 'Jail';
+    const jailDesc = jailLoc ? getLocalizedString(jailLoc.description, language) : '';
+    player.jailTurns += 1;
+    return {
+        kind: 'jail',
+        stage: 'outcome',
+        kicker: `Jail · ${jailName}`,
+        title: 'Serving a turn in jail',
+        story: jailDesc || `${player.name} stays in ${jailName} for this turn.`,
+        outcomeText: `${player.name} spends this turn in ${jailName} and is released before their next roll. No resources change.`,
+        band: 'band-clay',
+        locIndex,
+        deltas: [],
+    };
 };
 
 export const chooseScenarioOption = (

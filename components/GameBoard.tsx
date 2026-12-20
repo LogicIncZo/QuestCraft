@@ -215,9 +215,19 @@ const GameBoard: React.FC<GameBoardProps> = ({
         let disabled = false;
         if (data.phase === 'roll') {
             result = `Turn ${data.turn} · ${playerLocalized}`;
-            hint = currentPlayer.isAI
-                ? `${currentPlayer.name} is rolling…`
-                : 'Roll two dice, then resolve the space you land on.';
+            if (currentPlayer.inJail) {
+                buttonLabel =
+                    currentPlayer.jailTurns >= 1 ? 'Roll (released)' : 'Serve jail turn';
+                hint = currentPlayer.isAI
+                    ? `${currentPlayer.name} is serving a jail turn…`
+                    : currentPlayer.jailTurns >= 1
+                      ? `${currentPlayer.name} is released and can roll.`
+                      : `${currentPlayer.name} serves one turn in jail, then is released.`;
+            } else {
+                hint = currentPlayer.isAI
+                    ? `${currentPlayer.name} is rolling…`
+                    : 'Roll two dice, then resolve the space you land on.';
+            }
             disabled = currentPlayer.isAI;
         } else if (data.phase === 'rolling') {
             result = 'Rolling…';
@@ -230,7 +240,10 @@ const GameBoard: React.FC<GameBoardProps> = ({
             buttonLabel = 'Moving…';
             disabled = true;
         } else if (data.phase === 'resolve') {
-            result = `Rolled ${data.lastRoll ?? ''} · ${playerLocalized}`;
+            result =
+                data.lastRoll != null
+                    ? `Rolled ${data.lastRoll} · ${playerLocalized}`
+                    : `Turn ${data.turn} · ${playerLocalized}`;
             const choiceOpen =
                 data.card &&
                 data.card.kind === 'scenario' &&

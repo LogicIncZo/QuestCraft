@@ -66,7 +66,13 @@ const IdleCard: React.FC<{ data: TableGameData; language: LanguageCode }> = ({
     const moving = data.phase === 'moving';
     let title = 'Roll the dice';
     let story = `${player.name} rolls two dice, moves clockwise, and resolves the space they land on.`;
-    if (rolling) {
+    if (player.inJail) {
+        title = 'In jail';
+        story =
+            player.jailTurns >= 1
+                ? `${player.name} has served their turn and is released on the next roll.`
+                : `${player.name} must serve one turn in jail before moving again.`;
+    } else if (rolling) {
         title = 'Dice in the air';
         story = `${player.name} rolls two dice — the table is watching.`;
     } else if (moving) {

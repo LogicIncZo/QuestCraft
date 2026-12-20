@@ -11,6 +11,7 @@ import {
     makeDeckCard,
     makeScenarioCard,
     normalizeTableGame,
+    resolveJailTurn,
     toGameState,
 } from '../utils/tableGame';
 import { BoardLocationType } from '../types';
@@ -277,6 +278,66 @@ describe('deck and fee cards', () => {
         const card = makeCardForSpace(data.questConfig, 'en', data, 4);
         expect(card?.kind).toBe('fee');
         expect(data.players[0].resources.money).toBeLessThan(100);
+    });
+});
+
+describe('jail rules', () => {
+    const questWithJail = (): QuestConfig => {
+        const quest = makeQuest();
+        quest.board.locations.push({
+            name: { en: 'Go to jail' },
+            description: { en: 'Off to jail.' },
+            type: BoardLocationType.GO_TO_JAIL,
+        });
+        return quest;
+    };
+
+    it('landing on GO_TO_JAIL moves the player to the jail and confines them', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        const card = makeCardForSpace(data.questConfig, 'en', data, 5);
+        expect(card?.kind).toBe('jail');
+        expect(data.players[0].position).toBe(2);
+        expect(data.players[0].inJail).toBe(true);
+        expect(data.players[0].jailTurns).toBe(0);
+    });
+
+    it('confines the player for one turn, then releases them deterministically', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.players[0].inJail = true;
+        data.players[0].position = 2;
+
+        const served = resolveJailTurn(data.questConfig, 'en', data);
+        expect(served?.kind).toBe('jail');
+        expect(served?.locIndex).toBe(2);
+        expect(served?.outcomeText).toMatch(/released before their next roll/i);
+        expect(data.players[0].inJail).toBe(true);
+        expect(data.players[0].jailTurns).toBe(1);
+        expect(data.players[0].position).toBe(2);
+
+        const released = resolveJailTurn(data.questConfig, 'en', data);
+        expect(released).toBeNull();
+        expect(data.players[0].inJail).toBe(false);
+        expect(data.players[0].jailTurns).toBe(0);
+    });
+
+    it('landing on the JAIL corner while not confined is just visiting', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        data.players[0].position = 2;
+        const card = makeCardForSpace(data.questConfig, 'en', data, 2);
+        expect(card?.title).toBe('Just visiting');
+        expect(data.players[0].inJail).toBe(false);
+        expect(resolveJailTurn(data.questConfig, 'en', data)).toBeNull();
     });
 });
 

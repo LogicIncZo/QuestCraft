@@ -24,9 +24,12 @@
             "id": 6,
             "title": "Jail spaces have no gameplay effect",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "GO_TO_JAIL applies a documented jail rule and turns resolve it deterministically; tests cover confinement, release and just-visiting.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T06:49:58.525Z",
+            "verifiedHead": "fde97f5",
+            "verifiedDirty": true
         },
         {
             "id": 7,
