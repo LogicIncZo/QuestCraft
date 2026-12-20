@@ -87,4 +87,41 @@ describe('buildFallbackScenario (issue #78)', () => {
             expect(choice.outcome.resourceChanges.every((r) => r.name === 'money')).toBe(true);
         }
     });
+
+    it('varies the dilemma and resources across spaces instead of repeating one card', () => {
+        const spaces: BoardLocation[] = [
+            location,
+            { ...location, name: { en: 'Metro Depot' }, type: 'PROPERTY' as BoardLocation['type'] },
+            { ...location, name: { en: 'Tax Office' }, type: 'TAX' as BoardLocation['type'] },
+            { ...location, name: { en: 'Community Hall' }, type: 'COMMUNITY_CHEST' as BoardLocation['type'] },
+            { ...location, name: { en: 'Bus Stand' }, type: 'UTILITY' as BoardLocation['type'] },
+        ];
+        const scenarios = spaces.map((space) => buildFallbackScenario(baseQuest, player, space));
+        const choicePairs = new Set(
+            scenarios.map((scenario) =>
+                scenario.choices.map((choice) => getText(choice.text.en)).join('|')
+            )
+        );
+        const ids = new Set(scenarios.map((scenario) => scenario.id));
+        expect(choicePairs.size).toBeGreaterThan(1);
+        expect(ids.size).toBe(spaces.length);
+
+        const threeResourceQuest = {
+            ...baseQuest,
+            resources: [
+                ...baseQuest.resources,
+                { name: { en: 'Energy' }, icon: 'InfoIcon', barColor: 'bg-amber-500', initialValue: 10 },
+            ],
+        } as unknown as QuestConfig;
+        const usedResources = new Set(
+            spaces.flatMap((space) =>
+                buildFallbackScenario(threeResourceQuest, player, space).choices.flatMap((c) =>
+                    c.outcome.resourceChanges.map((r) => r.name)
+                )
+            )
+        );
+        expect(usedResources.size).toBeGreaterThan(1);
+    });
 });
+
+const getText = (value: string | undefined): string => value || '';

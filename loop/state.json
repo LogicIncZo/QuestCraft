@@ -142,9 +142,12 @@
             "id": 15,
             "title": "Expand pregenerated scenarios and vary offline fallback cards",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Offline fallback cards vary by space/resource instead of repeating one generic dilemma; pregenerated coverage or fallback behaviour tested.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:55:06.144Z",
+            "verifiedHead": "f18a0e7",
+            "verifiedDirty": true
         }
     ]
 }
