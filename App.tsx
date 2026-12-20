@@ -591,6 +591,9 @@ const AppShell: React.FC = () => {
         <>
             <IconSprite />
             <div className="app">
+                <a className="skip-link" href="#main-content">
+                    {t('skipToMain')}
+                </a>
                 <OfflineBanner />
                 <header className="topbar">
                     <button
@@ -694,7 +697,9 @@ const AppShell: React.FC = () => {
                     </div>
                 </header>
 
-                <div className="screen-host">{renderScreen()}</div>
+                <main className="screen-host" id="main-content" tabIndex={-1}>
+                    {renderScreen()}
+                </main>
 
                 {isMakerModeEnabled ? (
                     <NavButtons className="mobile-nav" withIcons />

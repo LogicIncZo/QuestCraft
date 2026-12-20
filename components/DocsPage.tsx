@@ -23,7 +23,7 @@ const DocsPage: React.FC = () => {
     const [headings, setHeadings] = useState<Heading[]>([]);
     const [activeHeading, setActiveHeading] = useState<string>('');
     const { t } = useTranslation();
-    const contentRef = useRef<HTMLElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
 
     const tocHeadings = useMemo(() => headings.filter((h) => h.level === 2), [headings]);
 
@@ -81,9 +81,9 @@ const DocsPage: React.FC = () => {
 
     return (
         <div className="docs-layout">
-            <aside className="docs-nav" aria-label="Documentation">
+            <div className="docs-nav">
                 <div className="docs-nav-head">{t('docs')}</div>
-                <nav>
+                <nav aria-label="Documentation">
                     {DOC_LINKS.map((link) => (
                         <button
                             key={link.id}
@@ -96,9 +96,9 @@ const DocsPage: React.FC = () => {
                         </button>
                     ))}
                 </nav>
-            </aside>
+            </div>
 
-            <main className="doc-scroll" ref={contentRef}>
+            <div className="doc-scroll" ref={contentRef}>
                 <article className="paper doc-sheet">
                     <div className="paper-band accent-brass" />
                     <DocContent
@@ -107,10 +107,10 @@ const DocsPage: React.FC = () => {
                         onHeadingsExtracted={handleHeadings}
                     />
                 </article>
-            </main>
+            </div>
 
             {tocHeadings.length > 0 && (
-                <aside className="docs-toc" aria-label="On this page">
+                <nav className="docs-toc" aria-label="On this page">
                     <div className="toc-head">On this page</div>
                     {tocHeadings.map((heading) => (
                         <a
@@ -125,7 +125,7 @@ const DocsPage: React.FC = () => {
                             {heading.text}
                         </a>
                     ))}
-                </aside>
+                </nav>
             )}
         </div>
     );

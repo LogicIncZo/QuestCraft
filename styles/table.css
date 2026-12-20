@@ -804,7 +804,8 @@ body[data-screen='game'] .btn-endgame {
 
 .search-box:focus-within {
     border-color: var(--brass);
-    box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.18);
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
 }
 
 .search-box .icon {
@@ -1285,7 +1286,6 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .name-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }
@@ -2584,7 +2584,6 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .space-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     background: #fffbf0;
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
@@ -2663,7 +2662,6 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .editor-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }
@@ -3243,7 +3241,6 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .select-wrap select:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }
@@ -3808,7 +3805,6 @@ textarea.text-input {
 }
 
 .text-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }

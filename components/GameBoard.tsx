@@ -80,6 +80,7 @@ const Die: React.FC<{ face: number; rolling?: boolean; landed?: boolean }> = ({
         <div
             className={`die${rolling ? ' rolling' : ''}${landed ? ' landed' : ''}`}
             data-face={face}
+            role="img"
             aria-label={t('dieShowing', { face })}
         >
             <Pips face={face} />
@@ -351,6 +352,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
         <div
             className={boardClass}
             ref={boardRef}
+            role="group"
             aria-label={boardLabel}
             style={
                 cols

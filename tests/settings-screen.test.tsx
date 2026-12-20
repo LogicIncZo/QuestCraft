@@ -209,7 +209,7 @@ describe('SettingsScreen AI configuration', () => {
 describe('SettingsScreen navigation, language and quests', () => {
     it('scrolls to settings sections and respects reduced motion', () => {
         renderSettings();
-        const nav = screen.getByRole('complementary', { name: 'Settings sections' });
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
         const languageLink = within(nav).getByRole('link', { name: 'Language' });
         fireEvent.click(languageLink);
         expect(languageLink).toHaveClass('active');

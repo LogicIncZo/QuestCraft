@@ -886,7 +886,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                 ? 'Writing scenarios…'
                                 : `Scenario run · ${scenarioCount} stories on the draft`}
                         </strong>
-                        <div className="maker-progress" aria-live="polite">
+                        <div className="maker-progress" aria-live="polite" tabIndex={0}>
                             {scenarioProgress.map((row) => (
                                 <div className="maker-progress-row" key={row.locationName}>
                                     <span>{row.locationName}</span>

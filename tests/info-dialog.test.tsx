@@ -99,4 +99,27 @@ describe('InfoDialog', () => {
         renderDialog({ quest: noRules, section: 'Rules' });
         expect(screen.getByText(/Roll two dice and move around the board/)).toBeInTheDocument();
     });
+
+    it('traps Tab inside the dialog and returns focus to the opener on unmount', async () => {
+        const opener = document.createElement('button');
+        opener.textContent = 'Open rules';
+        document.body.appendChild(opener);
+        opener.focus();
+        const { unmount } = renderDialog();
+        const closeIcon = screen.getByRole('button', { name: 'Close dialog' });
+        const closeButton = screen.getByRole('button', { name: 'Close' });
+        await waitFor(() => expect(closeIcon).toHaveFocus());
+
+        closeButton.focus();
+        fireEvent.keyDown(window, { key: 'Tab' });
+        expect(closeIcon).toHaveFocus();
+
+        closeIcon.focus();
+        fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+        expect(closeButton).toHaveFocus();
+
+        unmount();
+        expect(opener).toHaveFocus();
+        opener.remove();
+    });
 });

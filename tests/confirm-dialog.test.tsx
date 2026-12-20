@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmDialogProvider, useConfirmDialog } from '../components/ConfirmDialog';
 import { LanguageProvider } from '../services/i18n';
@@ -85,6 +85,21 @@ describe('ConfirmDialog (issue #79 item 3)', () => {
 
         await userEvent.click(screen.getByRole('button', { name: 'End Game' }));
         await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('does not dismiss a destructive dialog on backdrop click', async () => {
+        const onResult = vi.fn();
+        renderHost(onResult);
+        await userEvent.click(screen.getByRole('button', { name: 'trigger' }));
+        await screen.findByText('Delete all progress?');
+        await waitFor(() =>
+            expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+        );
+
+        fireEvent.click(
+            document.querySelector('[role="alertdialog"] .absolute') as HTMLElement
+        );
+        expect(onResult).not.toHaveBeenCalled();
     });
 });
 

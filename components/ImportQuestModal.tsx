@@ -3,6 +3,7 @@ import type { QuestConfig } from '../types';
 import { Icon } from './Icon';
 import { normalizeQuestConfig, QuestValidationError } from '../utils/questView';
 import { useTranslation } from '../services/i18n';
+import { useModalFocus } from './useModalFocus';
 
 interface ImportQuestModalProps {
     open: boolean;
@@ -17,12 +18,14 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const urlRef = useRef<HTMLInputElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    useModalFocus(open, panelRef, urlRef);
 
     useEffect(() => {
         if (!open) return;
         setError('');
         setLoading(false);
-        urlRef.current?.focus();
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
@@ -106,10 +109,12 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
             }}
         >
             <div
+                ref={panelRef}
                 className="paper modal"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="import-title"
+                tabIndex={-1}
             >
                 <div className="paper-band accent-brass" />
                 <div className="modal-body">

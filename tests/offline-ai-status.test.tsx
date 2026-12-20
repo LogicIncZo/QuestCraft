@@ -1,5 +1,6 @@
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AiDrawer from '../components/AiDrawer';
 import SettingsScreen from '../components/SettingsScreen';
 import { ConfirmDialogProvider } from '../components/ConfirmDialog';
@@ -90,5 +91,51 @@ describe('offline AI status (issue #13)', () => {
         expect(pill).toHaveClass('offline');
         expect(pill).toHaveTextContent('Offline');
         expect(pill?.querySelector('.status-dot')).toHaveClass('offline');
+    });
+
+    it('drawer is a modal dialog that traps focus and restores it to the trigger', async () => {
+        const Harness: React.FC = () => {
+            const [open, setOpen] = React.useState(false);
+            return (
+                <>
+                    <button type="button" onClick={() => setOpen(true)}>
+                        Open AI
+                    </button>
+                    <AiDrawer
+                        open={open}
+                        onClose={() => setOpen(false)}
+                        page="game"
+                        questConfig={baseQuest}
+                        draftQuest={null}
+                        onApplyQuestUpdate={() => {}}
+                        onOpenSettings={() => {}}
+                    />
+                </>
+            );
+        };
+        render(
+            <LanguageProvider>
+                <Harness />
+            </LanguageProvider>
+        );
+        const trigger = screen.getByRole('button', { name: 'Open AI' });
+        trigger.focus();
+        fireEvent.click(trigger);
+
+        const dialog = screen.getByRole('dialog', { name: 'AI at the table' });
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
+        const close = screen.getByRole('button', { name: 'Close AI panel' });
+        const last = screen.getByRole('button', { name: /Change model/i });
+        await waitFor(() => expect(close).toHaveFocus());
+
+        last.focus();
+        fireEvent.keyDown(window, { key: 'Tab' });
+        expect(close).toHaveFocus();
+        close.focus();
+        fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+        expect(last).toHaveFocus();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(trigger).toHaveFocus());
     });
 });

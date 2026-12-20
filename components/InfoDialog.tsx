@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { buildQuestView, infoSectionFor } from '../utils/questView';
 import { questKey } from '../utils/table';
 import { useTranslation } from '../services/i18n';
+import { useModalFocus } from './useModalFocus';
 
 interface InfoDialogProps {
     quest: QuestConfig | null;
@@ -14,10 +15,12 @@ interface InfoDialogProps {
 const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
     const { language, t } = useTranslation();
     const closeRef = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    useModalFocus(Boolean(quest), panelRef, closeRef);
 
     useEffect(() => {
         if (!quest) return;
-        closeRef.current?.focus();
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
@@ -38,10 +41,12 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
             }}
         >
             <div
+                ref={panelRef}
                 className="paper modal"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="info-dialog-title"
+                tabIndex={-1}
             >
                 <div className="paper-band accent-brass" />
                 <div className="modal-body">

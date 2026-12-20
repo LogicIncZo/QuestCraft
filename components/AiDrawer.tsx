@@ -13,6 +13,7 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { getLocalizedString } from '../utils/localization';
 import { formatNumber } from '../utils/table';
 import { useTranslation } from '../services/i18n';
+import { useModalFocus } from './useModalFocus';
 
 const converter = new showdown.Converter({
     ghCompatibleHeaderId: true,
@@ -70,9 +71,12 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     onOpenSettings,
 }) => {
     const { t } = useTranslation();
+    const drawerRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
     const chatInputRef = useRef<HTMLInputElement>(null);
     const chatEndRef = useRef<HTMLDivElement>(null);
+
+    useModalFocus(open, drawerRef, closeRef);
 
     const [connected, setConnected] = useState(aiConnectivityService.isConnected());
     const [aiSettings, setAiSettings] = useState(settingsService.getAiSettings());
@@ -112,7 +116,6 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
         setAiSettings(settingsService.getAiSettings());
         setUsage(statsService.getTokenUsage());
         setLogs(auditLogService.getLogs());
-        closeRef.current?.focus();
     }, [open]);
 
     useEffect(() => {
@@ -306,18 +309,20 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                 onClick={onClose}
                 aria-hidden="true"
             />
-            <aside
+            <div
+                ref={drawerRef}
                 className="ai-drawer"
                 id="aiDrawer"
-                aria-label="AI panel"
                 hidden={!open}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="aiDrawerTitle"
+                tabIndex={-1}
             >
-                <header className="drawer-head">
+                <div className="drawer-head">
                     <div>
                         <p className="kicker">Assistant</p>
-                        <h2>AI at the table</h2>
+                        <h2 id="aiDrawerTitle">AI at the table</h2>
                     </div>
                     <button
                         ref={closeRef}
@@ -328,7 +333,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                     >
                         <Icon name="close" />
                     </button>
-                </header>
+                </div>
                 <div className="drawer-body">
                     <div className="drawer-status">
                         <div className="drawer-status-icon">
@@ -412,7 +417,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                     <Icon name="close" />
                                 </button>
                             </div>
-                            <div className="chat-log" aria-live="polite">
+                            <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
                                 {messages.map((msg) => (
                                     <React.Fragment key={msg.id}>
                                         {msg.role === 'system' ? (
@@ -555,7 +560,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                         )}
                     </div>
                 </div>
-            </aside>
+            </div>
         </>
     );
 };

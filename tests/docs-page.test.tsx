@@ -91,14 +91,14 @@ describe('DocsPage', () => {
     it('loads the first doc, renders navigation and a table of contents from H2 headings', async () => {
         await renderDocs();
 
-        const nav = screen.getByRole('complementary', { name: 'Documentation' });
+        const nav = screen.getByRole('navigation', { name: 'Documentation' });
         expect(nav.querySelectorAll('button.docs-nav-item').length).toBeGreaterThan(1);
         expect(nav.querySelector('button[aria-current="page"]')?.textContent).toBe(
             'Introduction to QuestCraft'
         );
         expect(screen.getByText('Intro paragraph.')).toBeInTheDocument();
 
-        const toc = screen.getByRole('complementary', { name: 'On this page' });
+        const toc = screen.getByRole('navigation', { name: 'On this page' });
         expect(toc).toHaveTextContent('introduction first heading');
         expect(toc).toHaveTextContent('introduction second heading');
         expect(toc).not.toHaveTextContent('introduction sub heading');
@@ -107,7 +107,7 @@ describe('DocsPage', () => {
 
     it('scrolls to a heading from the TOC with smooth or reduced-motion behavior', async () => {
         await renderDocs();
-        const toc = screen.getByRole('complementary', { name: 'On this page' });
+        const toc = screen.getByRole('navigation', { name: 'On this page' });
         const firstLink = within(toc).getByRole('link', { name: /first heading/i });
         fireEvent.click(firstLink);
         expect(
@@ -155,7 +155,7 @@ describe('DocsPage', () => {
         screenEl.scrollTo = scrollTo as any;
         await screen.findByRole('heading', { level: 1, name: /introduction title/i });
 
-        const nav = screen.getByRole('complementary', { name: 'Documentation' });
+        const nav = screen.getByRole('navigation', { name: 'Documentation' });
         fireEvent.click(within(nav).getByRole('button', { name: 'Quest JSON Schema' }));
 
         await screen.findByRole('heading', { level: 1, name: /quest-schema title/i });
@@ -183,7 +183,7 @@ describe('DocsPage', () => {
                 {} as IntersectionObserver
             );
         });
-        const toc = screen.getByRole('complementary', { name: 'On this page' });
+        const toc = screen.getByRole('navigation', { name: 'On this page' });
         expect(within(toc).getByRole('link', { name: /second heading/i })).toHaveClass('active');
     });
 

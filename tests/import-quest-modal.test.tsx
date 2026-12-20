@@ -189,4 +189,28 @@ describe('ImportQuestModal', () => {
         );
         error.mockRestore();
     });
+
+    it('traps focus inside the modal and returns focus to the opener on unmount', async () => {
+        const opener = document.createElement('button');
+        opener.textContent = 'Import';
+        document.body.appendChild(opener);
+        opener.focus();
+        const { unmount } = renderModal();
+        const urlInput = screen.getByLabelText('Quest URL');
+        const closeIcon = screen.getByRole('button', { name: 'Close import dialog' });
+        const submit = screen.getByRole('button', { name: 'Add to shelf' });
+        await waitFor(() => expect(urlInput).toHaveFocus());
+
+        submit.focus();
+        fireEvent.keyDown(window, { key: 'Tab' });
+        expect(closeIcon).toHaveFocus();
+
+        closeIcon.focus();
+        fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+        expect(submit).toHaveFocus();
+
+        unmount();
+        expect(opener).toHaveFocus();
+        opener.remove();
+    });
 });

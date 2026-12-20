@@ -599,6 +599,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             data-phase={phase}
             ref={screenRef}
         >
+            <h1 className="sr-only">{questName}</h1>
             <div className="game-subbar">
                 <div className="subbar-left">
                     <span className="quest-tag" id="gameQuestName">
@@ -631,13 +632,13 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 </ol>
             </div>
             <div className="table-layout">
-                <aside className="seat-rail" aria-label={t('gamePlayersAtTableAria')}>
+                <section className="seat-rail" aria-label={t('gamePlayersAtTableAria')}>
                     <div className="rail-label">{t('gameAtTable')}</div>
-                    <div id="seatList">
+                    <div id="seatList" tabIndex={0}>
                         <PlayerDashboard data={data} language={language as LanguageCode} />
                     </div>
                     <div className="rail-note">{t('gameRailNote')}</div>
-                </aside>
+                </section>
 
                 <section className="board-stage">
                     <div className="mobile-caption" />
@@ -650,7 +651,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     />
                 </section>
 
-                <aside className="card-rail" id="cardRail" aria-live="polite">
+                <div className="card-rail" id="cardRail" aria-live="polite">
                     <ActionPanel
                         data={data}
                         language={language as LanguageCode}
@@ -663,7 +664,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         onCancelGeneration={handleCancelGeneration}
                         hasPregen={hasPregen}
                     />
-                </aside>
+                </div>
             </div>
         </section>
     );

@@ -43,7 +43,9 @@ const ConfirmDialog: React.FC<{
         >
             <div
                 className="absolute inset-0"
-                onClick={() => onSettle(false)}
+                onClick={() => {
+                    if (options.tone === 'primary') onSettle(false);
+                }}
                 aria-hidden="true"
             />
 

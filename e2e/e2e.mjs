@@ -218,6 +218,22 @@ assert(
     `quest card count = ${questCount}`
 );
 noOverflow('Home 1440');
+const homeA11y = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            main: document.querySelectorAll('main').length,
+            skip: document.querySelector('.skip-link')?.textContent || '',
+            skipHref: document.querySelector('.skip-link')?.getAttribute('href') || ''
+        })`
+    )
+);
+assert(
+    'home exposes a main landmark and skip link',
+    homeA11y.main === 1 &&
+        /Skip to main content/i.test(homeA11y.skip) &&
+        homeA11y.skipHref === '#main-content',
+    JSON.stringify(homeA11y)
+);
 
 // -- 2. Static asset content types ------------------------------------------
 console.log('[2] Static asset content types');
@@ -279,6 +295,28 @@ if (setupReady) {
     clickSelector('#startGameBtn');
     const gameReady = waitForSelector('.board', 6000);
     assert('game table renders with Roll button', gameReady && evalJs('!!document.querySelector("#rollBtn")') === 'true', 'roll button missing');
+    const gameA11y = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                heading: document.querySelector('#screen-game h1')?.textContent || '',
+                boardRole: document.querySelector('.board')?.getAttribute('role') || '',
+                dice: [...document.querySelectorAll('.die')].map((d) => ({
+                    role: d.getAttribute('role'),
+                    label: d.getAttribute('aria-label')
+                }))
+            })`
+        )
+    );
+    assert(
+        'game table exposes a heading, labelled board group and die images',
+        /Paws & Progress/.test(gameA11y.heading) &&
+            gameA11y.boardRole === 'group' &&
+            gameA11y.dice.length === 2 &&
+            gameA11y.dice.every(
+                (d) => d.role === 'img' && /^Die showing/.test(d.label || '')
+            ),
+        JSON.stringify(gameA11y)
+    );
 
     // Seed the two dice to 1 + 2 = 3 so Paws & Progress lands on a property
     // with a pre-written scenario. Grounded quests ask the AI first; we take
@@ -382,7 +420,15 @@ if (sessionShown) {
 
 // -- 5. AI drawer ------------------------------------------------------------
 console.log('[5] AI drawer');
-const aiClicked = clickButton('Open AI panel');
+const aiClicked = evalJs(
+    `(() => {
+        const trigger = document.getElementById('aiToggle');
+        if (!trigger) return 'missing';
+        trigger.focus();
+        trigger.click();
+        return 'ok';
+    })()`
+);
 ab(['wait', 350]);
 const drawerInfo = JSON.parse(
     evalJs(
@@ -400,6 +446,24 @@ assert(
     `hidden=${drawerInfo.hidden}`
 );
 if (drawerInfo.hidden === false) {
+    ab(['press', 'Shift+Tab']);
+    const trapped = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                inside: !!document.activeElement?.closest('#aiDrawer'),
+                label:
+                    document.activeElement?.getAttribute('aria-label') ||
+                    document.activeElement?.textContent?.trim().slice(0, 40) ||
+                    ''
+            })`
+        )
+    );
+    assert(
+        'AI drawer traps Tab focus inside the panel',
+        trapped.inside === true,
+        JSON.stringify(trapped)
+    );
+
     ab(['click', '#aiDrawer .drawer-row']);
     const chatReady = waitForSelector('#aiDrawer .chat-form input', 2000);
     assert('chat opens inside the AI drawer', chatReady, 'chat input missing');
@@ -407,6 +471,12 @@ if (drawerInfo.hidden === false) {
     ab(['wait', 300]);
     const closed = evalJs('document.querySelector("#aiDrawer")?.hidden');
     assert('Escape closes the AI drawer', closed === 'true', `hidden=${closed}`);
+    const focusBack = evalJs('document.activeElement?.id || ""');
+    assert(
+        'Escape returns focus to the AI trigger',
+        focusBack === 'aiToggle',
+        `active id="${focusBack}"`
+    );
 }
 
 // -- 6. Settings + i18n ------------------------------------------------------
@@ -486,12 +556,51 @@ ab(['set', 'viewport', '390', '844']);
 ab(['wait', 400]);
 reloadHomeClean();
 noOverflow('Home 390');
+const homeMobile = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            brand: (() => { const r = document.querySelector('.brand')?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)] : null; })(),
+            aiHeight: Math.round(document.querySelector('#aiToggle')?.getBoundingClientRect().height || 0),
+            searchHeight: Math.round(document.querySelector('.search-box')?.getBoundingClientRect().height || 0),
+            searchFont: parseFloat(getComputedStyle(document.querySelector('#questSearch')).fontSize)
+        })`
+    )
+);
+assert(
+    'phone home top bar and search meet 44px touch and 16px input floors',
+    homeMobile.brand &&
+        homeMobile.brand[0] >= 44 &&
+        homeMobile.brand[1] >= 44 &&
+        homeMobile.aiHeight >= 44 &&
+        homeMobile.searchHeight >= 44 &&
+        homeMobile.searchFont >= 16,
+    JSON.stringify(homeMobile)
+);
 
 const mobileCard = 'button[data-quest="/quests/aadhaar-quest.json"]';
 clickSelector(mobileCard);
 const mobileStart = waitForSelector('#startGameBtn', 5000);
 noOverflow('Setup 390');
 if (mobileStart) {
+    const setupMobile = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                seatFont: parseFloat(getComputedStyle(document.querySelector('.name-input')).fontSize),
+                seatHeight: Math.round(document.querySelector('.name-input')?.getBoundingClientRect().height || 0),
+                modeHeight: Math.round(document.querySelector('.segment')?.getBoundingClientRect().height || 0),
+                startHeight: Math.round(document.querySelector('#startGameBtn')?.getBoundingClientRect().height || 0)
+            })`
+        )
+    );
+    assert(
+        'phone setup inputs use 16px text and 44px controls',
+        setupMobile.seatFont >= 16 &&
+            setupMobile.seatHeight >= 44 &&
+            setupMobile.modeHeight >= 44 &&
+            setupMobile.startHeight >= 44,
+        JSON.stringify(setupMobile)
+    );
+
     clickSelector('#startGameBtn');
     const mobileGame = waitForSelector('.board', 6000);
     const mobileBoard = JSON.parse(
@@ -503,6 +612,25 @@ if (mobileStart) {
         'phone board falls back to stacked tiles',
         mobileGame && /board--stack/.test(mobileBoard.cls) && mobileBoard.tiles === 32,
         JSON.stringify(mobileBoard)
+    );
+    const gameMobile = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                top: [...document.querySelectorAll('.topbar button')]
+                    .filter((el) => el.offsetWidth > 0)
+                    .map((el) => ({
+                        label: el.getAttribute('aria-label') || el.textContent.trim(),
+                        w: Math.round(el.getBoundingClientRect().width),
+                        h: Math.round(el.getBoundingClientRect().height)
+                    })),
+                rollHeight: Math.round(document.querySelector('#rollBtn')?.getBoundingClientRect().height || 0)
+            })`
+        )
+    );
+    assert(
+        'phone game top bar controls and Roll button meet the 44px touch floor',
+        gameMobile.top.every((el) => el.w >= 44 && el.h >= 44) && gameMobile.rollHeight >= 44,
+        JSON.stringify(gameMobile.top)
     );
     noOverflow('Game 390');
 
@@ -542,6 +670,30 @@ noOverflow('Docs 360');
 clickButton('Settings');
 ab(['wait', 500]);
 noOverflow('Settings 360');
+
+ab(['set', 'viewport', '320', '640']);
+ab(['wait', 400]);
+noOverflow('Settings 320');
+clickButton('Play');
+ab(['wait', 500]);
+noOverflow('Home 320');
+clickSelector('button[data-quest="/quests/aadhaar-quest.json"]');
+waitForSelector('#startGameBtn', 4000);
+noOverflow('Setup 320');
+clickSelector('#startGameBtn');
+waitForSelector('.board', 6000);
+noOverflow('Game 320');
+const endAt320 = clickButton('End game');
+if (endAt320 === 'ok' && waitForSelector('[role="alertdialog"]', 2500)) {
+    ab(['click', '.modal-actions .btn-danger']);
+    ab(['wait', 500]);
+}
+clickButton('Create');
+waitForSelector('#maker-title', 3000);
+noOverflow('Maker 320');
+clickButton('Learn');
+waitForSelector('.doc-body h1', 4000);
+noOverflow('Docs 320');
 
 // -- 9. Console error scan ----------------------------------------------------
 console.log('[9] Console error scan');

@@ -195,6 +195,15 @@ describe('GamePage turn flow', () => {
         expect(screen.getByText('A vendor offers two paths.')).toBeInTheDocument();
     });
 
+    it('exposes an accessible game heading, labelled board group and dice images', () => {
+        renderGame(makeGame());
+
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Table Test Quest');
+        expect(screen.getByRole('group', { name: /Table Test Quest/ })).toBeInTheDocument();
+        const dice = screen.getAllByRole('img', { name: /Die showing/ });
+        expect(dice).toHaveLength(2);
+    });
+
     it('generates a dynamic scenario for an empty property space', async () => {
         const data = makeGame();
         data.players[0].position = 1;

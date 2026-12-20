@@ -29,4 +29,17 @@ describe('App smoke', () => {
         expect(chip).toHaveAttribute('aria-label', 'Open AI panel (offline)');
         expect(chip?.querySelector('.status-dot')).toHaveClass('offline');
     });
+
+    it('exposes a single main landmark and a skip link to it', () => {
+        render(
+            <LanguageProvider>
+                <App />
+            </LanguageProvider>
+        );
+        const main = screen.getByRole('main');
+        expect(main).toHaveAttribute('id', 'main-content');
+        expect(document.querySelectorAll('main')).toHaveLength(1);
+        const skip = screen.getByRole('link', { name: 'Skip to main content' });
+        expect(skip).toHaveAttribute('href', '#main-content');
+    });
 });

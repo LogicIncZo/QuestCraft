@@ -220,9 +220,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     return (
         <div className="settings" ref={containerRef}>
-            <aside className="settings-nav" aria-label="Settings sections">
+            <div className="settings-nav">
                 <div className="settings-nav-head">Settings</div>
-                <nav>
+                <nav aria-label="Settings sections">
                     {navItems.map((item) => (
                         <a
                             key={item.id}
@@ -238,7 +238,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         </a>
                     ))}
                 </nav>
-            </aside>
+            </div>
 
             <div className="settings-main">
                 <h1 id="settings-title">Settings</h1>

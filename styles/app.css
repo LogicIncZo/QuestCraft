@@ -73,7 +73,6 @@
 .maker-textarea:focus,
 .text-input:focus,
 .editor-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }
@@ -336,7 +335,6 @@
 }
 
 .text-input:focus {
-    outline: none;
     border-color: var(--brass-deep);
     box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
 }
@@ -412,4 +410,170 @@
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Accessibility + mobile refinements
+   -------------------------------------------------------------------------- */
+
+/* Keyboard users can jump past the top bar straight to the active screen. */
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 90;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 700;
+    box-shadow: var(--shadow-paper);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
+.skip-link:focus-visible {
+    outline-color: var(--brass-ink);
+}
+
+.screen-host:focus {
+    outline: none;
+}
+
+/* Touch floor: 44px controls everywhere, including the compact mobile top bar. */
+.brand,
+.ai-chip,
+.btn-endgame,
+.top-text-btn,
+.back-link,
+.icon-btn,
+.drawer-inline-close,
+.chat-form input,
+.chat-form .btn,
+.paper-tabs button,
+.segment,
+.search-box,
+.text-input,
+.select-wrap select,
+.name-input,
+.editor-input,
+.space-input,
+.text-link,
+.text-link-light {
+    min-height: 44px;
+}
+
+.brand,
+.icon-btn,
+.drawer-inline-close,
+.text-link,
+.text-link-light,
+.top-text-btn {
+    min-width: 44px;
+}
+
+.search-box input {
+    height: 100%;
+}
+
+.icon-btn {
+    width: 44px;
+    height: 44px;
+}
+
+.drawer-inline-close {
+    width: 44px;
+    height: 44px;
+}
+
+.settings-checkbox-row {
+    min-height: 44px;
+    align-items: center;
+    cursor: pointer;
+}
+
+.settings-checkbox-row input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--ink);
+}
+
+input[type='range'] {
+    min-height: 44px;
+    accent-color: var(--ink);
+}
+
+@media (max-width: 1024px) {
+    .btn-sm,
+    .settings-nav a,
+    .docs-nav-item {
+        min-height: 44px;
+    }
+
+    .settings-nav nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}
+
+@media (max-width: 720px) {
+    .search-box input,
+    .name-input,
+    .text-input,
+    .text-input.mono-input,
+    .maker-textarea,
+    .maker-textarea.mono,
+    .select-wrap select,
+    .editor-input,
+    .editor-input.mono,
+    .space-input,
+    .chat-form input {
+        font-size: 16px;
+    }
+
+    .name-input,
+    .select-wrap select,
+    .chat-form input {
+        height: 44px;
+    }
+
+    .btn-sm,
+    .text-link,
+    .text-link-light {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 420px) {
+    .topbar {
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    .topbar-right {
+        gap: 4px;
+    }
+
+    .top-text-btn {
+        padding: 0 5px;
+    }
+
+    .btn-endgame {
+        margin-left: 0;
+        padding: 0 7px;
+    }
+
+    .ai-chip {
+        gap: 5px;
+        padding: 0 8px;
+    }
 }

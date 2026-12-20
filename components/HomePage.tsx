@@ -96,7 +96,7 @@ const HomePage: React.FC<HomePageProps> = ({
             : '';
         const isResolve = savedGame.phase === 'resolve';
         sessionCard = (
-            <aside className="session-card paper" aria-label={t('sessionAria')}>
+            <section className="session-card paper" aria-label={t('sessionAria')}>
                 <div
                     className="paper-band accent-brass"
                     style={{
@@ -127,12 +127,12 @@ const HomePage: React.FC<HomePageProps> = ({
                         <Icon name="arrow" />
                     </button>
                 </div>
-            </aside>
+            </section>
         );
     }
 
     return (
-        <div className="screen active" id="screen-library" aria-labelledby="library-title">
+        <section className="screen active" id="screen-library" aria-labelledby="library-title">
             <div className="library">
                 <section className="hero">
                     <div className="hero-copy-block">
@@ -256,7 +256,7 @@ const HomePage: React.FC<HomePageProps> = ({
                     );
                 }}
             />
-        </div>
+        </section>
     );
 };
 

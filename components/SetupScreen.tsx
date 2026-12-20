@@ -69,7 +69,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
     };
 
     return (
-        <div className="screen active" id="screen-setup" aria-labelledby="setup-title">
+        <section className="screen active" id="screen-setup" aria-labelledby="setup-title">
             <div className="setup">
                 <button className="back-link" type="button" onClick={onBack}>
                     <Icon name="back" />
@@ -279,7 +279,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                     </section>
                 </div>
             </div>
-        </div>
+        </section>
     );
 };
 
