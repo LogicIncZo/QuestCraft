@@ -1,0 +1,21 @@
+import type { QuestConfig } from '../types';
+import { safeGetItem, safeSetItem } from './storageService';
+import { logger } from './logger';
+
+export const CUSTOM_QUESTS_STORAGE_KEY = 'questcraft-custom-quests';
+
+export function loadCustomQuests(): QuestConfig[] {
+    const raw = safeGetItem(localStorage, CUSTOM_QUESTS_STORAGE_KEY);
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? (parsed as QuestConfig[]) : [];
+    } catch (error) {
+        logger.error('[CustomQuests] Failed to parse saved custom quests', error);
+        return [];
+    }
+}
+
+export function saveCustomQuests(quests: QuestConfig[]): boolean {
+    return safeSetItem(localStorage, CUSTOM_QUESTS_STORAGE_KEY, JSON.stringify(quests));
+}

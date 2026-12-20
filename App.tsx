@@ -27,12 +27,14 @@ import { createTableGame } from './utils/tableGame';
 import type { PlayerConfig } from './utils/tableGame';
 import { questKey as questKeyFor } from './utils/table';
 import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDialog';
+import OfflineBanner from './components/OfflineBanner';
+import { loadCustomQuests, saveCustomQuests } from './services/customQuestStorage';
+import { safeGetItem, safeSetItem } from './services/storageService';
 
 const GamePage = lazy(() => import('./components/GamePage'));
 const QuestMakerPage = lazy(() => import('./components/QuestMakerWizard'));
 const DocsPage = lazy(() => import('./components/DocsPage'));
 
-const CUSTOM_QUESTS_STORAGE_KEY = 'questcraft-custom-quests';
 const CURRENT_PAGE_KEY = 'questcraft-current-page';
 
 type AppScreen = 'home' | 'setup' | 'game' | 'maker' | 'docs' | 'settings';
@@ -52,24 +54,6 @@ const hashForPage = (target: HashPage): string => (target === 'home' ? '#' : `#/
 
 // Check environment variable to disable maker mode
 const isMakerModeEnabled = process.env.MAKER_MODE_DISABLED !== 'true';
-
-const getCustomQuestsFromStorage = (): QuestConfig[] => {
-    try {
-        const questsJson = localStorage.getItem(CUSTOM_QUESTS_STORAGE_KEY);
-        return questsJson ? JSON.parse(questsJson) : [];
-    } catch (e) {
-        console.error('Failed to parse custom quests from localStorage', e);
-        return [];
-    }
-};
-
-const saveCustomQuestsToStorage = (quests: QuestConfig[]) => {
-    try {
-        localStorage.setItem(CUSTOM_QUESTS_STORAGE_KEY, JSON.stringify(quests));
-    } catch (e) {
-        console.error('Failed to save custom quests to localStorage', e);
-    }
-};
 
 const loadSavedTable = (): TableGameData | null => {
     try {
@@ -126,14 +110,9 @@ const AppShell: React.FC = () => {
 
     useEffect(() => {
         // Load state from localStorage on initial mount
-        let savedPage: string | null = null;
-        try {
-            savedPage = localStorage.getItem(CURRENT_PAGE_KEY);
-        } catch {
-            savedPage = null;
-        }
+        const savedPage = safeGetItem(localStorage, CURRENT_PAGE_KEY);
 
-        setCustomQuests(getCustomQuestsFromStorage());
+        setCustomQuests(loadCustomQuests());
         setSavedGame(loadSavedTable());
 
         const loadDefaultQuests = async () => {
@@ -212,11 +191,7 @@ const AppShell: React.FC = () => {
 
     useEffect(() => {
         if (page !== 'game' && page !== 'setup') {
-            try {
-                localStorage.setItem(CURRENT_PAGE_KEY, page);
-            } catch {
-                // ignore storage failures
-            }
+            safeSetItem(localStorage, CURRENT_PAGE_KEY, page);
         }
     }, [page]);
 
@@ -337,20 +312,27 @@ const AppShell: React.FC = () => {
         window.history.pushState(null, '', '#');
     }, [showToast, t]);
 
-    const saveCustom = useCallback((config: QuestConfig) => {
-        const newQuests = getCustomQuestsFromStorage();
-        const questName = getLocalizedString(config.name, 'en');
-        const existingIndex = newQuests.findIndex(
-            (q) => getLocalizedString(q.name, 'en') === questName
-        );
-        if (existingIndex > -1) {
-            newQuests[existingIndex] = config;
-        } else {
-            newQuests.push(config);
-        }
-        saveCustomQuestsToStorage(newQuests);
-        setCustomQuests(newQuests);
-    }, []);
+    const saveCustom = useCallback(
+        (config: QuestConfig): boolean => {
+            const newQuests = loadCustomQuests();
+            const questName = getLocalizedString(config.name, 'en');
+            const existingIndex = newQuests.findIndex(
+                (q) => getLocalizedString(q.name, 'en') === questName
+            );
+            if (existingIndex > -1) {
+                newQuests[existingIndex] = config;
+            } else {
+                newQuests.push(config);
+            }
+            const persisted = saveCustomQuests(newQuests);
+            setCustomQuests(newQuests);
+            if (!persisted) {
+                showToast(t('storageSaveFailed'));
+            }
+            return persisted;
+        },
+        [showToast, t]
+    );
 
     const handleLoadQuest = useCallback(
         (config: QuestConfig, fromUserAction: boolean = false) => {
@@ -385,8 +367,12 @@ const AppShell: React.FC = () => {
                 const newQuests = customQuests.filter(
                     (q) => getLocalizedString(q.name, 'en') !== questName
                 );
-                saveCustomQuestsToStorage(newQuests);
+                const persisted = saveCustomQuests(newQuests);
                 setCustomQuests(newQuests);
+                if (!persisted) {
+                    showToast(t('storageSaveFailed'));
+                    return;
+                }
                 showToast(t('deletedToast', { questName }));
             }
         },
@@ -605,6 +591,7 @@ const AppShell: React.FC = () => {
         <>
             <IconSprite />
             <div className="app">
+                <OfflineBanner />
                 <header className="topbar">
                     <button
                         className="brand"

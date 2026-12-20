@@ -33,18 +33,18 @@ Built for classrooms, self-learners, and game enthusiasts.
 ```bash
 git clone https://github.com/LogicIncZo/QuestCraft.git
 cd QuestCraft
-
-# Install dependencies
 npm install
-
-# Add your Gemini API key to .env.local
-echo "GEMINI_API_KEY=your_key_here" > .env.local
-
-# Start dev server
 npm run dev
 ```
 
-Then open `http://localhost:5173` and pick a quest to play.
+Open `http://localhost:5173` and pick a quest. The default **Community** provider
+needs no key. To use your own model, open **Settings → AI connection** and paste a
+provider key — it stays in this tab's sessionStorage and is never written to
+localStorage or committed.
+
+Shared provider keys are server-only (`OPENROUTER_API_KEY`, `NVIDIA_API_KEY`) and
+belong in the Vercel project environment for `/api/generate`. Never put provider
+keys in Vite client env; `.env.example` documents the public build flags.
 
 ### AI Providers
 
@@ -68,11 +68,15 @@ Then open `http://localhost:5173` and pick a quest to play.
 | Foodie Fun         | Healthy Habits                       |
 | Metro Master       | Urban Transit                        |
 | Paws & Progress    | Animal Welfare                       |
-| Validation         | Code Quality                         |
+
+(`validation-quest.json` is a test fixture and is not on the play shelf.)
 
 ## 🗺️ Project Status
 
-QuestCraft is in **active development**. See [ROADMAP.md](./ROADMAP.md) for planned features and [PUBLISHING-ROADMAP.md](./PUBLISHING-ROADMAP.md) for the current sprint to a stable release.
+QuestCraft is in **private beta**. See [ROADMAP.md](./ROADMAP.md) for planned
+features, [PUBLISHING-ROADMAP.md](./PUBLISHING-ROADMAP.md) for the release
+checklist, and the in-app **Private Beta Guide** (`public/docs/beta.md`) for known
+limitations and feedback guidance.
 
 ## 🤝 Contributing
 

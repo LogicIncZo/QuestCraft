@@ -9,11 +9,7 @@ import type {
 import { Icon } from './Icon';
 import { useConfirmDialog } from './ConfirmDialog';
 import { useTranslation } from '../services/i18n';
-import {
-    settingsService,
-    PROVIDER_CONFIGS,
-    getProviderApiKeyFromEnv,
-} from '../services/settingsService';
+import { settingsService, PROVIDER_CONFIGS } from '../services/settingsService';
 import { aiConnectivityService, CONNECTIVITY_UPDATED_EVENT } from '../services/aiConnectivityService';
 import { statsService, STATS_UPDATED_EVENT } from '../services/statsService';
 import { testConnection } from '../services/aiService';
@@ -74,7 +70,6 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         setTestMessage('');
     }, [aiSettings.providerId, aiSettings.model, aiSettings.baseUrl]);
 
-    const isEnvVarSet = !!getProviderApiKeyFromEnv(aiSettings.providerId);
     const usagePct = usage.limit > 0 ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
     const usageClass = usagePct > 90 ? ' danger' : usagePct > 75 ? ' warn' : '';
 
@@ -328,11 +323,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                             onChange={(event) =>
                                                 setSessionApiKeyInput(event.target.value)
                                             }
-                                            placeholder={
-                                                isEnvVarSet
-                                                    ? 'Environment key set · override for this tab'
-                                                    : 'Paste your provider key'
-                                            }
+                                            placeholder="Paste your provider key"
                                         />
                                     </label>
                                     <label className="form-field">
@@ -403,11 +394,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                             Clear session key
                                         </button>
                                     )}
-                                    <span className="tiny">
-                                        {isEnvVarSet
-                                            ? t('apiKeyOverrideDescription')
-                                            : t('apiKeyEnterDescription')}
-                                    </span>
+                                    <span className="tiny">{t('apiKeyEnterDescription')}</span>
                                 </div>
                             </div>
                         )}

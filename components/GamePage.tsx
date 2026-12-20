@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-    LanguageCode,
-    ManagedScenario,
-    TableCard,
-    TableGameData,
-} from '../types';
+import type { LanguageCode, ManagedScenario, TableCard, TableGameData } from '../types';
 import { BoardLocationType } from '../types';
 import { useTranslation } from '../services/i18n';
 import { gameStateService } from '../services/gameStateService';
@@ -150,7 +145,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     })();
 
     const hasPregen =
-        currentLocIndex >= 0 && pregenRawList(data, language as LanguageCode, currentLocIndex).length > 0;
+        currentLocIndex >= 0 &&
+        pregenRawList(data, language as LanguageCode, currentLocIndex).length > 0;
 
     const startDynamic = useCallback(
         (locIndex: number) => {
@@ -169,12 +165,9 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     locIndex
                 );
             });
-            void generateDynamicScenario(
-                snapshot.questConfig,
-                toProductionPlayer(player),
-                loc,
-                { signal: controller.signal }
-            )
+            void generateDynamicScenario(snapshot.questConfig, toProductionPlayer(player), loc, {
+                signal: controller.signal,
+            })
                 .then((scenario) => {
                     if (controller.signal.aborted) return;
                     commit((draft) => {
@@ -211,11 +204,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         error
                     );
                     commit((draft) => {
-                        const pregen = drawPregenCard(
-                            draft,
-                            language as LanguageCode,
-                            locIndex
-                        );
+                        const pregen = drawPregenCard(draft, language as LanguageCode, locIndex);
                         if (pregen) {
                             draft.card = pregen;
                         } else {
@@ -251,13 +240,11 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         if (!locations.length) return;
         const player = current.players[current.current];
         if (!player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         const loc = locations[locIndex];
 
-        if (
-            loc.type === BoardLocationType.PROPERTY ||
-            loc.type === BoardLocationType.UTILITY
-        ) {
+        if (loc.type === BoardLocationType.PROPERTY || loc.type === BoardLocationType.UTILITY) {
             const pool = pregenRawList(current, language as LanguageCode, locIndex);
             const needsDynamic = Boolean(quest.groundingInReality) || pool.length === 0;
             if (needsDynamic) {
@@ -267,21 +254,13 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             if (player.isAI) {
                 commit((draft) => {
                     draft.phase = 'resolve';
-                    draft.card = drawPregenCard(
-                        draft,
-                        language as LanguageCode,
-                        locIndex
-                    );
+                    draft.card = drawPregenCard(draft, language as LanguageCode, locIndex);
                 });
                 return;
             }
             commit((draft) => {
                 draft.phase = 'resolve';
-                draft.card = makeSourceCard(
-                    draft.questConfig,
-                    language as LanguageCode,
-                    locIndex
-                );
+                draft.card = makeSourceCard(draft.questConfig, language as LanguageCode, locIndex);
             });
             return;
         }
@@ -313,11 +292,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         if (current.players[current.current]?.inJail) {
             let jailCard: TableCard | null = null;
             commit((draft) => {
-                jailCard = resolveJailTurn(
-                    draft.questConfig,
-                    language as LanguageCode,
-                    draft
-                );
+                jailCard = resolveJailTurn(draft.questConfig, language as LanguageCode, draft);
                 if (jailCard) {
                     draft.phase = 'resolve';
                     draft.card = jailCard;
@@ -342,8 +317,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             tumbleInterval.current = window.setInterval(() => {
                 tick += 1;
                 const faces: [number, number] = [
-                    ((1 + Math.floor(Math.random() * 6)) + tick) % 6 || 1,
-                    ((1 + Math.floor(Math.random() * 6)) + tick + 1) % 6 || 1,
+                    (1 + Math.floor(Math.random() * 6) + tick) % 6 || 1,
+                    (1 + Math.floor(Math.random() * 6) + tick + 1) % 6 || 1,
                 ];
                 setTumblingDice(faces);
             }, 85);
@@ -364,7 +339,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 if (
                     mover &&
                     crossedStart(mover.position, total, n) &&
-                    ((mover.position + total) % n) !== 0
+                    (mover.position + total) % n !== 0
                 ) {
                     grantStartBonus(draft.questConfig, draft);
                 }
@@ -378,10 +353,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 return;
             }
             let remaining = total;
-            const stepMs = Math.max(
-                70,
-                Math.min(160, Math.round(1000 / Math.max(1, total)))
-            );
+            const stepMs = Math.max(70, Math.min(160, Math.round(1000 / Math.max(1, total))));
             const step = () => {
                 commit((draft) => {
                     const p = draft.players[draft.current];
@@ -436,9 +408,10 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         commit((draft) => {
-            drawPregenCard(draft, language as LanguageCode, locIndex);
+            draft.card = drawPregenCard(draft, language as LanguageCode, locIndex);
             draft.phase = 'resolve';
         });
     }, [commit, language]);
@@ -448,7 +421,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         startDynamic(locIndex);
     }, [startDynamic]);
 
@@ -459,7 +433,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         commit((draft) => {
             const pregen = drawPregenCard(draft, language as LanguageCode, locIndex);
             if (pregen) {
@@ -492,11 +467,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             name: player.name,
             isAI: player.isAI,
         }));
-        const next = createTableGame(
-            current.questConfig,
-            current.questKey,
-            configs
-        );
+        const next = createTableGame(current.questConfig, current.questKey, configs);
         dataRef.current = next;
         setData(next);
     }, [clearFlowTimers]);
@@ -522,10 +493,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             timer = window.setTimeout(() => {
                 if (cancelled) return;
                 const live = dataRef.current;
-                if (
-                    live.phase === 'roll' &&
-                    live.players[live.current]?.isAI
-                ) {
+                if (live.phase === 'roll' && live.players[live.current]?.isAI) {
                     rollDice();
                 }
             }, 1000);
@@ -640,11 +608,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         {turnText}
                     </span>
                 </div>
-                <ol
-                    className="phase-track"
-                    id="phaseTrack"
-                    aria-label={t('gamePhaseTrackAria')}
-                >
+                <ol className="phase-track" id="phaseTrack" aria-label={t('gamePhaseTrackAria')}>
                     {phaseOrder.map((step, idx) => {
                         const isActive = activePhase === step;
                         const isDone = idx < doneCount;

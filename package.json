@@ -18,6 +18,7 @@
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "test:e2e": "node e2e/e2e.mjs",
+        "smoke:production": "node scripts/smoke-production.mjs",
         "verify": "node scripts/loop.mjs verify",
         "verify:e2e": "node scripts/loop.mjs verify --e2e"
     },

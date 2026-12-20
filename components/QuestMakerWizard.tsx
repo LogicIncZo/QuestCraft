@@ -25,7 +25,7 @@ interface QuestMakerPageProps {
     onLoadQuest: (questConfig: QuestConfig) => void;
     onDraftUpdate: (draft: QuestConfig | null) => void;
     draftQuest: QuestConfig | null;
-    onSaveDraft?: (config: QuestConfig) => void;
+    onSaveDraft?: (config: QuestConfig) => void | boolean;
     onToast?: (message: string) => void;
 }
 
@@ -394,7 +394,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     const handleSaveDraft = () => {
         if (!draftQuest) return;
         if (onSaveDraft) {
-            onSaveDraft(draftQuest);
+            const persisted = onSaveDraft(draftQuest);
+            if (persisted === false) return;
             onToast?.('Draft saved to your shelf');
         } else {
             onToast?.('Draft saved in this browser');

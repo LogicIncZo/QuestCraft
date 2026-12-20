@@ -5,6 +5,7 @@ import { useTranslation } from '../services/i18n';
 
 const DOC_KICKERS: Record<string, string> = {
     introduction: 'Introduction',
+    beta: 'Beta',
     'quest-schema': 'Reference',
     'maker-guide': 'Guide',
     architecture: 'Reference',

@@ -13,6 +13,8 @@ vi.mock('openai', () => {
 import handler, {
     COMMUNITY_MODELS,
     __resetGatewayHealth,
+    __resetGatewayMetrics,
+    __resetRateLimiter,
 } from '../../api/generate';
 import * as openaiModule from 'openai';
 
@@ -31,6 +33,8 @@ afterEach(() => {
 // reset it so cooldowns earned in one test never leak into the next.
 beforeEach(() => {
     __resetGatewayHealth();
+    __resetGatewayMetrics();
+    __resetRateLimiter();
 });
 
 function postRequest(body: string | object, origin: string | null = ALLOWED_ORIGIN) {
@@ -101,10 +105,13 @@ describe('api/generate security hardening (issue #56)', () => {
     });
 
     it('answers OPTIONS preflight with 204 and CORS headers for allowed origins', async () => {
-        const req = new Request('https://questcraft-srikanthlogics-projects.vercel.app/api/generate', {
-            method: 'OPTIONS',
-            headers: { origin: ALLOWED_ORIGIN },
-        });
+        const req = new Request(
+            'https://questcraft-srikanthlogics-projects.vercel.app/api/generate',
+            {
+                method: 'OPTIONS',
+                headers: { origin: ALLOWED_ORIGIN },
+            }
+        );
         const res = await handler(req);
         expect(res.status).toBe(204);
         expect(res.headers.get('access-control-allow-origin')).toBe(ALLOWED_ORIGIN);
@@ -163,9 +170,7 @@ describe('api/generate security hardening (issue #56)', () => {
         expect(typedMockCreate.mock.calls[0][0].model).toBe(
             'nvidia/nemotron-3-ultra-550b-a55b:free'
         );
-        expect(typedMockCreate.mock.calls[1][0].model).toBe(
-            COMMUNITY_MODELS[1].model
-        );
+        expect(typedMockCreate.mock.calls[1][0].model).toBe(COMMUNITY_MODELS[1].model);
         const text = await res.text();
         expect(text).not.toContain('quota');
         expect(text).not.toContain('billing@example.com');
@@ -228,6 +233,57 @@ describe('api/generate security hardening (issue #56)', () => {
     });
 });
 
+describe('api/generate beta abuse controls', () => {
+    const chatPayload = {
+        message: 'hi',
+        history: [],
+        systemInstruction: 'You are a helpful game master.',
+    };
+
+    beforeEach(() => {
+        vi.stubEnv('OPENROUTER_API_KEY', 'test-key');
+        typedMockCreate.mockReset();
+        typedMockCreate.mockImplementation(async function* () {
+            yield { choices: [{ delta: { content: 'ok' } }] };
+        } as any);
+    });
+
+    const requestFromIp = (ip: string, origin: string | null = ALLOWED_ORIGIN) =>
+        new Request('https://questcraft-srikanthlogics-projects.vercel.app/api/generate', {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                ...(origin ? { origin } : {}),
+                'x-forwarded-for': ip,
+            },
+            body: JSON.stringify({ action: 'chat', payload: chatPayload }),
+        });
+
+    it('rate limits a client IP with 429 and Retry-After while leaving other IPs alone', async () => {
+        vi.stubEnv('RATE_LIMIT_PER_MINUTE', '2');
+
+        expect((await handler(requestFromIp('203.0.113.10'))).status).toBe(200);
+        expect((await handler(requestFromIp('203.0.113.10'))).status).toBe(200);
+
+        const limited = await handler(requestFromIp('203.0.113.10'));
+        expect(limited.status).toBe(429);
+        expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+        expect(await limited.text()).toContain('Too many requests');
+
+        expect((await handler(requestFromIp('203.0.113.11'))).status).toBe(200);
+    });
+
+    it('can require an allowed Origin for browser-only beta access', async () => {
+        vi.stubEnv('REQUIRE_ALLOWED_ORIGIN', 'true');
+
+        const noOrigin = await handler(requestFromIp('203.0.113.20', null));
+        expect(noOrigin.status).toBe(403);
+
+        const allowed = await handler(requestFromIp('203.0.113.20', ALLOWED_ORIGIN));
+        expect(allowed.status).toBe(200);
+    });
+});
+
 describe('api/generate gateway robustness (hardening pass 2026-09-09)', () => {
     const chatPayload = {
         message: 'hi',
@@ -244,9 +300,7 @@ describe('api/generate gateway robustness (hardening pass 2026-09-09)', () => {
     });
 
     it('rejects an unknown action with 400 and never touches the AI chain', async () => {
-        const res = await handler(
-            postRequest({ action: 'deleteAllUsers', payload: {} })
-        );
+        const res = await handler(postRequest({ action: 'deleteAllUsers', payload: {} }));
         expect(res.status).toBe(400);
         expect(await res.text()).toContain('Unknown action');
         expect(typedMockCreate).not.toHaveBeenCalled();
@@ -364,10 +418,10 @@ describe('api/generate gateway robustness (hardening pass 2026-09-09)', () => {
         expect(typedMockCreate).toHaveBeenCalledTimes(
             COMMUNITY_MODELS.filter((m) => m.client === 'openrouter').length
         );
-        const calledModels = typedMockCreate.mock.calls.map(
-            (c: any[]) => c[0].model
+        const calledModels = typedMockCreate.mock.calls.map((c: any[]) => c[0].model);
+        expect(calledModels).toEqual(
+            COMMUNITY_MODELS.filter((m) => m.client === 'openrouter').map((m) => m.model)
         );
-        expect(calledModels).toEqual(COMMUNITY_MODELS.filter((m) => m.client === 'openrouter').map((m) => m.model));
     });
 
     it('treats an empty stream as a failure and moves to the next entry', async () => {
@@ -436,17 +490,15 @@ describe('jevEvaluate decision layer (issue #84)', () => {
 
     it('proxies to the Decisions API and returns typed answers', async () => {
         vi.stubEnv('OPENROUTER_API_KEY', 'test-or-key');
-        const fetchSpy = vi
-            .spyOn(globalThis, 'fetch')
-            .mockResolvedValue(
-                new Response(
-                    JSON.stringify({
-                        answers: { educational_suitability: { type: 'noul', noul: 0.9 } },
-                        usage: { input_tokens: 100, output_tokens: 20, cost: 0.00001 },
-                    }),
-                    { status: 200 }
-                )
-            );
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    answers: { educational_suitability: { type: 'noul', noul: 0.9 } },
+                    usage: { input_tokens: 100, output_tokens: 20, cost: 0.00001 },
+                }),
+                { status: 200 }
+            )
+        );
         const res = await handler(postRequest(jevPayload));
         expect(res.status).toBe(200);
         const data = await res.json();

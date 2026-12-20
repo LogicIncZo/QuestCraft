@@ -10,7 +10,7 @@ import type {
 } from '../types';
 import { auditLogService } from './auditLogService';
 import { statsService } from './statsService';
-import { settingsService, getProviderApiKeyFromEnv, PROVIDER_CONFIGS } from './settingsService';
+import { settingsService, PROVIDER_CONFIGS } from './settingsService';
 import {
     questConfigSchema,
     dynamicScenarioSchema,
@@ -61,17 +61,12 @@ const getApiKey = (providerId: AiProviderId): string => {
         return sessionApiKey;
     }
 
-    // 2. Provider-specific environment key from settingsService
-    const envApiKey = getProviderApiKeyFromEnv(providerId);
-    if (envApiKey) {
-        return envApiKey;
-    }
-
-    // 3. No key found
+    // 2. No shared environment key is available in the browser bundle. Provider
+    // keys are supplied per-tab via Settings (sessionStorage) or through the
+    // Community gateway; shared secrets stay server-side in the edge function.
     const providerName = PROVIDER_CONFIGS[providerId]?.name || providerId;
-    const keyName = `${providerId.toUpperCase()}_API_KEY`;
     throw new Error(
-        `${providerName} API key is not configured. Please set the ${keyName} environment variable or enter one in the Settings menu.`
+        `${providerName} API key is not configured. Enter one in Settings (kept for this tab only) or use the Community tier.`
     );
 };
 

@@ -386,6 +386,7 @@ export const DEFAULT_QUEST_PATHS = [
 
 export const DOC_LINKS = [
     { id: 'introduction', title: 'Introduction to QuestCraft' },
+    { id: 'beta', title: 'Private Beta Guide' },
     { id: 'quest-schema', title: 'Quest JSON Schema' },
     { id: 'maker-guide', title: 'Quest Maker Guide' },
     { id: 'architecture', title: 'Architecture & Design' },

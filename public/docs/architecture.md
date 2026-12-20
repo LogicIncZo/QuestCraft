@@ -19,7 +19,7 @@ QuestCraft is a **client-side Single-Page Application (SPA)** built with modern 
 
 The application is configured through two primary mechanisms:
 
-- **Environment Variables:** Critical settings like the `API_KEY` for AI services and the `MAKER_MODE_DISABLED` flag are managed via environment variables (typically in a `.env` file). This keeps sensitive keys out of the codebase and allows for different deployment configurations.
+- **Environment Variables:** Public build flags such as `MAKER_MODE_DISABLED`, `DEV_MODE`, `DEBUG_LEVEL`, and `TOKEN_LIMIT` are managed through Vite `.env` files. Provider API keys are never bundled into client code: browser sessions use keys pasted into Settings (sessionStorage) or the Community gateway, while shared server keys (`OPENROUTER_API_KEY`, `NVIDIA_API_KEY`) stay in the edge function's server environment.
 - **`localStorage` / `sessionStorage`:** User-specific settings, such as the chosen AI provider and model, are stored in `localStorage` via the `settingsService`. User-provided API keys are kept in `sessionStorage` for the current tab only.
 
 ### Data Flow
