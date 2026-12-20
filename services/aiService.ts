@@ -123,7 +123,12 @@ async function readWithIdleTimeout(
 
 async function processCommunityGatewayStream(response: Response): Promise<string> {
     if (!response.ok) {
-        throw new Error(`Community Gateway Error: ${await response.text()}`);
+        const detail = (await response.text().catch(() => '')).trim();
+        throw new Error(
+            detail
+                ? `Community Gateway Error: ${detail}`
+                : `Community Gateway Error: HTTP ${response.status}`
+        );
     }
     if (!response.body) {
         throw new Error('Community Gateway stream response has no body.');
@@ -1418,7 +1423,12 @@ export const chatManager = {
                     ),
                 });
                 if (!response.ok || !response.body) {
-                    throw new Error(`Community Gateway Error: ${await response.text()}`);
+                    const detail = (await response.text().catch(() => '')).trim();
+                    throw new Error(
+                        detail
+                            ? `Community Gateway Error: ${detail}`
+                            : `Community Gateway Error: HTTP ${response.status}`
+                    );
                 }
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
@@ -1455,7 +1465,7 @@ export const chatManager = {
             if (e instanceof TokenLimitExceededError) {
                 yield e.message;
             } else {
-                yield `An error occurred: ${e.message}`;
+                yield `An error occurred: ${e?.message || 'Unknown error'}`;
             }
         }
     },

@@ -580,6 +580,30 @@ body[data-screen='game'] .btn-endgame {
     flex-shrink: 0;
 }
 
+.status-dot.offline,
+.status-pill.offline .status-dot {
+    background: #8b8f86;
+    box-shadow: 0 0 0 3px rgba(139, 143, 134, 0.16);
+}
+
+.ai-chip.offline {
+    border-color: rgba(139, 143, 134, 0.4);
+}
+
+.ai-chip.offline .ai-chip-model {
+    color: #b8b5a8;
+}
+
+.status-pill.offline {
+    border-color: rgba(90, 96, 88, 0.28);
+    background: rgba(90, 96, 88, 0.12);
+    color: #4c544b;
+}
+
+.status-pill.offline .status-dot {
+    box-shadow: none;
+}
+
 .ai-chip-model {
     padding-left: 8px;
     border-left: 1px solid var(--felt-line);
@@ -3555,6 +3579,10 @@ body[data-screen='game'] .btn-endgame {
 
 .activity-dot.ok {
     background: #3f8f62;
+}
+
+.activity-dot.offline {
+    background: #8b8f86;
 }
 
 .activity-row strong {

@@ -79,9 +79,12 @@
             "id": 13,
             "title": "Offline AI status indicators are inconsistent and chat error is empty",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Offline state uses offline styling/copy everywhere (chip, drawer subtitle, pill); chat failure includes useful detail.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:34:24.830Z",
+            "verifiedHead": "881e2d3",
+            "verifiedDirty": true
         },
         {
             "id": 17,

@@ -1,7 +1,10 @@
 import React, { Suspense, lazy, useState, useCallback, useEffect, useRef } from 'react';
 import type { QuestConfig, Page, LoadedQuest, TableGameData } from './types';
 import { statsService } from './services/statsService';
-import { aiConnectivityService } from './services/aiConnectivityService';
+import {
+    aiConnectivityService,
+    CONNECTIVITY_UPDATED_EVENT,
+} from './services/aiConnectivityService';
 import {
     settingsService,
     SETTINGS_UPDATED_EVENT,
@@ -94,6 +97,7 @@ const AppShell: React.FC = () => {
     const [customQuests, setCustomQuests] = useState<QuestConfig[]>([]);
     const [defaultQuests, setDefaultQuests] = useState<LoadedQuest[]>([]);
     const [aiSettings, setAiSettings] = useState(() => settingsService.getAiSettings());
+    const [aiConnected, setAiConnected] = useState(() => aiConnectivityService.isConnected());
     const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
     const [infoDialog, setInfoDialog] = useState<'Rules' | 'About' | null>(null);
     const [toast, setToast] = useState<string | null>(null);
@@ -186,8 +190,11 @@ const AppShell: React.FC = () => {
         }
 
         const handleSettingsUpdate = () => setAiSettings(settingsService.getAiSettings());
+        const handleConnectivityUpdate = () =>
+            setAiConnected(aiConnectivityService.isConnected());
 
         window.addEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
+        window.addEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
         const handleHashChange = () => {
             const p = pageFromHash();
             if (!p) return;
@@ -198,6 +205,7 @@ const AppShell: React.FC = () => {
         window.addEventListener('hashchange', handleHashChange);
         return () => {
             window.removeEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
+            window.removeEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
             window.removeEventListener('hashchange', handleHashChange);
         };
     }, []);
@@ -645,15 +653,19 @@ const AppShell: React.FC = () => {
                             </div>
                         )}
                         <button
-                            className="ai-chip"
+                            className={`ai-chip${aiConnected ? '' : ' offline'}`}
                             id="aiToggle"
                             type="button"
-                            aria-label="Open AI panel"
+                            aria-label={`Open AI panel (${aiConnected ? 'connected' : 'offline'})`}
                             aria-controls="aiDrawer"
                             aria-expanded={aiDrawerOpen}
+                            title={aiConnected ? 'AI connected' : 'AI offline'}
                             onClick={() => setAiDrawerOpen((open) => !open)}
                         >
-                            <span className="status-dot" aria-hidden="true" />
+                            <span
+                                className={`status-dot${aiConnected ? '' : ' offline'}`}
+                                aria-hidden="true"
+                            />
                             <span className="ai-chip-label">AI</span>
                             <span className="ai-chip-model">{modelDisplayName}</span>
                         </button>

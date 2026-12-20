@@ -186,8 +186,23 @@ describe('aiService coverage (issue #59)', () => {
             let ended = false;
             for await (const chunk of gen) full += chunk;
             ended = true;
-            expect(full).toMatch(/error/i);
+            expect(full).toMatch(/down/);
             expect(ended).toBe(true);
+        });
+
+        it('includes the HTTP status when the gateway error body is empty', async () => {
+            fetchMock.mockImplementation(async (url: string) => {
+                if (String(url) === '/locales/en.json') return okJson({});
+                if (String(url) === '/api/generate') {
+                    return new Response('', { status: 502 });
+                }
+                throw new Error(`unhandled fetch ${url}`);
+            });
+            chatManager.initialize('sys');
+            const gen = chatManager.sendMessageStream('hi', []);
+            let full = '';
+            for await (const chunk of gen) full += chunk;
+            expect(full).toContain('Community Gateway Error: HTTP 502');
         });
     });
 

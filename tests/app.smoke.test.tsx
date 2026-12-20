@@ -16,4 +16,17 @@ describe('App smoke', () => {
         expect(screen.getAllByRole('navigation', { name: /Primary/ }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Create a quest' })).toBeInTheDocument();
     });
+
+    it('marks the AI chip offline when disconnected', () => {
+        localStorage.removeItem('questcraft-ai-connectivity-status');
+        render(
+            <LanguageProvider>
+                <App />
+            </LanguageProvider>
+        );
+        const chip = document.getElementById('aiToggle');
+        expect(chip).toHaveClass('offline');
+        expect(chip).toHaveAttribute('aria-label', 'Open AI panel (offline)');
+        expect(chip?.querySelector('.status-dot')).toHaveClass('offline');
+    });
 });

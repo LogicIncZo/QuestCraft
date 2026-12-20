@@ -38,14 +38,14 @@ const providerStatus = (providerId: string, connected: boolean) => {
             name,
             subtitle: connected
                 ? 'Free tier · connected · resilient chain'
-                : 'Free tier · checking connection',
+                : 'Free tier · offline · cannot reach the gateway',
         };
     }
     return {
         name,
         subtitle: connected
             ? 'Connected · key kept in this tab only'
-            : 'Not connected · add your key in Settings',
+            : 'Offline · check your key and connection in Settings',
     };
 };
 
@@ -276,11 +276,14 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                             : msg
                     )
                 );
-            } catch (error) {
+            } catch (error: any) {
                 console.error(error);
+                const detail = error?.message ? `: ${error.message}` : '';
                 setMessages((prev) =>
                     prev.map((msg) =>
-                        msg.id === modelResponseId ? { ...msg, content: t('error') } : msg
+                        msg.id === modelResponseId
+                            ? { ...msg, content: `${t('error')}${detail}` }
+                            : msg
                     )
                 );
             } finally {
@@ -337,8 +340,8 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                             <strong>{status.name}</strong>
                             <p className="tiny">{status.subtitle}</p>
                         </div>
-                        <span className="status-pill small">
-                            <span className="status-dot" />
+                        <span className={`status-pill small${connected ? '' : ' offline'}`}>
+                            <span className={`status-dot${connected ? '' : ' offline'}`} />
                             {connected ? 'Ready' : 'Offline'}
                         </span>
                     </div>
@@ -527,9 +530,11 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                         <div className="drawer-section-head">Recent activity</div>
                         {recentLogs.length === 0 ? (
                             <div className="activity-row">
-                                <span className="activity-dot ok" />
+                                <span
+                                    className={`activity-dot${connected ? ' ok' : ' offline'}`}
+                                />
                                 <div>
-                                    <strong>Ready at the table</strong>
+                                    <strong>{connected ? 'Ready at the table' : 'AI offline'}</strong>
                                     <p className="tiny">
                                         {status.name} · {connected ? 'connected' : 'offline'}
                                     </p>
@@ -542,10 +547,14 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                         className={`activity-dot${log.error ? ' error' : ' ok'}`}
                                     />
                                     <div>
-                                        <strong>{log.mode}</strong>
+                                        <strong>{log.mode}{log.error ? ' · failed' : ''}</strong>
                                         <p className="tiny">
                                             {relativeTime(log.timestamp)}
-                                            {log.model ? ` · ${log.model}` : ''}
+                                            {log.error
+                                                ? ` · ${log.error}`
+                                                : log.model
+                                                  ? ` · ${log.model}`
+                                                  : ''}
                                         </p>
                                     </div>
                                 </div>

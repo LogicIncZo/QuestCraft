@@ -257,8 +257,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     Used for story generation, quest creation, and chat.
                                 </p>
                             </div>
-                            <span className="status-pill">
-                                <span className="status-dot" />
+                            <span className={`status-pill${connected ? '' : ' offline'}`}>
+                                <span className={`status-dot${connected ? '' : ' offline'}`} />
                                 {connected ? 'Connected' : 'Offline'}
                             </span>
                         </div>
