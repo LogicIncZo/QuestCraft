@@ -42,24 +42,9 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
     const visibleCount = single ? 2 : count;
 
     const handleMode = (next: SetupMode) => {
+        // Keep the multiplayer count and seat names intact; single-player
+        // display overrides seat 2 with Ada (AI) without mutating state.
         setMode(next);
-        if (next === 'single') {
-            setCount(2);
-            setNames((prev) => {
-                const nextNames = [...prev];
-                nextNames[1] = 'Ada (AI)';
-                return nextNames;
-            });
-        } else {
-            setNames((prev) => {
-                if (prev[1] === 'Ada (AI)') {
-                    const nextNames = [...prev];
-                    nextNames[1] = 'Player 2';
-                    return nextNames;
-                }
-                return prev;
-            });
-        }
     };
 
     const handleNameChange = (index: number, value: string) => {

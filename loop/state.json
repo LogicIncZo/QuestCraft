@@ -57,9 +57,12 @@
             "id": 11,
             "title": "Setup mode toggle forgets custom Seat 2 name and resets player count",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Toggling single <-> multiplayer restores the previous multiplayer count and seat 2 name; component test covers it.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:25:07.684Z",
+            "verifiedHead": "474b06c",
+            "verifiedDirty": true
         },
         {
             "id": 14,
