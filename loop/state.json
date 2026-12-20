@@ -134,9 +134,12 @@
             "id": 8,
             "title": "Language switch is unwired for most UI",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Navigation, library, setup, game HUD/cards and saved-session copy translate for en/es/hi/ta; tests cover language switching in key screens.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T08:15:08.124Z",
+            "verifiedHead": "6fbcd2a",
+            "verifiedDirty": true
         },
         {
             "id": 15,

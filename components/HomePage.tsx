@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { LanguageCode, LoadedQuest, QuestConfig, TableGameData } from '../types';
 import { useTranslation } from '../services/i18n';
 import { buildQuestView } from '../utils/questView';
+import { getLocalizedString } from '../utils/localization';
 import { Icon } from './Icon';
 import ImportQuestModal from './ImportQuestModal';
 
@@ -36,7 +37,7 @@ const HomePage: React.FC<HomePageProps> = ({
     isMakerModeEnabled,
     onToast,
 }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const [query, setQuery] = useState('');
     const [importOpen, setImportOpen] = useState(false);
 
@@ -78,19 +79,24 @@ const HomePage: React.FC<HomePageProps> = ({
     });
 
     const countLabel = needle
-        ? `${matches.length} of ${views.length} quests`
-        : `${views.length} quests`;
+        ? t('shelfCountFiltered', { count: matches.length, total: views.length })
+        : t('shelfCount', { count: views.length });
 
     let sessionCard: React.ReactNode = null;
     if (savedGame && savedGame.players.length) {
         const current = savedGame.players[savedGame.current] || savedGame.players[0];
-        const questName = savedGame.questConfig.name.en || Object.values(savedGame.questConfig.name)[0];
+        const questName = getLocalizedString(
+            savedGame.questConfig.name,
+            language as LanguageCode
+        );
         const locations = savedGame.questConfig.board.locations;
         const space = locations.length ? locations[current.position % locations.length] : null;
-        const spaceName = space ? space.name.en || Object.values(space.name)[0] : '';
+        const spaceName = space
+            ? getLocalizedString(space.name, language as LanguageCode)
+            : '';
         const isResolve = savedGame.phase === 'resolve';
         sessionCard = (
-            <aside className="session-card paper" aria-label="Continue saved game">
+            <aside className="session-card paper" aria-label={t('sessionAria')}>
                 <div
                     className="paper-band accent-brass"
                     style={{
@@ -99,19 +105,25 @@ const HomePage: React.FC<HomePageProps> = ({
                     }}
                 />
                 <div className="session-body">
-                    <div className="session-kicker">Saved at the table</div>
+                    <div className="session-kicker">{t('sessionKicker')}</div>
                     <h2>{questName}</h2>
                     <p className="session-meta">
-                        Turn {savedGame.turn} · {current.name}'s turn ·{' '}
-                        {savedGame.players.length} players
+                        {t('sessionMeta', {
+                            turn: savedGame.turn,
+                            player: current.name,
+                            players: savedGame.players.length,
+                        })}
                     </p>
                     <p className="session-copy">
                         {savedGame.card && savedGame.card.title
-                            ? `${savedGame.card.title} is on the table.`
-                            : `${current.name} is ready to roll from ${spaceName}.`}
+                            ? t('sessionCardOnTable', { title: savedGame.card.title })
+                            : t('sessionReadyToRoll', {
+                                  player: current.name,
+                                  space: spaceName,
+                              })}
                     </p>
                     <button className="btn btn-dark" type="button" onClick={onResume}>
-                        {isResolve ? 'Return to the table' : 'Resume game'}
+                        {isResolve ? t('returnToTable') : t('resumeGame')}
                         <Icon name="arrow" />
                     </button>
                 </div>
@@ -125,14 +137,11 @@ const HomePage: React.FC<HomePageProps> = ({
                 <section className="hero">
                     <div className="hero-copy-block">
                         <h1 id="library-title">
-                            Pick a quest.
+                            {t('homeHeroTitle1')}
                             <br />
-                            Pull up a chair.
+                            {t('homeHeroTitle2')}
                         </h1>
-                        <p className="hero-lede">
-                            QuestCraft turns any subject into a playable board game. Choose a quest
-                            below, or bring your own idea to the table.
-                        </p>
+                        <p className="hero-lede">{t('homeHeroLede')}</p>
                         <div className="hero-actions">
                             {isMakerModeEnabled && (
                                 <button
@@ -140,7 +149,7 @@ const HomePage: React.FC<HomePageProps> = ({
                                     type="button"
                                     onClick={() => onNavigate('maker')}
                                 >
-                                    Create a quest
+                                    {t('homeCreateQuest')}
                                 </button>
                             )}
                             <button
@@ -149,12 +158,10 @@ const HomePage: React.FC<HomePageProps> = ({
                                 onClick={() => setImportOpen(true)}
                             >
                                 <Icon name="import" />
-                                Import a quest file
+                                {t('homeImportQuest')}
                             </button>
                         </div>
-                        <p className="hero-note">
-                            No account needed. Quests and progress save in this browser.
-                        </p>
+                        <p className="hero-note">{t('homeHeroNote')}</p>
                     </div>
                     {sessionCard}
                 </section>
@@ -162,7 +169,7 @@ const HomePage: React.FC<HomePageProps> = ({
                 <section className="shelf" aria-labelledby="shelf-title">
                     <div className="shelf-head">
                         <div className="shelf-title-row">
-                            <h2 id="shelf-title">Quest shelf</h2>
+                            <h2 id="shelf-title">{t('shelfTitle')}</h2>
                             <span className="quest-count">{countLabel}</span>
                         </div>
                         <label className="search-box">
@@ -172,17 +179,18 @@ const HomePage: React.FC<HomePageProps> = ({
                                 id="questSearch"
                                 value={query}
                                 onChange={(event) => setQuery(event.target.value)}
-                                placeholder="Search quests"
-                                aria-label="Search quests"
+                                placeholder={t('searchQuestsPlaceholder')}
+                                aria-label={t('searchQuestsPlaceholder')}
                             />
                         </label>
                     </div>
 
                     {matches.length === 0 ? (
                         <div className="empty-state">
-                            <strong>No quest matches “{query.trim()}”</strong>
-                            Try a topic like “climate”, “city”, or “AI”, or clear the search to see
-                            the full shelf.
+                            <strong>
+                                {t('emptyNoMatchTitle', { query: query.trim() })}
+                            </strong>
+                            {t('emptyNoMatchBody')}
                         </div>
                     ) : (
                         <div className="quest-grid" id="questGrid">
@@ -217,10 +225,12 @@ const HomePage: React.FC<HomePageProps> = ({
                                         </span>
                                         <span className="quest-foot">
                                             <span className="quest-foot-meta">
-                                                {view.locations.length} spaces
+                                                {t('spacesCount', {
+                                                    count: view.locations.length,
+                                                })}
                                             </span>
                                             <span className="quest-open">
-                                                Open quest <Icon name="arrow" />
+                                                {t('openQuest')} <Icon name="arrow" />
                                             </span>
                                         </span>
                                     </span>
@@ -237,7 +247,12 @@ const HomePage: React.FC<HomePageProps> = ({
                 onImported={(config) => {
                     onImportQuest(config);
                     onToast(
-                        `Added “${config.name.en || Object.values(config.name)[0]}” to the shelf`
+                        t('addedToShelfToast', {
+                            questName:
+                                config.name.en ||
+                                Object.values(config.name)[0] ||
+                                '',
+                        })
                     );
                 }}
             />

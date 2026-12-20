@@ -12,7 +12,7 @@ interface InfoDialogProps {
 }
 
 const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const closeRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -48,7 +48,9 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                     <div className="modal-head">
                         <div>
                             <p className="kicker">
-                                {section === 'About' ? 'About this quest' : 'How to play'}
+                                {section === 'About'
+                                    ? t('infoAboutQuest')
+                                    : t('infoHowToPlay')}
                             </p>
                             <h2 id="info-dialog-title">
                                 {view.name} · {info.title}
@@ -58,7 +60,7 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                             ref={closeRef}
                             className="icon-btn"
                             type="button"
-                            aria-label="Close dialog"
+                            aria-label={t('infoCloseDialog')}
                             onClick={onClose}
                         >
                             <Icon name="close" />
@@ -71,7 +73,7 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                     </div>
                     <div className="modal-actions">
                         <button className="btn btn-primary btn-sm" type="button" onClick={onClose}>
-                            Close
+                            {t('close')}
                         </button>
                     </div>
                 </div>

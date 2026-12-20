@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { QuestConfig } from '../types';
 import { Icon } from './Icon';
 import { normalizeQuestConfig, QuestValidationError } from '../utils/questView';
+import { useTranslation } from '../services/i18n';
 
 interface ImportQuestModalProps {
     open: boolean;
@@ -10,6 +11,7 @@ interface ImportQuestModalProps {
 }
 
 const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onImported }) => {
+    const { t } = useTranslation();
     const [url, setUrl] = useState('');
     const [json, setJson] = useState('');
     const [error, setError] = useState('');
@@ -40,7 +42,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
             onClose();
         } catch (err) {
             if (err instanceof QuestValidationError) setError(err.message);
-            else setError('Could not read that quest file. Check its JSON structure.');
+            else setError(t('importReadError'));
         }
     };
 
@@ -49,11 +51,11 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
         const urlValue = url.trim();
         const jsonValue = json.trim();
         if (!urlValue && !jsonValue) {
-            setError('Add a quest URL or paste quest JSON first.');
+            setError(t('importMissingError'));
             return;
         }
         if (source === 'url' && !urlValue) {
-            setError('Paste a quest URL first, or use the JSON box below.');
+            setError(t('importUrlMissingError'));
             return;
         }
 
@@ -62,7 +64,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
             try {
                 parsed = JSON.parse(jsonValue);
             } catch {
-                setError('That is not valid JSON yet. Check for a missing quote, comma, or brace.');
+                setError(t('importInvalidJsonError'));
                 return;
             }
             importRaw(parsed);
@@ -70,7 +72,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
         }
 
         if (!urlValue) {
-            setError('Add a quest URL or paste quest JSON first.');
+            setError(t('importMissingError'));
             return;
         }
 
@@ -84,13 +86,13 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
             try {
                 parsed = JSON.parse(text);
             } catch {
-                setError('That link did not return quest JSON.');
+                setError(t('importNotJsonError'));
                 return;
             }
             importRaw(parsed);
         } catch (err: any) {
             console.error('Failed to load quest from URL', err);
-            setError('Could not load that URL. Check the link or paste the quest JSON below.');
+            setError(t('importUrlError'));
         } finally {
             setLoading(false);
         }
@@ -113,21 +115,19 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                 <div className="modal-body">
                     <div className="modal-head">
                         <div>
-                            <p className="kicker">Add to shelf</p>
-                            <h2 id="import-title">Import a quest</h2>
+                            <p className="kicker">{t('importAddToShelf')}</p>
+                            <h2 id="import-title">{t('importTitle')}</h2>
                         </div>
                         <button
                             className="icon-btn"
                             type="button"
-                            aria-label="Close import dialog"
+                            aria-label={t('importCloseDialog')}
                             onClick={onClose}
                         >
                             <Icon name="close" />
                         </button>
                     </div>
-                    <p className="settings-desc">
-                        Paste a Gist or raw JSON URL, or drop the quest file contents below.
-                    </p>
+                    <p className="settings-desc">{t('importDescription')}</p>
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();
@@ -135,7 +135,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                         }}
                     >
                         <label className="form-field">
-                            <span className="field-label">Quest URL</span>
+                            <span className="field-label">{t('importQuestUrl')}</span>
                             <div className="input-row">
                                 <input
                                     ref={urlRef}
@@ -144,7 +144,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                                     value={url}
                                     onChange={(event) => setUrl(event.target.value)}
                                     placeholder="https://gist.github.com/…"
-                                    aria-label="Quest URL"
+                                    aria-label={t('importQuestUrl')}
                                 />
                                 <button
                                     className="btn btn-paper btn-sm"
@@ -152,22 +152,22 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                                     onClick={() => submit('url')}
                                     disabled={loading}
                                 >
-                                    {loading ? 'Loading…' : 'Load'}
+                                    {loading ? t('importLoading') : t('importLoad')}
                                 </button>
                             </div>
                         </label>
                         <div className="or-rule">
-                            <span>or paste JSON</span>
+                            <span>{t('importOrPasteJson')}</span>
                         </div>
                         <label className="form-field">
-                            <span className="field-label">Quest JSON</span>
+                            <span className="field-label">{t('importQuestJson')}</span>
                             <textarea
                                 className="text-input mono-input"
                                 rows={5}
                                 value={json}
                                 onChange={(event) => setJson(event.target.value)}
                                 placeholder='{ "name": { "en": "My quest" }, … }'
-                                aria-label="Quest JSON"
+                                aria-label={t('importQuestJson')}
                             />
                         </label>
                         <p className="form-error" role="alert" hidden={!error}>
@@ -179,14 +179,14 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                                 type="button"
                                 onClick={onClose}
                             >
-                                Cancel
+                                {t('importCancel')}
                             </button>
                             <button
                                 className="btn btn-primary btn-sm"
                                 type="submit"
                                 disabled={loading}
                             >
-                                Add to shelf
+                                {t('importAddToShelf')}
                             </button>
                         </div>
                     </form>

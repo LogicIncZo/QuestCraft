@@ -38,7 +38,7 @@ describe('ConfirmDialog (issue #79 item 3)', () => {
         await userEvent.click(screen.getByRole('button', { name: 'trigger' }));
         expect(await screen.findByText('Delete all progress?')).toBeInTheDocument();
 
-        await userEvent.click(screen.getByRole('button', { name: 'continue' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
         await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
     });
 
@@ -49,7 +49,7 @@ describe('ConfirmDialog (issue #79 item 3)', () => {
         await userEvent.click(screen.getByRole('button', { name: 'trigger' }));
         await screen.findByText('Delete all progress?');
 
-        await userEvent.click(screen.getByRole('button', { name: 'close' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
         await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
     });
 
@@ -112,7 +112,7 @@ describe('ConfirmDialog escape layering (issue #95)', () => {
             // observable signal that the effect chain has completed — dispatch
             // before it and Escape is silently dropped.
             await waitFor(() =>
-                expect(screen.getByRole('button', { name: 'close' })).toHaveFocus()
+                expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
             );
 
             // Dispatch at the dialog itself, not document: real Escape targets

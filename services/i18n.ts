@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { settingsService } from './settingsService';
 import type { LanguageCode } from '../types';
+import enLocale from '../public/locales/en.json';
 
 interface LanguageContextType {
     language: LanguageCode;
@@ -52,7 +53,8 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     };
 
     const t = (key: string, replacements: Record<string, string | number> = {}): string => {
-        let translation = translations[key] || key;
+        const fallback = (enLocale as Record<string, string>)[key];
+        let translation = translations[key] || fallback || key;
         Object.entries(replacements).forEach(([placeholder, value]) => {
             translation = translation.replace(`{${placeholder}}`, String(value));
         });

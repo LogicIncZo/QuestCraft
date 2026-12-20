@@ -239,7 +239,7 @@ const AppShell: React.FC = () => {
 
     const handleExitGameWithConfirm = useCallback(async () => {
         const confirmed = await confirm({
-            title: 'End this game?',
+            title: t('endGameConfirmTitle'),
             message: t('confirmEndGame'),
             confirmLabel: t('endGame'),
         });
@@ -264,11 +264,10 @@ const AppShell: React.FC = () => {
             if (page === 'game') {
                 if (next === 'game') return;
                 const confirmed = await confirm({
-                    title: 'Leave the table?',
-                    message:
-                        'Your game is saved. You can pick it up from the Play shelf whenever you are ready.',
-                    confirmLabel: 'Leave & save',
-                    cancelLabel: 'Stay',
+                    title: t('leaveTableTitle'),
+                    message: t('leaveTableMessage'),
+                    confirmLabel: t('leaveAndSave'),
+                    cancelLabel: t('stayOnPage'),
                     tone: 'primary',
                 });
                 if (!confirmed) return;
@@ -285,10 +284,9 @@ const AppShell: React.FC = () => {
                 const confirmed =
                     !draftQuestForChat ||
                     (await confirm({
-                        title: 'Leave the Quest Maker?',
-                        message:
-                            'You have an unsaved quest draft. Are you sure you want to leave the Quest Maker? Your draft will be lost.',
-                        confirmLabel: 'Leave maker',
+                        title: t('leaveMakerTitle'),
+                        message: t('leaveMakerMessage'),
+                        confirmLabel: t('leaveMaker'),
                     }));
                 if (!confirmed) return;
                 setDraftQuestForChat(null);
@@ -300,7 +298,7 @@ const AppShell: React.FC = () => {
                 setPage(next);
             }
         },
-        [page, draftQuestForChat, confirm]
+        [page, draftQuestForChat, confirm, t]
     );
 
     const handleOpenQuest = useCallback((config: QuestConfig, key: string) => {
@@ -326,8 +324,9 @@ const AppShell: React.FC = () => {
         const table = loadSavedTable();
         if (!table) {
             setSavedGame(null);
-            showToast('No saved game found');
+            showToast(t('noSavedGameToast'));
             return;
+
         }
         setActiveQuest({
             config: table.questConfig,
@@ -336,7 +335,7 @@ const AppShell: React.FC = () => {
         setGameData(table);
         setPage('game');
         window.history.pushState(null, '', '#');
-    }, [showToast]);
+    }, [showToast, t]);
 
     const saveCustom = useCallback((config: QuestConfig) => {
         const newQuests = getCustomQuestsFromStorage();
@@ -378,9 +377,9 @@ const AppShell: React.FC = () => {
         async (questName: string) => {
             if (!isMakerModeEnabled) return;
             const confirmed = await confirm({
-                title: 'Delete this quest?',
-                message: `Are you sure you want to delete the quest "${questName}"? This cannot be undone.`,
-                confirmLabel: 'Delete quest',
+                title: t('deleteQuestTitle'),
+                message: t('deleteQuestMessage', { questName }),
+                confirmLabel: t('deleteQuestConfirm'),
             });
             if (confirmed) {
                 const newQuests = customQuests.filter(
@@ -388,10 +387,10 @@ const AppShell: React.FC = () => {
                 );
                 saveCustomQuestsToStorage(newQuests);
                 setCustomQuests(newQuests);
-                showToast(`Deleted “${questName}”`);
+                showToast(t('deletedToast', { questName }));
             }
         },
-        [confirm, customQuests, showToast]
+        [confirm, customQuests, showToast, t]
     );
 
     const handleEditQuest = useCallback(
@@ -422,7 +421,10 @@ const AppShell: React.FC = () => {
         className,
         withIcons,
     }) => (
-        <nav className={className} aria-label={withIcons ? 'Primary mobile' : 'Primary'}>
+        <nav
+            className={className}
+            aria-label={withIcons ? t('navPrimaryMobile') : t('navPrimary')}
+        >
             <button
                 type="button"
                 className={navKey === 'home' ? 'active' : undefined}
@@ -430,7 +432,7 @@ const AppShell: React.FC = () => {
                 onClick={() => handleNavigate('home')}
             >
                 {withIcons && <Icon name="play" />}
-                <span>Play</span>
+                <span>{t('navPlay')}</span>
             </button>
             {isMakerModeEnabled && (
                 <button
@@ -440,7 +442,7 @@ const AppShell: React.FC = () => {
                     onClick={() => handleNavigate('maker')}
                 >
                     {withIcons && <Icon name="edit" />}
-                    <span>Create</span>
+                    <span>{t('navCreate')}</span>
                 </button>
             )}
             <button
@@ -450,7 +452,7 @@ const AppShell: React.FC = () => {
                 onClick={() => handleNavigate('docs')}
             >
                 {withIcons && <Icon name="book" />}
-                <span>Learn</span>
+                <span>{t('navLearn')}</span>
             </button>
             <button
                 type="button"
@@ -459,7 +461,7 @@ const AppShell: React.FC = () => {
                 onClick={() => handleNavigate('settings')}
             >
                 {withIcons && <Icon name="gear" />}
-                <span>Settings</span>
+                <span>{t('navSettings')}</span>
             </button>
         </nav>
     );
@@ -469,7 +471,7 @@ const AppShell: React.FC = () => {
             <div
                 className="h-10 w-10 animate-spin rounded-full border-4 border-felt-600 border-t-brass"
                 role="status"
-                aria-label="Loading"
+                aria-label={t('ariaLoading')}
             />
         </div>
     );
@@ -553,7 +555,11 @@ const AppShell: React.FC = () => {
                 );
             case 'docs':
                 return (
-                    <section className="screen active" id="screen-docs" aria-label="Learn">
+                    <section
+                        className="screen active"
+                        id="screen-docs"
+                        aria-label={t('navLearn')}
+                    >
                         <Suspense fallback={<PageLoadingFallback />}>
                             <DocsPage />
                         </Suspense>
@@ -603,7 +609,7 @@ const AppShell: React.FC = () => {
                     <button
                         className="brand"
                         type="button"
-                        aria-label="QuestCraft home"
+                        aria-label={t('ariaQuestCraftHome')}
                         onClick={() => handleNavigate('home')}
                     >
                         <span className="brand-mark" aria-hidden="true">
@@ -617,14 +623,14 @@ const AppShell: React.FC = () => {
                     {isMakerModeEnabled ? (
                         <NavButtons className="mainnav" />
                     ) : (
-                        <nav className="mainnav" aria-label="Primary">
+                        <nav className="mainnav" aria-label={t('navPrimary')}>
                             <button
                                 type="button"
                                 className={navKey === 'home' ? 'active' : undefined}
                                 aria-current={navKey === 'home' ? 'page' : undefined}
                                 onClick={() => handleNavigate('home')}
                             >
-                                Play
+                                {t('navPlay')}
                             </button>
                             <button
                                 type="button"
@@ -632,7 +638,7 @@ const AppShell: React.FC = () => {
                                 aria-current={navKey === 'docs' ? 'page' : undefined}
                                 onClick={() => handleNavigate('docs')}
                             >
-                                Learn
+                                {t('navLearn')}
                             </button>
                             <button
                                 type="button"
@@ -640,7 +646,7 @@ const AppShell: React.FC = () => {
                                 aria-current={navKey === 'settings' ? 'page' : undefined}
                                 onClick={() => handleNavigate('settings')}
                             >
-                                Settings
+                                {t('navSettings')}
                             </button>
                         </nav>
                     )}
@@ -652,14 +658,14 @@ const AppShell: React.FC = () => {
                                     type="button"
                                     onClick={() => setInfoDialog('Rules')}
                                 >
-                                    Rules
+                                    {t('rulesLabel')}
                                 </button>
                                 <button
                                     className="top-text-btn"
                                     type="button"
                                     onClick={() => setInfoDialog('About')}
                                 >
-                                    About
+                                    {t('aboutLabel')}
                                 </button>
                             </div>
                         )}
@@ -667,10 +673,18 @@ const AppShell: React.FC = () => {
                             className={`ai-chip${aiConnected ? '' : ' offline'}`}
                             id="aiToggle"
                             type="button"
-                            aria-label={`Open AI panel (${aiConnected ? 'connected' : 'offline'})`}
+                            aria-label={t('aiPanelLabel', {
+                                status: aiConnected
+                                    ? t('statusConnected')
+                                    : t('statusOffline'),
+                            })}
                             aria-controls="aiDrawer"
                             aria-expanded={aiDrawerOpen}
-                            title={aiConnected ? 'AI connected' : 'AI offline'}
+                            title={
+                                aiConnected
+                                    ? t('aiConnectedTitle')
+                                    : t('aiOfflineTitle')
+                            }
                             onClick={() => setAiDrawerOpen((open) => !open)}
                         >
                             <span
@@ -687,7 +701,7 @@ const AppShell: React.FC = () => {
                                 type="button"
                                 onClick={handleExitGameWithConfirm}
                             >
-                                End game
+                                {t('endGameAction')}
                             </button>
                         )}
                     </div>
@@ -698,7 +712,7 @@ const AppShell: React.FC = () => {
                 {isMakerModeEnabled ? (
                     <NavButtons className="mobile-nav" withIcons />
                 ) : (
-                    <nav className="mobile-nav" aria-label="Primary mobile">
+                    <nav className="mobile-nav" aria-label={t('navPrimaryMobile')}>
                         <button
                             type="button"
                             className={navKey === 'home' ? 'active' : undefined}
@@ -706,7 +720,7 @@ const AppShell: React.FC = () => {
                             onClick={() => handleNavigate('home')}
                         >
                             <Icon name="play" />
-                            <span>Play</span>
+                            <span>{t('navPlay')}</span>
                         </button>
                         <button
                             type="button"
@@ -715,7 +729,7 @@ const AppShell: React.FC = () => {
                             onClick={() => handleNavigate('docs')}
                         >
                             <Icon name="book" />
-                            <span>Learn</span>
+                            <span>{t('navLearn')}</span>
                         </button>
                         <button
                             type="button"
@@ -724,7 +738,7 @@ const AppShell: React.FC = () => {
                             onClick={() => handleNavigate('settings')}
                         >
                             <Icon name="gear" />
-                            <span>Settings</span>
+                            <span>{t('navSettings')}</span>
                         </button>
                     </nav>
                 )}

@@ -16,6 +16,7 @@ import {
 import { playerScore } from '../utils/tableGame';
 import { resourceDisplayName } from '../utils/questView';
 import { Icon } from './Icon';
+import { useTranslation } from '../services/i18n';
 
 interface ActionPanelProps {
     data: TableGameData;
@@ -53,6 +54,7 @@ const IdleCard: React.FC<{ data: TableGameData; language: LanguageCode }> = ({
     data,
     language,
 }) => {
+    const { t } = useTranslation();
     const quest = data.questConfig;
     const player = data.players[data.current];
     if (!player) return null;
@@ -64,67 +66,69 @@ const IdleCard: React.FC<{ data: TableGameData; language: LanguageCode }> = ({
     const locName = loc ? getLocalizedString(loc.name, language) : '';
     const rolling = data.phase === 'rolling';
     const moving = data.phase === 'moving';
-    let title = 'Roll the dice';
-    let story = `${player.name} rolls two dice, moves clockwise, and resolves the space they land on.`;
+    let title = t('idleRollTitle');
+    let story = t('idleRollStory', { player: player.name });
     if (player.inJail) {
-        title = 'In jail';
+        title = t('idleJailTitle');
         story =
             player.jailTurns >= 1
-                ? `${player.name} has served their turn and is released on the next roll.`
-                : `${player.name} must serve one turn in jail before moving again.`;
+                ? t('idleJailServed', { player: player.name })
+                : t('idleJailMustServe', { player: player.name });
     } else if (rolling) {
-        title = 'Dice in the air';
-        story = `${player.name} rolls two dice — the table is watching.`;
+        title = t('idleRollingTitle');
+        story = t('idleRollingStory', { player: player.name });
     } else if (moving) {
-        title = 'On the move';
-        story = `${player.name} is counting spaces from ${locName}.`;
+        title = t('idleMovingTitle');
+        story = t('idleMovingStory', {
+            player: player.name,
+            location: locName,
+        });
     } else if (player.isAI) {
-        title = `${player.name} is up`;
-        story = `${player.name} is an AI seat. It rolls and chooses on its own, then passes the dice.`;
+        title = t('idleAiTitle', { player: player.name });
+        story = t('idleAiStory', { player: player.name });
     }
     return (
         <article className="paper action-card">
             <div className="paper-band accent-felt" />
             <div className="card-body">
                 <p className="card-kicker">
-                    Turn {data.turn} · {player.name}
+                    {t('turnKicker', { turn: data.turn, player: player.name })}
                 </p>
                 <h2 className="card-title">{title}</h2>
                 <p className="card-story">{story}</p>
-                <ul className="idle-guide" aria-label="What each space means">
+                <ul className="idle-guide" aria-label={t('idleGuideAria')}>
                     <li>
                         <span className="guide-swatch" />
                         <span>
-                            <strong>Property</strong> — a story scenario with a choice that
-                            shifts resources.
+                            <strong>{t('guidePropertyLabel')}</strong> —{' '}
+                            {t('guidePropertyText')}
                         </span>
                     </li>
                     <li>
                         <span className="guide-swatch plum" />
                         <span>
-                            <strong>Chance</strong> — draw from the chance deck for an immediate
-                            twist.
+                            <strong>{t('guideChanceLabel')}</strong> —{' '}
+                            {t('guideChanceText')}
                         </span>
                     </li>
                     <li>
                         <span className="guide-swatch tide" />
                         <span>
-                            <strong>Community</strong> — a shared event from the community
-                            chest deck.
+                            <strong>{t('guideCommunityLabel')}</strong> —{' '}
+                            {t('guideCommunityText')}
                         </span>
                     </li>
                     <li>
                         <span className="guide-swatch clay" />
                         <span>
-                            <strong>Fee</strong> — a mandatory cost; the card shows exactly what
-                            changes.
+                            <strong>{t('guideFeeLabel')}</strong> — {t('guideFeeText')}
                         </span>
                     </li>
                     <li>
                         <span className="guide-swatch stone" />
                         <span>
-                            <strong>Corners</strong> — start, jail, and parking resolve at no
-                            cost.
+                            <strong>{t('guideCornersLabel')}</strong> —{' '}
+                            {t('guideCornersText')}
                         </span>
                     </li>
                 </ul>
@@ -150,6 +154,7 @@ const GameOverCard: React.FC<{
     onPlayAgain: () => void;
     onBackToShelf: () => void;
 }> = ({ data, language, onPlayAgain, onBackToShelf }) => {
+    const { t } = useTranslation();
     const quest = data.questConfig;
     const locations = quest.board.locations;
     const ranked = data.players
@@ -165,10 +170,12 @@ const GameOverCard: React.FC<{
     const questName = getLocalizedString(quest.name, language);
     return (
         <CardFrame band="accent-brass">
-            <p className="card-kicker">Quest complete</p>
-            <h2 className="card-title">{winner.name} wins the table</h2>
+            <p className="card-kicker">{t('gameOverKicker')}</p>
+            <h2 className="card-title">
+                {t('gameOverTitle', { winner: winner.name })}
+            </h2>
             <p className="card-story">
-                The last seat with positive resources takes {questName}.
+                {t('gameOverStory', { quest: questName })}
             </p>
             <ol className="ranking">
                 {ranked.map(({ player, index }) => {
@@ -181,10 +188,14 @@ const GameOverCard: React.FC<{
                             : null;
                     const status =
                         index === winnerIdx
-                            ? 'Winner'
+                            ? t('gameOverWinner')
                             : player.out
-                              ? 'Out of resources'
-                              : `On ${loc ? getLocalizedString(loc.name, language) : ''}`;
+                              ? t('gameOverOut')
+                              : t('gameOverOn', {
+                                    location: loc
+                                        ? getLocalizedString(loc.name, language)
+                                        : '',
+                                });
                     return (
                         <li key={index}>
                             <span
@@ -212,7 +223,7 @@ const GameOverCard: React.FC<{
                     onClick={onPlayAgain}
                 >
                     <Icon name="play" />
-                    Play again
+                    {t('playAgain')}
                 </button>
                 <button
                     className="btn btn-paper btn-wide"
@@ -220,10 +231,10 @@ const GameOverCard: React.FC<{
                     data-action="shelf"
                     onClick={onBackToShelf}
                 >
-                    Back to the shelf
+                    {t('backToShelf')}
                 </button>
             </div>
-            <p className="card-foot-note">A rematch keeps the same quest and seats.</p>
+            <p className="card-foot-note">{t('rematchNote')}</p>
         </CardFrame>
     );
 };
@@ -251,6 +262,7 @@ const ActionCard: React.FC<{
     onCancelGeneration,
     hasPregen,
 }) => {
+    const { t } = useTranslation();
     const isAI = player.isAI;
     const band = card.band || 'band-brass';
 
@@ -273,7 +285,7 @@ const ActionCard: React.FC<{
                             data-action="pregen"
                             onClick={onRequestPregen}
                         >
-                            <span>Read a pre-written story</span>
+                            <span>{t('sourceReadPregen')}</span>
                             <Icon name="arrow" />
                         </button>
                     )}
@@ -283,14 +295,11 @@ const ActionCard: React.FC<{
                         data-action="dynamic"
                         onClick={onRequestDynamic}
                     >
-                        <span>Ask AI for a fresh event</span>
+                        <span>{t('sourceAskAI')}</span>
                         <Icon name="arrow" />
                     </button>
                 </div>
-                <p className="card-foot-note">
-                    Fresh events use the AI connection; offline, the table uses a safe
-                    fallback story.
-                </p>
+                <p className="card-foot-note">{t('sourceFootNote')}</p>
             </CardFrame>
         );
     }
@@ -308,10 +317,12 @@ const ActionCard: React.FC<{
                         data-action="cancel-generation"
                         onClick={onCancelGeneration}
                     >
-                        {hasPregen ? 'Choose a pre-written story' : 'Use a quick dilemma'}
+                        {hasPregen
+                            ? t('generatingChoosePregen')
+                            : t('generatingQuickDilemma')}
                     </button>
                 </div>
-                <p className="card-foot-note">The table waits for the AI to finish.</p>
+                <p className="card-foot-note">{t('generatingFootNote')}</p>
             </CardFrame>
         );
     }
@@ -340,8 +351,8 @@ const ActionCard: React.FC<{
                 </div>
                 <p className="card-foot-note">
                     {isAI
-                        ? `${player.name} is choosing…`
-                        : `${player.name} chooses — the outcome applies immediately.`}
+                        ? t('choiceAiChoosing', { player: player.name })
+                        : t('choicePlayerChooses', { player: player.name })}
                 </p>
             </CardFrame>
         );
@@ -353,7 +364,7 @@ const ActionCard: React.FC<{
             className="card-foot-note"
             style={{ color: '#8a3324', fontWeight: 700 }}
         >
-            {player.name} has run out of a resource and leaves the table.
+            {t('playerOutNote', { player: player.name })}
         </p>
     ) : null;
     return (
@@ -361,7 +372,9 @@ const ActionCard: React.FC<{
             <p className="card-kicker">{card.kicker}</p>
             <h2 className="card-title">{card.title}</h2>
             {card.chosenText && (
-                <div className="choice-recap">You chose: {card.chosenText}</div>
+                <div className="choice-recap">
+                    {t('chosenRecap', { choice: card.chosenText })}
+                </div>
             )}
             <p className="outcome-text">{card.outcomeText || card.story || ''}</p>
             <div className="delta-list">
@@ -375,7 +388,7 @@ const ActionCard: React.FC<{
                         />
                     ))
                 ) : (
-                    <span className="delta flat">No resource change</span>
+                    <span className="delta flat">{t('noResourceChange')}</span>
                 )}
             </div>
             {outNote}
@@ -387,14 +400,14 @@ const ActionCard: React.FC<{
                     disabled={isAI}
                     onClick={onContinue}
                 >
-                    {isAI ? 'Passing the dice…' : 'Pass the dice'}
+                    {isAI ? t('passingDice') : t('passDice')}
                     <Icon name="arrow" />
                 </button>
             </div>
             <p className="card-foot-note">
                 {isAI
-                    ? `${player.name} is wrapping up the turn…`
-                    : 'The dice pass clockwise when you continue.'}
+                    ? t('aiWrappingUp', { player: player.name })
+                    : t('dicePassClockwise')}
             </p>
         </CardFrame>
     );

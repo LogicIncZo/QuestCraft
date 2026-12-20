@@ -23,7 +23,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
     onStart,
     onOpenInfo,
 }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const view = useMemo(
         () => buildQuestView(quest, language as LanguageCode, questKey),
         [quest, language, questKey]
@@ -73,7 +73,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
             <div className="setup">
                 <button className="back-link" type="button" onClick={onBack}>
                     <Icon name="back" />
-                    Quest shelf
+                    {t('setupBackToShelf')}
                 </button>
                 <div className="setup-grid">
                     <article className="paper brief-sheet">
@@ -84,15 +84,17 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                             }}
                         />
                         <div className="brief-body">
-                            <p className="kicker">Quest brief</p>
+                            <p className="kicker">{t('setupBriefKicker')}</p>
                             <h1 id="setup-title">{view.name}</h1>
                             <p className="brief-lede">{view.description}</p>
                             <div className="brief-meta">
-                                {view.locations.length} spaces · 2–4 players ·{' '}
-                                {view.resources.length} resources · about 25–35 min
+                                {t('setupBriefMeta', {
+                                    spaces: view.locations.length,
+                                    resources: view.resources.length,
+                                })}
                             </div>
                             <hr className="rule" />
-                            <h2 className="section-title">What you'll track</h2>
+                            <h2 className="section-title">{t('setupTrackTitle')}</h2>
                             <div className="resource-list">
                                 {view.resources.map((resource) => (
                                     <div className="resource-item" key={resource.key}>
@@ -102,11 +104,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         <div>
                                             <strong>{resource.name}</strong>
                                             <span>
-                                                Starts at {formatNumber(resource.initial)}
+                                                {t('setupStartsAt', {
+                                                    value: formatNumber(resource.initial),
+                                                })}
                                                 {resource.raw.maximumValue != null
-                                                    ? ` · range ${formatNumber(
-                                                          resource.min
-                                                      )}–${formatNumber(resource.max)}`
+                                                    ? ` ${t('setupRange', {
+                                                          min: formatNumber(resource.min),
+                                                          max: formatNumber(resource.max),
+                                                      })}`
                                                     : ''}
                                             </span>
                                         </div>
@@ -114,33 +119,27 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                 ))}
                             </div>
                             <hr className="rule" />
-                            <h2 className="section-title">How a turn works</h2>
+                            <h2 className="section-title">{t('setupTurnTitle')}</h2>
                             <ol className="turn-steps">
                                 <li>
                                     <span className="step-no">1</span>
                                     <div>
-                                        <strong>Roll and move</strong>
-                                        <p>Roll two dice and move around the board in order.</p>
+                                        <strong>{t('setupStep1Title')}</strong>
+                                        <p>{t('setupStep1Body')}</p>
                                     </div>
                                 </li>
                                 <li>
                                     <span className="step-no">2</span>
                                     <div>
-                                        <strong>Resolve the space</strong>
-                                        <p>
-                                            Read a story scenario, or ask the AI for a fresh
-                                            event.
-                                        </p>
+                                        <strong>{t('setupStep2Title')}</strong>
+                                        <p>{t('setupStep2Body')}</p>
                                     </div>
                                 </li>
                                 <li>
                                     <span className="step-no">3</span>
                                     <div>
-                                        <strong>Apply the outcome</strong>
-                                        <p>
-                                            Your choice shifts your resources, then the dice pass
-                                            on.
-                                        </p>
+                                        <strong>{t('setupStep3Title')}</strong>
+                                        <p>{t('setupStep3Body')}</p>
                                     </div>
                                 </li>
                             </ol>
@@ -151,14 +150,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                     type="button"
                                     onClick={() => onOpenInfo('Rules')}
                                 >
-                                    Rules
+                                    {t('setupRulesLink')}
                                 </button>
                                 <button
                                     className="text-link"
                                     type="button"
                                     onClick={() => onOpenInfo('About')}
                                 >
-                                    About this quest
+                                    {t('setupAboutQuestLink')}
                                 </button>
                             </div>
                         </div>
@@ -167,16 +166,13 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                     <section className="paper setup-panel" aria-labelledby="setup-panel-title">
                         <div className="paper-band accent-felt" />
                         <div className="setup-body">
-                            <p className="kicker">Table setup</p>
-                            <h2 id="setup-panel-title">Who's playing?</h2>
-                            <p className="setup-sub">
-                                Pick a mode and name your seats. You can start playing in one
-                                click.
-                            </p>
+                            <p className="kicker">{t('setupPanelKicker')}</p>
+                            <h2 id="setup-panel-title">{t('setupWhoPlaying')}</h2>
+                            <p className="setup-sub">{t('setupSub')}</p>
 
                             <div className="field">
                                 <span className="field-label" id="mode-label">
-                                    Game mode
+                                    {t('setupGameMode')}
                                 </span>
                                 <div
                                     className="segmented"
@@ -189,7 +185,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         aria-pressed={mode === 'multi'}
                                         onClick={() => handleMode('multi')}
                                     >
-                                        Multiplayer
+                                        {t('setupMultiplayer')}
                                     </button>
                                     <button
                                         className={`segment${mode === 'single' ? ' active' : ''}`}
@@ -197,14 +193,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         aria-pressed={mode === 'single'}
                                         onClick={() => handleMode('single')}
                                     >
-                                        Single player vs AI
+                                        {t('setupSinglePlayer')}
                                     </button>
                                 </div>
                             </div>
 
                             <div className="field" hidden={single}>
                                 <span className="field-label" id="count-label">
-                                    Players
+                                    {t('setupPlayersLabel')}
                                 </span>
                                 <div
                                     className="segmented segmented-short"
@@ -227,7 +223,9 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                             </div>
 
                             <div className="field">
-                                <span className="field-label">Player names</span>
+                                <span className="field-label">
+                                    {t('setupPlayerNames')}
+                                </span>
                                 <div className="name-list">
                                     {Array.from({ length: visibleCount }).map((_, index) => {
                                         const value =
@@ -254,7 +252,9 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                                     maxLength={24}
                                                     value={value}
                                                     disabled={single && index === 1}
-                                                    aria-label={`Seat ${index + 1} name`}
+                                                    aria-label={t('setupSeatAria', {
+                                                        number: index + 1,
+                                                    })}
                                                     onChange={(event) =>
                                                         handleNameChange(index, event.target.value)
                                                     }
@@ -271,13 +271,10 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                 type="button"
                                 onClick={handleStart}
                             >
-                                Start game
+                                {t('setupStartGame')}
                                 <Icon name="arrow" />
                             </button>
-                            <p className="save-note">
-                                Progress saves automatically. Leave anytime and pick it up from the
-                                shelf.
-                            </p>
+                            <p className="save-note">{t('setupSaveNote')}</p>
                         </div>
                     </section>
                 </div>

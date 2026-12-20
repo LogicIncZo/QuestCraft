@@ -67,7 +67,7 @@ const drawPregenCard = (
 };
 
 const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const initial = useMemo(() => normalizeTableGame(initialData), [initialData]);
     const dataRef = useRef<TableGameData>(initial);
     const [data, setData] = useState<TableGameData>(initial);
@@ -615,16 +615,19 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     const questName = getLocalizedString(data.questConfig.name, language as LanguageCode);
     const turnText =
         phase === 'over'
-            ? `Quest complete · ${data.turn} turns`
+            ? t('gameQuestCompleteTurn', { turns: data.turn })
             : player
-              ? `${player.name}'s turn · Turn ${data.turn}`
+              ? t('gamePlayerTurn', {
+                    player: player.name,
+                    turn: data.turn,
+                })
               : '';
 
     return (
         <section
             className="screen active"
             id="screen-game"
-            aria-label="Game table"
+            aria-label={t('gameTableAria')}
             data-phase={phase}
             ref={screenRef}
         >
@@ -637,7 +640,11 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         {turnText}
                     </span>
                 </div>
-                <ol className="phase-track" id="phaseTrack" aria-label="Turn phases">
+                <ol
+                    className="phase-track"
+                    id="phaseTrack"
+                    aria-label={t('gamePhaseTrackAria')}
+                >
                     {phaseOrder.map((step, idx) => {
                         const isActive = activePhase === step;
                         const isDone = idx < doneCount;
@@ -649,22 +656,23 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                                 aria-current={isActive ? 'step' : undefined}
                             >
                                 <span>{step === 'roll' ? 1 : step === 'move' ? 2 : 3}</span>
-                                {step === 'roll' ? 'Roll' : step === 'move' ? 'Move' : 'Resolve'}
+                                {step === 'roll'
+                                    ? t('phaseRoll')
+                                    : step === 'move'
+                                      ? t('phaseMove')
+                                      : t('phaseResolve')}
                             </li>
                         );
                     })}
                 </ol>
             </div>
             <div className="table-layout">
-                <aside className="seat-rail" aria-label="Players at the table">
-                    <div className="rail-label">At the table</div>
+                <aside className="seat-rail" aria-label={t('gamePlayersAtTableAria')}>
+                    <div className="rail-label">{t('gameAtTable')}</div>
                     <div id="seatList">
                         <PlayerDashboard data={data} language={language as LanguageCode} />
                     </div>
-                    <div className="rail-note">
-                        Land on a space to draw its card. Choices change your resources and
-                        pass the dice.
-                    </div>
+                    <div className="rail-note">{t('gameRailNote')}</div>
                 </aside>
 
                 <section className="board-stage">

@@ -14,6 +14,7 @@ import {
     ringPosition,
 } from '../utils/table';
 import { Icon } from './Icon';
+import { useTranslation } from '../services/i18n';
 
 interface GameBoardProps {
     data: TableGameData;
@@ -73,15 +74,18 @@ const Die: React.FC<{ face: number; rolling?: boolean; landed?: boolean }> = ({
     face,
     rolling,
     landed,
-}) => (
-    <div
-        className={`die${rolling ? ' rolling' : ''}${landed ? ' landed' : ''}`}
-        data-face={face}
-        aria-label={`Die showing ${face}`}
-    >
-        <Pips face={face} />
-    </div>
-);
+}) => {
+    const { t } = useTranslation();
+    return (
+        <div
+            className={`die${rolling ? ' rolling' : ''}${landed ? ' landed' : ''}`}
+            data-face={face}
+            aria-label={t('dieShowing', { face })}
+        >
+            <Pips face={face} />
+        </div>
+    );
+};
 
 const GameBoard: React.FC<GameBoardProps> = ({
     data,
@@ -90,6 +94,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
     tumblingDice,
     onRoll,
 }) => {
+    const { t } = useTranslation();
     const quest: QuestConfig = data.questConfig;
     const locations = quest.board.locations || [];
     const n = locations.length;
@@ -149,12 +154,44 @@ const GameBoard: React.FC<GameBoardProps> = ({
 
     const boardClass =
         layout === 'ring' ? 'board' : `board board--${layout}`;
+    const localizedQuestName = getLocalizedString(quest.name, language);
     const boardLabel =
         layout === 'stack'
-            ? `${getLocalizedString(quest.name, language)} spaces. Current space first.`
+            ? t('boardLabelStack', { quest: localizedQuestName })
             : layout === 'track'
-              ? `${getLocalizedString(quest.name, language)}, ${n} spaces.`
-              : `${getLocalizedString(quest.name, language)} board, ${n} spaces.`;
+              ? t('boardLabelTrack', {
+                    quest: localizedQuestName,
+                    spaces: n,
+                })
+              : t('boardLabelRing', {
+                    quest: localizedQuestName,
+                    spaces: n,
+                });
+
+    const spaceTypeLabel = (type: string): string => {
+        switch (type) {
+            case 'START':
+                return t('spaceStart');
+            case 'PROPERTY':
+                return t('spaceProperty');
+            case 'CHANCE':
+                return t('spaceChance');
+            case 'TAX':
+                return t('spaceFee');
+            case 'UTILITY':
+                return t('spaceUtility');
+            case 'JAIL':
+                return t('spaceJail');
+            case 'COMMUNITY_CHEST':
+                return t('spaceCommunity');
+            case 'FREE_PARKING':
+                return t('spaceParking');
+            case 'GO_TO_JAIL':
+                return t('spaceGoToJail');
+            default:
+                return t('spaceProperty');
+        }
+    };
 
     const currentPlayer = data.players[data.current];
     const currentLoc = currentPlayer
@@ -183,7 +220,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
             const winner = data.players[winnerIdx] || currentPlayer;
             return (
                 <>
-                    <div className="center-kicker">Quest complete</div>
+                    <div className="center-kicker">{t('boardQuestComplete')}</div>
                     <div className="center-turn">
                         <span
                             className="token"
@@ -196,12 +233,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                         >
                             {initials(winner.name)}
                         </span>
-                        <span>{winner.name} wins</span>
+                        <span>{t('boardWinnerWins', { winner: winner.name })}</span>
                     </div>
-                    <div className="center-result">{data.turn} turns played</div>
-                    <p className="center-hint">
-                        The last seat with positive resources takes the quest.
-                    </p>
+                    <div className="center-result">
+                        {t('boardTurnsPlayed', { turns: data.turn })}
+                    </div>
+                    <p className="center-hint">{t('boardWinnerHint')}</p>
                 </>
             );
         }
@@ -210,48 +247,61 @@ const GameBoard: React.FC<GameBoardProps> = ({
         const landed = data.phase === 'moving';
         let result = '';
         let hint = '';
-        let buttonLabel = 'Roll dice';
+        let buttonLabel = t('boardRollDice');
         let buttonIcon: 'play' | 'arrow' = 'play';
         let disabled = false;
         if (data.phase === 'roll') {
-            result = `Turn ${data.turn} · ${playerLocalized}`;
+            result = t('boardTurnLocation', {
+                turn: data.turn,
+                location: playerLocalized,
+            });
             if (currentPlayer.inJail) {
                 buttonLabel =
-                    currentPlayer.jailTurns >= 1 ? 'Roll (released)' : 'Serve jail turn';
+                    currentPlayer.jailTurns >= 1
+                        ? t('boardRollReleased')
+                        : t('boardServeJailTurn');
                 hint = currentPlayer.isAI
-                    ? `${currentPlayer.name} is serving a jail turn…`
+                    ? t('boardAiServingJail', { player: currentPlayer.name })
                     : currentPlayer.jailTurns >= 1
-                      ? `${currentPlayer.name} is released and can roll.`
-                      : `${currentPlayer.name} serves one turn in jail, then is released.`;
+                      ? t('boardReleasedCanRoll', { player: currentPlayer.name })
+                      : t('boardServesJail', { player: currentPlayer.name });
             } else {
                 hint = currentPlayer.isAI
-                    ? `${currentPlayer.name} is rolling…`
-                    : 'Roll two dice, then resolve the space you land on.';
+                    ? t('boardAiRolling', { player: currentPlayer.name })
+                    : t('boardRollHint');
             }
             disabled = currentPlayer.isAI;
         } else if (data.phase === 'rolling') {
-            result = 'Rolling…';
-            hint = 'Dice are in the air.';
-            buttonLabel = 'Rolling…';
+            result = t('boardRolling');
+            hint = t('boardDiceInAir');
+            buttonLabel = t('boardRolling');
             disabled = true;
         } else if (data.phase === 'moving') {
-            result = `Rolled ${data.lastRoll ?? ''}`;
-            hint = `Moving to ${playerLocalized}…`;
-            buttonLabel = 'Moving…';
+            result = t('boardRolled', { roll: data.lastRoll ?? '' });
+            hint = t('boardMovingTo', { location: playerLocalized });
+            buttonLabel = t('boardMoving');
             disabled = true;
         } else if (data.phase === 'resolve') {
             result =
                 data.lastRoll != null
-                    ? `Rolled ${data.lastRoll} · ${playerLocalized}`
-                    : `Turn ${data.turn} · ${playerLocalized}`;
+                    ? t('boardRolledAt', {
+                          roll: data.lastRoll,
+                          location: playerLocalized,
+                      })
+                    : t('boardTurnLocation', {
+                          turn: data.turn,
+                          location: playerLocalized,
+                      });
             const choiceOpen =
                 data.card &&
                 data.card.kind === 'scenario' &&
                 data.card.stage === 'choice';
             hint = choiceOpen
-                ? 'Choose a response in the card.'
-                : 'Read the card and continue.';
-            buttonLabel = choiceOpen ? 'Choose a response' : 'Pass the dice';
+                ? t('boardChooseResponseHint')
+                : t('boardReadCardHint');
+            buttonLabel = choiceOpen
+                ? t('boardChooseResponse')
+                : t('boardPassDice');
             buttonIcon = 'arrow';
             disabled = true;
         }
@@ -337,6 +387,7 @@ const GameBoard: React.FC<GameBoardProps> = ({
                 const side =
                     layout === 'ring' && pos ? bandSideFor(pos.side) : 'top';
                 const name = getLocalizedString(loc.name, language);
+                const typeLabel = spaceTypeLabel(loc.type);
                 const classes = [
                     'tile',
                     isProperty ? 'tile--property' : 'tile--special',
@@ -352,8 +403,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                         className={classes}
                         data-index={index}
                         role="group"
-                        aria-label={`Space ${index + 1}: ${name}. ${meta.label}.`}
-                        title={`${name} · ${meta.label}`}
+                        aria-label={t('boardSpaceAria', {
+                            number: index + 1,
+                            name,
+                            type: typeLabel,
+                        })}
+                        title={`${name} · ${typeLabel}`}
                         style={
                             pos
                                 ? {
