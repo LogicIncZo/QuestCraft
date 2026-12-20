@@ -1,0 +1,112 @@
+{
+    "version": 1,
+    "repo": "srikanthlogic/QuestCraft",
+    "branch": "loop/issue-sweep",
+    "gate": ["typecheck", "lint", "vitest", "build"],
+    "issues": [
+        {
+            "id": 5,
+            "title": "Carbon Crawl: every player is eliminated on their first card",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "A valid Carbon Crawl starting state does not bankrupt a player on the first card; regression test covers first-card resolution.",
+            "tests": []
+        },
+        {
+            "id": 6,
+            "title": "Jail spaces have no gameplay effect",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "GO_TO_JAIL applies a documented jail rule and turns resolve it deterministically; tests cover confinement, release and just-visiting.",
+            "tests": []
+        },
+        {
+            "id": 7,
+            "title": "START tile promises resources but grants none",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "START behaviour and quest copy agree; passing/landing START grants the promised resources per quest rules; tests cover wrap-around.",
+            "tests": []
+        },
+        {
+            "id": 10,
+            "title": "Dynamic/pre-generated scenarios fail on OpenAI-compatible backends that reject system-only messages",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "OpenAI-compatible scenario requests include a user turn; tests assert the request shape and a real local bitllm call succeeds.",
+            "tests": []
+        },
+        {
+            "id": 11,
+            "title": "Setup mode toggle forgets custom Seat 2 name and resets player count",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Toggling single <-> multiplayer restores the previous multiplayer count and seat 2 name; component test covers it.",
+            "tests": []
+        },
+        {
+            "id": 14,
+            "title": "Schema Validation Quest test fixture is exposed on the Play shelf",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Validation fixture is not shipped as a normal shelf quest; static asset tests still validate schema fixtures.",
+            "tests": []
+        },
+        {
+            "id": 13,
+            "title": "Offline AI status indicators are inconsistent and chat error is empty",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Offline state uses offline styling/copy everywhere (chip, drawer subtitle, pill); chat failure includes useful detail.",
+            "tests": []
+        },
+        {
+            "id": 17,
+            "title": "Test connection reports success for reasoning models that return no content",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Connection test validates usable content or reports accurate status for reasoning-only replies; tests cover both.",
+            "tests": []
+        },
+        {
+            "id": 12,
+            "title": "Leaving an in-progress game (including Change model) only offers End Game and deletes progress",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Leaving the table saves resumable state (no data loss) and Change model does not require destroying the game; tests cover navigation and resume.",
+            "tests": []
+        },
+        {
+            "id": 9,
+            "title": "Single-player vs AI uses random choices for all non-Gemini providers",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "AI seat choices use the configured OpenAI-compatible/community provider with deterministic fallback; tests cover request and parsing.",
+            "tests": []
+        },
+        {
+            "id": 16,
+            "title": "Support AI Drawer chat for Custom OpenAI-compatible providers",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "Custom OpenAI-compatible provider can chat via /chat/completions; UI enables chat and tests cover streaming/non-streaming response.",
+            "tests": []
+        },
+        {
+            "id": 8,
+            "title": "Language switch is unwired for most UI",
+            "kind": "bug",
+            "status": "pending",
+            "acceptance": "Navigation, library, setup, game HUD/cards and saved-session copy translate for en/es/hi/ta; tests cover language switching in key screens.",
+            "tests": []
+        },
+        {
+            "id": 15,
+            "title": "Expand pregenerated scenarios and vary offline fallback cards",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "Offline fallback cards vary by space/resource instead of repeating one generic dilemma; pregenerated coverage or fallback behaviour tested.",
+            "tests": []
+        }
+    ]
+}

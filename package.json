@@ -17,7 +17,9 @@
         "format:check": "prettier --check .",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
-        "test:e2e": "node e2e/e2e.mjs"
+        "test:e2e": "node e2e/e2e.mjs",
+        "verify": "node scripts/loop.mjs verify",
+        "verify:e2e": "node scripts/loop.mjs verify --e2e"
     },
     "dependencies": {
         "@google/genai": "^1.13.0",
