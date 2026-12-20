@@ -306,6 +306,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         if (!current || current.phase !== 'roll') return;
         const locations = current.questConfig.board.locations;
         if (!locations.length) return;
+        const n = locations.length;
         clearFlowTimers();
         setHop(null);
         setTumblingDice(null);
@@ -368,7 +369,6 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     grantStartBonus(draft.questConfig, draft);
                 }
             });
-            const n = locations.length;
             if (reduced) {
                 commit((draft) => {
                     const p = draft.players[draft.current];
