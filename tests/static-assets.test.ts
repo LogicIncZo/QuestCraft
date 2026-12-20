@@ -27,6 +27,15 @@ describe('static assets ship in public/', () => {
         }
     });
 
+    it('does not expose the schema validation fixture as a shelf quest', () => {
+        expect(DEFAULT_QUEST_PATHS).not.toContain('/quests/validation-quest.json');
+        expect(
+            existsSync(path.join(PUBLIC_DIR, 'quests', 'validation-quest.json')),
+            'validation fixture should remain available for schema/model tests'
+        ).toBe(true);
+        expect(DEFAULT_QUEST_PATHS.length).toBeGreaterThanOrEqual(8);
+    });
+
     it('does not register quest paths that no longer exist on disk', () => {
         const questsDir = path.join(PUBLIC_DIR, 'quests');
         const onDisk = new Set(

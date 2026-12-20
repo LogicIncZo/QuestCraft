@@ -382,7 +382,6 @@ export const DEFAULT_QUEST_PATHS = [
     '/quests/foodie-fun_-the-healthy-habits-game-quest.json',
     '/quests/metro-master_-urban-transit-challenge-quest.json',
     '/quests/paws-&-progress_-city-strays-quest.json',
-    '/quests/validation-quest.json',
 ];
 
 export const DOC_LINKS = [

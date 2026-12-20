@@ -131,7 +131,8 @@ const waitForSelector = (selector, timeoutMs = 8000) => {
     return false;
 };
 
-// Shipped quests: 8 full quests plus the schema-validation sample.
+// Shipped quests on the Play shelf (validation-quest.json is a test fixture
+// kept under public/quests but not registered for the library).
 const SHIPPED_QUESTS = [
     { path: '/quests/aadhaar-quest.json', name: 'Aadhaar Quest', tiles: 32, layout: 'ring' },
     {
@@ -168,12 +169,6 @@ const SHIPPED_QUESTS = [
     {
         path: '/quests/paws-&-progress_-city-strays-quest.json',
         name: 'Paws & Progress',
-        tiles: 20,
-        layout: 'ring',
-    },
-    {
-        path: '/quests/validation-quest.json',
-        name: 'Schema Validation Quest',
         tiles: 20,
         layout: 'ring',
     },

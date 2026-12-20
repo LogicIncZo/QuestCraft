@@ -68,9 +68,12 @@
             "id": 14,
             "title": "Schema Validation Quest test fixture is exposed on the Play shelf",
             "kind": "bug",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Validation fixture is not shipped as a normal shelf quest; static asset tests still validate schema fixtures.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-20T07:27:59.648Z",
+            "verifiedHead": "c0c942b",
+            "verifiedDirty": true
         },
         {
             "id": 13,
