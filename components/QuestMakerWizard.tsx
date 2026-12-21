@@ -28,6 +28,14 @@ import {
     ringPosition,
 } from '../utils/table';
 import { appendBoardSpaces, removeSpaceFromQuest } from '../utils/boardEditor';
+import { resourceKey } from '../utils/questView';
+import {
+    cleanupRemovedResource,
+    isKnownResourceName,
+    renameResourceReferences,
+    validateQuestResources,
+    validateResourceReferences,
+} from '../utils/questEditor';
 import {
     QUEST_TEMPLATES,
     createQuestFromTemplate,
@@ -62,6 +70,32 @@ const LANGUAGES: { code: LanguageCode; name: string }[] = [
 ];
 
 const STUDIO_TABS: StudioTab[] = ['Overview', 'Resources', 'Board', 'Cards', 'Scenarios'];
+
+const RESOURCE_ICON_OPTIONS: ResourceDefinition['icon'][] = [
+    'MoneyIcon',
+    'TimeIcon',
+    'InfoIcon',
+];
+
+const RESOURCE_COLOR_OPTIONS = [
+    'bg-amber-600',
+    'bg-green-500',
+    'bg-blue-500',
+    'bg-purple-500',
+];
+
+const RESOURCE_ICON_KEYS: Record<ResourceDefinition['icon'], string> = {
+    MoneyIcon: 'makerIconMoney',
+    TimeIcon: 'makerIconTime',
+    InfoIcon: 'makerIconInfo',
+};
+
+const RESOURCE_COLOR_KEYS: Record<string, string> = {
+    'bg-amber-600': 'makerColorAmber',
+    'bg-green-500': 'makerColorGreen',
+    'bg-blue-500': 'makerColorBlue',
+    'bg-purple-500': 'makerColorPurple',
+};
 
 const DEED_CYCLE = [
     'bg-amber-600',
@@ -133,6 +167,9 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         'min' | 'max' | 'scenarios' | null
     >(null);
     const [clearedScenarioCount, setClearedScenarioCount] = useState(0);
+    const [resourceNotice, setResourceNotice] = useState<'min' | 'cleaned' | null>(null);
+    const [cleanedResourceRefs, setCleanedResourceRefs] = useState(0);
+    const [cleanedResourceName, setCleanedResourceName] = useState('');
 
     const draftRef = useRef(draftQuest);
     draftRef.current = draftQuest;
@@ -155,6 +192,31 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             ),
         [scenariosByLocation]
     );
+
+    const resourceIssues = useMemo(
+        () => (draftQuest ? validateQuestResources(draftQuest) : []),
+        [draftQuest]
+    );
+    const referenceIssues = useMemo(
+        () => (draftQuest ? validateResourceReferences(draftQuest) : []),
+        [draftQuest]
+    );
+    const resourceIssueText = (issue: (typeof resourceIssues)[number]): string => {
+        switch (issue.code) {
+            case 'empty-list':
+                return t('makerResourceMinError');
+            case 'empty-name':
+                return t('makerResourceEmptyNameError', { number: (issue.index ?? 0) + 1 });
+            case 'duplicate-name':
+                return t('makerResourceDuplicateError', { name: issue.name || '' });
+            case 'invalid-bounds':
+                return t('makerResourceBoundsError', { number: (issue.index ?? 0) + 1 });
+            case 'invalid-initial':
+                return t('makerResourceInitialError', { number: (issue.index ?? 0) + 1 });
+            default:
+                return '';
+        }
+    };
 
     const updateDraft = useCallback(
         (next: QuestConfig) => {
@@ -385,6 +447,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 ? t('makerBoardGroupError', { count: locations.length })
                 : null;
     const boardValid = boardSizeIssue === null;
+    const draftValid =
+        boardValid && resourceIssues.length === 0 && referenceIssues.length === 0;
     const boardInlineError =
         boardNotice === 'min'
             ? t('makerBoardMinError', { min: BOARD_SIZE_MIN })
@@ -463,6 +527,154 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             setBoardNotice(null);
             setClearedScenarioCount(0);
         }
+    };
+
+    const handleAddResource = () => {
+        if (!draftQuest) return;
+        const resources = draftQuest.resources || [];
+        const used = new Set(
+            resources.map((res) => getLocalizedString(res.name, language).trim().toLowerCase())
+        );
+        let number = resources.length + 1;
+        let name = t('makerResourceDefaultName', { number });
+        while (used.has(name.trim().toLowerCase())) {
+            number += 1;
+            name = t('makerResourceDefaultName', { number });
+        }
+        const nextResource: ResourceDefinition = {
+            name: { [language]: name },
+            icon: RESOURCE_ICON_OPTIONS[resources.length % RESOURCE_ICON_OPTIONS.length],
+            barColor: RESOURCE_COLOR_OPTIONS[resources.length % RESOURCE_COLOR_OPTIONS.length],
+            initialValue: 100,
+            minimumValue: 0,
+            maximumValue: 200,
+        };
+        setResourceNotice(null);
+        updateDraft({ ...draftQuest, resources: [...resources, nextResource] });
+    };
+
+    const handleRemoveResource = (index: number) => {
+        if (!draftQuest) return;
+        if ((draftQuest.resources || []).length <= 1) {
+            setResourceNotice('min');
+            onToast?.(t('makerResourceMinError'));
+            return;
+        }
+        const result = cleanupRemovedResource(draftQuest, index);
+        updateDraft(result.quest);
+        if (result.cleanedChanges > 0) {
+            setResourceNotice('cleaned');
+            setCleanedResourceRefs(result.cleanedChanges);
+            setCleanedResourceName(result.removedName);
+            onToast?.(
+                t('makerResourceRefsCleaned', {
+                    count: result.cleanedChanges,
+                    name: result.removedName,
+                })
+            );
+        } else {
+            setResourceNotice(null);
+        }
+    };
+
+    const handleResourceNameChange = (index: number, value: string) => {
+        if (!draftQuest) return;
+        const current = draftQuest.resources[index];
+        const oldKey = resourceKey(current);
+        const nextResources = [...draftQuest.resources];
+        nextResources[index] = {
+            ...current,
+            name: { ...current.name, [language]: value },
+        };
+        let next: QuestConfig = { ...draftQuest, resources: nextResources };
+        const newKey = resourceKey(nextResources[index]);
+        if (oldKey && newKey && oldKey !== newKey) {
+            next = renameResourceReferences(next, oldKey, newKey);
+        }
+        setResourceNotice(null);
+        updateDraft(next);
+    };
+
+    const handleResourceFieldChange = (
+        index: number,
+        patch: Partial<ResourceDefinition>
+    ) => {
+        if (!draftQuest) return;
+        const next = [...draftQuest.resources];
+        next[index] = { ...next[index], ...patch };
+        setResourceNotice(null);
+        updateDraft({ ...draftQuest, resources: next });
+    };
+
+    const handleAddCard = (deck: 'chanceCards' | 'communityChestCards') => {
+        if (!draftQuest) return;
+        const description =
+            deck === 'chanceCards' ? t('makerNewChanceCard') : t('makerNewCommunityCard');
+        const list = [
+            ...(draftQuest[deck] || []),
+            { description: { [language]: description }, resourceChanges: [] },
+        ];
+        updateDraft({ ...draftQuest, [deck]: list });
+    };
+
+    const handleRemoveCard = (deck: 'chanceCards' | 'communityChestCards', index: number) => {
+        if (!draftQuest) return;
+        const list = (draftQuest[deck] || []).filter((_, cardIndex) => cardIndex !== index);
+        updateDraft({ ...draftQuest, [deck]: list });
+    };
+
+    const handleCardChange = (
+        deck: 'chanceCards' | 'communityChestCards',
+        cardIndex: number,
+        changeIndex: number,
+        patch: { name?: string; value?: number }
+    ) => {
+        if (!draftQuest) return;
+        const list = [...(draftQuest[deck] || [])];
+        const card = list[cardIndex];
+        if (!card) return;
+        const changes = [...(card.resourceChanges || [])];
+        changes[changeIndex] = { ...changes[changeIndex], ...patch };
+        list[cardIndex] = { ...card, resourceChanges: changes };
+        updateDraft({ ...draftQuest, [deck]: list });
+    };
+
+    const handleAddCardChange = (
+        deck: 'chanceCards' | 'communityChestCards',
+        cardIndex: number
+    ) => {
+        if (!draftQuest) return;
+        const firstResource = draftQuest.resources?.[0];
+        const defaultName = firstResource ? resourceKey(firstResource) : '';
+        const list = [...(draftQuest[deck] || [])];
+        const card = list[cardIndex];
+        if (!card) return;
+        list[cardIndex] = {
+            ...card,
+            resourceChanges: [
+                ...(card.resourceChanges || []),
+                { name: defaultName, value: 10 },
+            ],
+        };
+        updateDraft({ ...draftQuest, [deck]: list });
+    };
+
+    const handleRemoveCardChange = (
+        deck: 'chanceCards' | 'communityChestCards',
+        cardIndex: number,
+        changeIndex: number
+    ) => {
+        if (!draftQuest) return;
+        const list = [...(draftQuest[deck] || [])];
+        const card = list[cardIndex];
+        if (!card) return;
+        list[cardIndex] = {
+            ...card,
+            resourceChanges: (card.resourceChanges || []).filter(
+                (_, index) => index !== changeIndex
+            ),
+        };
+        updateDraft({ ...draftQuest, [deck]: list });
     };
 
     const handleDownloadJson = () => {
@@ -855,79 +1067,195 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
 
     const renderResourcesTab = () => {
         if (!draftQuest) return null;
+        const resources = draftQuest.resources || [];
         return (
             <>
-                <p>
-                    Players track these resources. Keep names short so they fit on every seat card.
-                </p>
-                {(draftQuest.resources || []).map((res: ResourceDefinition, index: number) => (
-                    <div
-                        className="editor-row"
-                        key={index}
-                        style={{ gridTemplateColumns: 'minmax(0, 1fr) 96px 96px' }}
-                    >
-                        <label className="field">
-                            <span className="field-label">Resource {index + 1}</span>
-                            <input
-                                className="editor-input"
-                                type="text"
-                                value={getLocalizedString(res.name, language)}
-                                aria-label={`Resource ${index + 1} name`}
-                                onChange={(event) => {
-                                    const next = [...draftQuest.resources];
-                                    next[index] = {
-                                        ...next[index],
-                                        name: {
-                                            ...next[index].name,
-                                            [language]: event.target.value,
-                                        },
-                                    };
-                                    handleDraftChange('resources', next);
-                                }}
-                            />
-                        </label>
-                        <label className="field">
-                            <span className="field-label">Starts at</span>
-                            <input
-                                className="editor-input"
-                                type="number"
-                                value={res.initialValue}
-                                aria-label={`Resource ${index + 1} starting value`}
-                                onChange={(event) => {
-                                    const next = [...draftQuest.resources];
-                                    next[index] = {
-                                        ...next[index],
-                                        initialValue: parseInt(event.target.value, 10) || 0,
-                                    };
-                                    handleDraftChange('resources', next);
-                                }}
-                            />
-                        </label>
-                        <label className="field">
-                            <span className="field-label">Floor</span>
-                            <input
-                                className="editor-input"
-                                type="number"
-                                value={res.minimumValue ?? 0}
-                                aria-label={`Resource ${index + 1} bankruptcy floor`}
-                                onChange={(event) => {
-                                    const next = [...draftQuest.resources];
-                                    next[index] = {
-                                        ...next[index],
-                                        minimumValue: parseInt(event.target.value, 10) || 0,
-                                    };
-                                    handleDraftChange('resources', next);
-                                }}
-                            />
-                        </label>
+                <p>{t('makerResourceIntro')}</p>
+                {resources.map((res: ResourceDefinition, index: number) => (
+                    <div className="editor-card resource-editor" key={index}>
+                        <div
+                            className="editor-row resource-row"
+                            style={{ gridTemplateColumns: 'minmax(0, 1fr) 84px 84px 84px' }}
+                        >
+                            <label className="field">
+                                <span className="field-label">
+                                    {t('makerResourceNameLabel', { number: index + 1 })}
+                                </span>
+                                <input
+                                    className="editor-input"
+                                    type="text"
+                                    value={getLocalizedString(res.name, language)}
+                                    aria-label={t('makerResourceNameAria', { number: index + 1 })}
+                                    onChange={(event) =>
+                                        handleResourceNameChange(index, event.target.value)
+                                    }
+                                />
+                            </label>
+                            <label className="field">
+                                <span className="field-label">{t('makerResourceStartLabel')}</span>
+                                <input
+                                    className="editor-input"
+                                    type="number"
+                                    value={res.initialValue}
+                                    aria-label={t('makerResourceStartAria', {
+                                        number: index + 1,
+                                    })}
+                                    onChange={(event) =>
+                                        handleResourceFieldChange(index, {
+                                            initialValue: parseInt(event.target.value, 10) || 0,
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label className="field">
+                                <span className="field-label">{t('makerResourceFloorLabel')}</span>
+                                <input
+                                    className="editor-input"
+                                    type="number"
+                                    value={res.minimumValue ?? 0}
+                                    aria-label={t('makerResourceFloorAria', {
+                                        number: index + 1,
+                                    })}
+                                    onChange={(event) =>
+                                        handleResourceFieldChange(index, {
+                                            minimumValue: parseInt(event.target.value, 10) || 0,
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label className="field">
+                                <span className="field-label">{t('makerResourceMaxLabel')}</span>
+                                <input
+                                    className="editor-input"
+                                    type="number"
+                                    value={res.maximumValue ?? ''}
+                                    placeholder={t('makerResourceMaxPlaceholder')}
+                                    aria-label={t('makerResourceMaxAria', {
+                                        number: index + 1,
+                                    })}
+                                    onChange={(event) => {
+                                        const raw = event.target.value;
+                                        if (raw === '') {
+                                            const next = [...resources];
+                                            const copy = { ...next[index] };
+                                            delete copy.maximumValue;
+                                            next[index] = copy;
+                                            setResourceNotice(null);
+                                            updateDraft({ ...draftQuest, resources: next });
+                                            return;
+                                        }
+                                        handleResourceFieldChange(index, {
+                                            maximumValue: parseInt(raw, 10) || 0,
+                                        });
+                                    }}
+                                />
+                            </label>
+                        </div>
+                        <div className="resource-options-row">
+                            <label className="field">
+                                <span className="field-label">
+                                    {t('makerResourceIconLabel')}
+                                </span>
+                                <span className="select-wrap">
+                                    <select
+                                        className="editor-input"
+                                        value={res.icon}
+                                        aria-label={t('makerResourceIconAria', {
+                                            number: index + 1,
+                                        })}
+                                        onChange={(event) =>
+                                            handleResourceFieldChange(index, {
+                                                icon: event.target
+                                                    .value as ResourceDefinition['icon'],
+                                            })
+                                        }
+                                    >
+                                        {RESOURCE_ICON_OPTIONS.map((icon) => (
+                                            <option key={icon} value={icon}>
+                                                {t(RESOURCE_ICON_KEYS[icon])}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Icon name="chevron" />
+                                </span>
+                            </label>
+                            <label className="field">
+                                <span className="field-label">
+                                    {t('makerResourceColorLabel')}
+                                </span>
+                                <span className="select-wrap">
+                                    <select
+                                        className="editor-input"
+                                        value={res.barColor}
+                                        aria-label={t('makerResourceColorAria', {
+                                            number: index + 1,
+                                        })}
+                                        onChange={(event) =>
+                                            handleResourceFieldChange(index, {
+                                                barColor: event.target.value,
+                                            })
+                                        }
+                                    >
+                                        {!RESOURCE_COLOR_OPTIONS.includes(res.barColor) && (
+                                            <option value={res.barColor}>{res.barColor}</option>
+                                        )}
+                                        {RESOURCE_COLOR_OPTIONS.map((color) => (
+                                            <option key={color} value={color}>
+                                                {RESOURCE_COLOR_KEYS[color]
+                                                    ? t(RESOURCE_COLOR_KEYS[color])
+                                                    : color}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Icon name="chevron" />
+                                </span>
+                            </label>
+                            <button
+                                className="btn btn-paper btn-sm resource-remove-btn"
+                                type="button"
+                                aria-label={t('makerRemoveResource', {
+                                    number: index + 1,
+                                })}
+                                onClick={() => handleRemoveResource(index)}
+                            >
+                                <Icon name="close" />
+                                {t('makerRemove')}
+                            </button>
+                        </div>
                     </div>
                 ))}
+                <div className="maker-brief-actions">
+                    <button
+                        className="btn btn-paper btn-sm"
+                        type="button"
+                        data-action="add-resource"
+                        onClick={handleAddResource}
+                    >
+                        <Icon name="plus" />
+                        {t('makerAddResource')}
+                    </button>
+                </div>
+                {resourceNotice === 'min' && (
+                    <p className="maker-error" role="alert">
+                        {t('makerResourceMinError')}
+                    </p>
+                )}
+                {resourceIssues.map((issue, index) => (
+                    <p className="maker-error" role="alert" key={`${issue.code}-${index}`}>
+                        {resourceIssueText(issue)}
+                    </p>
+                ))}
+                {resourceNotice === 'cleaned' && (
+                    <p className="maker-brief-note" role="status">
+                        {t('makerResourceRefsCleaned', {
+                            count: cleanedResourceRefs,
+                            name: cleanedResourceName,
+                        })}
+                    </p>
+                )}
                 <div className="editor-card">
-                    <strong>Bankruptcy floor</strong>
-                    <span>
-                        A seat leaves the table when any resource reaches its floor (zero by
-                        default). Bars range from the floor to 2× the starting value.
-                    </span>
+                    <strong>{t('makerResourceFloorHelpTitle')}</strong>
+                    <span>{t('makerResourceFloorHelpBody')}</span>
                 </div>
             </>
         );
@@ -935,8 +1263,6 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
 
     const renderCardsTab = () => {
         if (!draftQuest) return null;
-        const chanceCards = draftQuest.chanceCards || [];
-        const chestCards = draftQuest.communityChestCards || [];
         const updateCardDescription = (
             deck: 'chanceCards' | 'communityChestCards',
             index: number,
@@ -947,62 +1273,204 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 ...list[index],
                 description: { ...list[index].description, [language]: value },
             };
-            handleDraftChange(deck, list);
+            updateDraft({ ...draftQuest, [deck]: list });
         };
+
+        const renderDeck = (deck: 'chanceCards' | 'communityChestCards') => {
+            const isChance = deck === 'chanceCards';
+            const cards = draftQuest[deck] || [];
+            const deckLabel = isChance
+                ? t('makerChanceDeckAriaLabel')
+                : t('makerChestDeckAriaLabel');
+            const cardLabel = (number: number) =>
+                t(isChance ? 'makerChanceCardLabel' : 'makerCommunityCardLabel', { number });
+            return (
+                <>
+                    <div className="editor-card">
+                        <strong>
+                            {isChance
+                                ? t('makerChanceDeckSummary', { count: cards.length })
+                                : t('makerChestDeckSummary', { count: cards.length })}
+                        </strong>
+                        <span>
+                            {isChance ? t('makerChanceDeckHint') : t('makerChestDeckHint')}
+                        </span>
+                    </div>
+                    {cards.map((card, index) => {
+                        const changes = card.resourceChanges || [];
+                        return (
+                            <div className="editor-card card-editor" key={`${deck}-${index}`}>
+                                <label className="field">
+                                    <span className="field-label">{cardLabel(index + 1)}</span>
+                                    <textarea
+                                        className="maker-textarea"
+                                        rows={2}
+                                        value={getLocalizedString(card.description, language)}
+                                        onChange={(event) =>
+                                            updateCardDescription(
+                                                deck,
+                                                index,
+                                                event.target.value
+                                            )
+                                        }
+                                    />
+                                </label>
+                                {changes.length > 0 && (
+                                    <span className="maker-hint">
+                                        {changes.map(formatDelta).join(' · ')}
+                                    </span>
+                                )}
+                                <div className="delta-editor">
+                                    <span className="field-label">
+                                        {t('makerResourceChangesLabel')}
+                                    </span>
+                                    {changes.length === 0 && (
+                                        <span className="maker-hint">
+                                            {t('makerNoResourceChanges')}
+                                        </span>
+                                    )}
+                                    {changes.map((change, changeIndex) => {
+                                        const rawName = String(change.name ?? '');
+                                        const matchingResource = draftQuest.resources.find((res) =>
+                                            resourceKey(res)
+                                                .toLowerCase()
+                                                .trim() === rawName.toLowerCase().trim()
+                                        );
+                                        const known = isKnownResourceName(draftQuest, rawName);
+                                        const selectValue = matchingResource
+                                            ? resourceKey(matchingResource)
+                                            : rawName;
+                                        return (
+                                            <div className="delta-row" key={changeIndex}>
+                                                <select
+                                                    className="editor-input"
+                                                    aria-label={t('makerChangeResourceAria', {
+                                                        deck: deckLabel,
+                                                        card: index + 1,
+                                                        change: changeIndex + 1,
+                                                    })}
+                                                    value={selectValue}
+                                                    onChange={(event) =>
+                                                        handleCardChange(deck, index, changeIndex, {
+                                                            name: event.target.value,
+                                                        })
+                                                    }
+                                                >
+                                                    {!matchingResource && (
+                                                        <option value={rawName}>
+                                                            {t('makerUnknownResourceOption', {
+                                                                name: rawName,
+                                                            })}
+                                                        </option>
+                                                    )}
+                                                    {draftQuest.resources.map((res) => (
+                                                        <option
+                                                            key={resourceKey(res)}
+                                                            value={resourceKey(res)}
+                                                        >
+                                                            {getLocalizedString(res.name, language)}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                <input
+                                                    className="editor-input delta-amount"
+                                                    type="number"
+                                                    value={change.value}
+                                                    aria-label={t('makerChangeAmountAria', {
+                                                        deck: deckLabel,
+                                                        card: index + 1,
+                                                        change: changeIndex + 1,
+                                                    })}
+                                                    onChange={(event) =>
+                                                        handleCardChange(deck, index, changeIndex, {
+                                                            value: parseInt(event.target.value, 10) || 0,
+                                                        })
+                                                    }
+                                                />
+                                                <button
+                                                    className="btn btn-paper btn-sm"
+                                                    type="button"
+                                                    aria-label={t('makerRemoveResourceChange', {
+                                                        number: changeIndex + 1,
+                                                    })}
+                                                    onClick={() =>
+                                                        handleRemoveCardChange(
+                                                            deck,
+                                                            index,
+                                                            changeIndex
+                                                        )
+                                                    }
+                                                >
+                                                    <Icon name="close" />
+                                                </button>
+                                                {!known && (
+                                                    <span className="maker-error delta-error">
+                                                        {t('makerUnknownResourceRef', {
+                                                            name: rawName,
+                                                        })}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                    <div className="delta-actions">
+                                        <button
+                                            className="btn btn-paper btn-sm"
+                                            type="button"
+                                            data-action="add-resource-change"
+                                            onClick={() => handleAddCardChange(deck, index)}
+                                        >
+                                            <Icon name="plus" />
+                                            {t('makerAddResourceChange')}
+                                        </button>
+                                        <button
+                                            className="btn btn-paper btn-sm"
+                                            type="button"
+                                            data-action="remove-card"
+                                            aria-label={
+                                                isChance
+                                                    ? t('makerRemoveChanceCard', {
+                                                          number: index + 1,
+                                                      })
+                                                    : t('makerRemoveCommunityCard', {
+                                                          number: index + 1,
+                                                      })
+                                            }
+                                            onClick={() => handleRemoveCard(deck, index)}
+                                        >
+                                            <Icon name="close" />
+                                            {t('makerRemoveCard')}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    <div className="maker-brief-actions">
+                        <button
+                            className="btn btn-paper btn-sm"
+                            type="button"
+                            data-action={isChance ? 'add-chance-card' : 'add-community-card'}
+                            onClick={() => handleAddCard(deck)}
+                        >
+                            <Icon name="plus" />
+                            {isChance ? t('makerAddChanceCard') : t('makerAddCommunityCard')}
+                        </button>
+                    </div>
+                </>
+            );
+        };
+
         return (
             <>
-                <p>
-                    Chance and community cards resolve immediately. Use them for quick twists
-                    between story scenarios.
-                </p>
-                <div className="editor-card">
-                    <strong>Chance deck · {chanceCards.length} cards</strong>
-                    <span>Drawn when a seat lands on a Chance space.</span>
-                </div>
-                {chanceCards.map((card, index) => (
-                    <label className="field" key={`chance-${index}`}>
-                        <span className="field-label">Chance card {index + 1}</span>
-                        <textarea
-                            className="maker-textarea"
-                            rows={2}
-                            value={getLocalizedString(card.description, language)}
-                            onChange={(event) =>
-                                updateCardDescription('chanceCards', index, event.target.value)
-                            }
-                        />
-                        {card.resourceChanges?.length > 0 && (
-                            <span className="maker-hint">
-                                {card.resourceChanges.map(formatDelta).join(' · ')}
-                            </span>
-                        )}
-                    </label>
-                ))}
-                <div className="editor-card">
-                    <strong>Community chest deck · {chestCards.length} cards</strong>
-                    <span>Shared events drawn on Community spaces.</span>
-                </div>
-                {chestCards.map((card, index) => (
-                    <label className="field" key={`chest-${index}`}>
-                        <span className="field-label">Community card {index + 1}</span>
-                        <textarea
-                            className="maker-textarea"
-                            rows={2}
-                            value={getLocalizedString(card.description, language)}
-                            onChange={(event) =>
-                                updateCardDescription(
-                                    'communityChestCards',
-                                    index,
-                                    event.target.value
-                                )
-                            }
-                        />
-                        {card.resourceChanges?.length > 0 && (
-                            <span className="maker-hint">
-                                {card.resourceChanges.map(formatDelta).join(' · ')}
-                            </span>
-                        )}
-                    </label>
-                ))}
+                <p>{t('makerCardsIntro')}</p>
+                {referenceIssues.length > 0 && (
+                    <p className="maker-error" role="alert">
+                        {t('makerReferenceErrorSummary', { count: referenceIssues.length })}
+                    </p>
+                )}
+                {renderDeck('chanceCards')}
+                {renderDeck('communityChestCards')}
             </>
         );
     };
@@ -1024,6 +1492,11 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     Story scenarios attach to the spaces players land on. Spaces without one use a
                     quick on-the-spot dilemma at play time.
                 </p>
+                {referenceIssues.length > 0 && (
+                    <p className="maker-error" role="alert">
+                        {t('makerReferenceErrorSummary', { count: referenceIssues.length })}
+                    </p>
+                )}
 
                 {scenarioProgress.length > 0 && (
                     <div className="editor-card">
@@ -1744,7 +2217,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <button
                         className="btn btn-secondary"
                         type="button"
-                        disabled={!boardValid}
+                        disabled={!draftValid}
                         onClick={handleSaveDraft}
                     >
                         {t('makerSaveDraft')}
@@ -1755,7 +2228,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <button
                         className="btn btn-primary"
                         type="button"
-                        disabled={!boardValid}
+                        disabled={!draftValid}
                         onClick={() => onLoadQuest(draftQuest)}
                     >
                         {t('makerContinuePlaytest')}

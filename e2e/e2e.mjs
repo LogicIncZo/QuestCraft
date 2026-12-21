@@ -1020,6 +1020,129 @@ assert(
         /groups of four/i.test(removedThird.error),
     JSON.stringify(removedThird)
 );
+evalJs(`document.querySelector('[data-action="add-space"]')?.click()`);
+ab(['wait', 200]);
+const boardRestored = boardState();
+assert(
+    'Board tab returns to a valid size after adding one space back',
+    /16 spaces/.test(boardRestored.spaces) && boardRestored.error === '',
+    JSON.stringify(boardRestored)
+);
+const setInputValue = (selector, value) =>
+    evalJs(
+        `(() => {
+            const el = document.querySelector(${JSON.stringify(selector)});
+            if (!el) return 'missing';
+            const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+            const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+            setter.call(el, ${JSON.stringify(value)});
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            return 'ok';
+        })()`
+    );
+clickButton('Resources');
+waitForSelector('[data-action="add-resource"]', 4000);
+const resourceState = () =>
+    JSON.parse(
+        evalJs(
+            `(() => {
+                const rows = [...document.querySelectorAll('.resource-editor')];
+                const lastInput = rows[rows.length - 1]?.querySelector('input');
+                return JSON.stringify({
+                    rows: rows.length,
+                    last: lastInput?.value || '',
+                    alerts: [...document.querySelectorAll('.editor-panel .maker-error')].map((el) => el.textContent).join(' '),
+                    saveDisabled: [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save draft')?.disabled
+                });
+            })()`
+        )
+    );
+const resourcesBefore = resourceState();
+clickSelector('[data-action="add-resource"]');
+ab(['wait', 200]);
+const resourcesAdded = resourceState();
+assert(
+    'Resource editor adds a resource with localized default name',
+    resourcesAdded.rows === resourcesBefore.rows + 1 &&
+        resourcesAdded.last === `Resource ${resourcesBefore.rows + 1}`,
+    JSON.stringify({ resourcesBefore, resourcesAdded })
+);
+setInputValue(
+    'input[aria-label="Resource 2 name"]',
+    evalJs(`document.querySelector('input[aria-label="Resource 1 name"]')?.value || ''`)
+);
+ab(['wait', 200]);
+const resourcesDuplicate = resourceState();
+assert(
+    'Resource editor flags duplicate names and disables saving',
+    /already named/i.test(resourcesDuplicate.alerts) && resourcesDuplicate.saveDisabled === true,
+    JSON.stringify(resourcesDuplicate)
+);
+setInputValue('input[aria-label="Resource 2 name"]', 'Hope');
+ab(['wait', 200]);
+const resourcesFixed = resourceState();
+assert(
+    'Resource editor clears duplicate error after renaming',
+    /already named/i.test(resourcesFixed.alerts) === false && resourcesFixed.saveDisabled === false,
+    JSON.stringify(resourcesFixed)
+);
+clickSelector('button[aria-label="Remove resource 3"]');
+ab(['wait', 200]);
+const resourcesRemoved = resourceState();
+assert(
+    'Resource editor removes a resource and keeps the draft valid',
+    resourcesRemoved.rows === resourcesBefore.rows && resourcesRemoved.saveDisabled === false,
+    JSON.stringify(resourcesRemoved)
+);
+clickButton('Cards');
+waitForSelector('[data-action="add-chance-card"]', 4000);
+const cardState = () =>
+    JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                cards: document.querySelectorAll('.card-editor').length,
+                deltas: document.querySelectorAll('.delta-row').length,
+                alerts: [...document.querySelectorAll('.editor-panel .maker-error')].map((el) => el.textContent).join(' ')
+            })`
+        )
+    );
+const cardsBefore = cardState();
+clickSelector('[data-action="add-chance-card"]');
+ab(['wait', 200]);
+const cardsAdded = cardState();
+assert(
+    'Card editor adds a chance card to the deck',
+    cardsAdded.cards === cardsBefore.cards + 1,
+    JSON.stringify({ cardsBefore, cardsAdded })
+);
+evalJs(
+    `(() => {
+        const cards = [...document.querySelectorAll('.card-editor')];
+        cards[cards.length - 1]?.querySelector('[data-action="add-resource-change"]')?.click();
+    })()`
+);
+ab(['wait', 200]);
+const cardsWithDelta = cardState();
+assert(
+    'Card editor adds a resource delta to the new card',
+    cardsWithDelta.deltas === cardsAdded.deltas + 1,
+    JSON.stringify({ cardsAdded, cardsWithDelta })
+);
+evalJs(
+    `(() => {
+        const cards = [...document.querySelectorAll('.card-editor')];
+        cards[cards.length - 1]?.querySelector('[data-action="remove-card"]')?.click();
+    })()`
+);
+ab(['wait', 200]);
+const cardsRemoved = cardState();
+assert(
+    'Card editor removes a card from the deck',
+    cardsRemoved.cards === cardsBefore.cards,
+    JSON.stringify({ cardsBefore, cardsRemoved })
+);
+clickButton('Resources');
+ab(['wait', 200]);
 noOverflow('Maker template 1440');
 clickButton('Start new brief');
 waitForSelector('button[data-template="blank-12"]', 4000);

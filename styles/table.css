@@ -5543,3 +5543,85 @@ textarea.text-input {
 .maker-board-error {
     margin-top: 10px;
 }
+
+/* Resource and card editors (issue #108) */
+.resource-editor {
+    display: grid;
+    gap: 12px;
+}
+
+.resource-row {
+    align-items: end;
+}
+
+.resource-options-row {
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.resource-options-row .field {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.resource-remove-btn {
+    margin-left: auto;
+}
+
+.delta-editor {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.delta-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
+    gap: 8px;
+    align-items: center;
+}
+
+.delta-row .editor-input {
+    min-width: 0;
+    width: 100%;
+}
+
+.delta-row .delta-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.delta-error {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 12px;
+}
+
+.delta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (max-width: 640px) {
+    .resource-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    }
+
+    .resource-remove-btn {
+        margin-left: 0;
+    }
+
+    .delta-row {
+        grid-template-columns: minmax(0, 1fr) 84px auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .resource-editor,
+    .delta-editor {
+        transition: none;
+    }
+}

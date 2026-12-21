@@ -288,9 +288,12 @@
             "id": 108,
             "title": "Complete resource and deck-card editors in Quest Maker",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Resource CRUD and card CRUD with delta editing, duplicate/unknown reference guards, cleanup.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T21:07:50.330Z",
+            "verifiedHead": "97ad7f7",
+            "verifiedDirty": true
         },
         {
             "id": 109,
