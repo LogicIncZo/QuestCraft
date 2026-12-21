@@ -571,5 +571,9 @@
     "makerShareHint": "மற்றொரு மேசையுடன் பகிர குவெஸ்ட் JSON-ஐ நகலெடுக்கவும் அல்லது பதிவிறக்கவும்.",
     "makerCopyJson": "JSON நகலெடு",
     "makerDownloadJson": "JSON பதிவிறக்கு",
-    "makerJsonReadOnlyHint": "இங்கே மேம்பட்ட JSON படிக்க மட்டுமே. வரைவை மாற்ற காட்சி தொகுப்பிக்குத் திரும்பவும்."
+    "makerJsonReadOnlyHint": "இங்கே மேம்பட்ட JSON படிக்க மட்டுமே. வரைவை மாற்ற காட்சி தொகுப்பிக்குத் திரும்பவும்.",
+    "recentGamesTitle": "சமீபத்தில் முடிந்தவை",
+    "recentGamesAria": "சமீபத்தில் முடிந்த விளையாட்டுகள்",
+    "recentGameMeta": "{winner} வெற்றி · {players} வீரர்கள் · {turns} சுற்றுகள்",
+    "recentGameUnknownWinner": "விளையாட்டு முடிந்தது"
 }

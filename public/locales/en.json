@@ -571,5 +571,9 @@
     "makerShareHint": "Copy or download the quest JSON to share it with another table.",
     "makerCopyJson": "Copy JSON",
     "makerDownloadJson": "Download JSON",
-    "makerJsonReadOnlyHint": "Advanced JSON is read-only here. Switch back to the visual editor to change the draft."
+    "makerJsonReadOnlyHint": "Advanced JSON is read-only here. Switch back to the visual editor to change the draft.",
+    "recentGamesTitle": "Recently finished",
+    "recentGamesAria": "Recently finished games",
+    "recentGameMeta": "{winner} won · {players} players · {turns} turns",
+    "recentGameUnknownWinner": "Game complete"
 }

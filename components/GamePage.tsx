@@ -72,6 +72,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     const flowTimers = useRef<number[]>([]);
     const tumbleInterval = useRef<number | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const completedRef = useRef<string | null>(null);
 
     const commit = useCallback((mutator: (draft: TableGameData) => void) => {
         const next = cloneGame(dataRef.current);
@@ -99,10 +100,16 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     }, []);
 
     // Persist every table change through the versioned game-state service.
+    // Finished tables move from active saves into recent history once.
     useEffect(() => {
         if (data.phase === 'over') {
-            gameStateService.clear();
+            const finishKey = `${data.questKey}:${data.turn}:${data.winner}`;
+            if (completedRef.current !== finishKey) {
+                completedRef.current = finishKey;
+                gameStateService.complete(toGameState(data));
+            }
         } else {
+            completedRef.current = null;
             gameStateService.save(toGameState(data));
         }
     }, [data]);
@@ -476,7 +483,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         clearFlowTimers();
         abortRef.current?.abort();
         abortRef.current = null;
-        gameStateService.clear();
+        gameStateService.remove(dataRef.current.questKey);
         onExit();
     }, [clearFlowTimers, onExit]);
 

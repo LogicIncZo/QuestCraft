@@ -571,5 +571,9 @@
     "makerShareHint": "Copia o descarga el JSON de la misión para compartirla con otra mesa.",
     "makerCopyJson": "Copiar JSON",
     "makerDownloadJson": "Descargar JSON",
-    "makerJsonReadOnlyHint": "El JSON avanzado es de solo lectura aquí. Vuelve al editor visual para cambiar el borrador."
+    "makerJsonReadOnlyHint": "El JSON avanzado es de solo lectura aquí. Vuelve al editor visual para cambiar el borrador.",
+    "recentGamesTitle": "Terminadas recientemente",
+    "recentGamesAria": "Partidas terminadas recientemente",
+    "recentGameMeta": "{winner} ganó · {players} jugadores · {turns} turnos",
+    "recentGameUnknownWinner": "Partida completada"
 }

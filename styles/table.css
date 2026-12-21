@@ -315,7 +315,11 @@ textarea:focus-visible,
 .paper {
     position: relative;
     background-color: var(--paper);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 110px);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.32),
+        rgba(255, 255, 255, 0) 110px
+    );
     color: var(--ink);
     border: 1px solid rgba(35, 48, 42, 0.16);
     border-radius: 12px;
@@ -3377,7 +3381,11 @@ body[data-screen='game'] .btn-endgame {
     flex-direction: column;
     width: min(400px, 100vw);
     background-color: var(--paper);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 110px);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.32),
+        rgba(255, 255, 255, 0) 110px
+    );
     color: var(--ink);
     border-left: 1px solid rgba(35, 48, 42, 0.2);
     box-shadow: -30px 0 70px -30px rgba(0, 0, 0, 0.7);
@@ -4421,4 +4429,68 @@ textarea.text-input {
     display: flex;
     flex-direction: column;
     min-width: 180px;
+}
+
+.session-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 360px;
+    justify-self: end;
+}
+
+.session-stack .session-card {
+    max-width: none;
+    justify-self: stretch;
+}
+
+.recent-games {
+    margin-top: 22px;
+}
+
+.recent-games h2 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 10px;
+}
+
+.recent-games-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.recent-game {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 14px;
+    border-radius: 8px;
+}
+
+.recent-game-quest {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+
+.recent-game-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+    .session-stack {
+        max-width: none;
+        justify-self: stretch;
+    }
 }

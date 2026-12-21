@@ -12,6 +12,7 @@ import {
 } from './services/settingsService';
 import { testConnection } from './services/aiService';
 import { gameStateService } from './services/gameStateService';
+import type { SavedGameRecord } from './services/gameStateService';
 import { DEFAULT_QUEST_PATHS } from './constants';
 import HomePage from './components/HomePage';
 import SetupScreen from './components/SetupScreen';
@@ -55,16 +56,16 @@ const hashForPage = (target: HashPage): string => (target === 'home' ? '#' : `#/
 // Check environment variable to disable maker mode
 const isMakerModeEnabled = process.env.MAKER_MODE_DISABLED !== 'true';
 
-const loadSavedTable = (): TableGameData | null => {
+const loadSavedGames = (): SavedGameRecord[] => {
     try {
-        const state = gameStateService.load();
-        const table = state?.table;
-        if (!table || !Array.isArray(table.players) || !table.questConfig) return null;
-        if (table.phase === 'over') return null;
-        return table;
+        return gameStateService.listSaves().filter((record) => {
+            const table = record.state?.table;
+            if (!table || !Array.isArray(table.players) || !table.questConfig) return false;
+            return table.phase !== 'over';
+        });
     } catch (error) {
-        console.warn('Could not read saved game', error);
-        return null;
+        console.warn('Could not read saved games', error);
+        return [];
     }
 };
 
@@ -76,7 +77,9 @@ const AppShell: React.FC = () => {
         null
     );
     const [gameData, setGameData] = useState<TableGameData | null>(null);
-    const [savedGame, setSavedGame] = useState<TableGameData | null>(null);
+    const [savedGames, setSavedGames] = useState<SavedGameRecord[]>([]);
+    const [recentGames, setRecentGames] = useState(() => gameStateService.listHistory());
+    const savedGame = savedGames[0]?.state.table ?? null;
     const [draftQuestForChat, setDraftQuestForChat] = useState<QuestConfig | null>(null);
     const [customQuests, setCustomQuests] = useState<QuestConfig[]>([]);
     const [defaultQuests, setDefaultQuests] = useState<LoadedQuest[]>([]);
@@ -113,7 +116,8 @@ const AppShell: React.FC = () => {
         const savedPage = safeGetItem(localStorage, CURRENT_PAGE_KEY);
 
         setCustomQuests(loadCustomQuests());
-        setSavedGame(loadSavedTable());
+        setSavedGames(loadSavedGames());
+        setRecentGames(gameStateService.listHistory());
 
         const loadDefaultQuests = async () => {
             try {
@@ -160,7 +164,9 @@ const AppShell: React.FC = () => {
             setPage(hashPage === 'maker' && !isMakerModeEnabled ? 'home' : hashPage);
         } else if (
             savedPage &&
-            (savedPage === 'docs' || savedPage === 'settings' || savedPage === 'home' ||
+            (savedPage === 'docs' ||
+                savedPage === 'settings' ||
+                savedPage === 'home' ||
                 (savedPage === 'maker' && isMakerModeEnabled))
         ) {
             setPage(savedPage as AppScreen);
@@ -169,8 +175,7 @@ const AppShell: React.FC = () => {
         }
 
         const handleSettingsUpdate = () => setAiSettings(settingsService.getAiSettings());
-        const handleConnectivityUpdate = () =>
-            setAiConnected(aiConnectivityService.isConnected());
+        const handleConnectivityUpdate = () => setAiConnected(aiConnectivityService.isConnected());
 
         window.addEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
         window.addEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
@@ -205,11 +210,16 @@ const AppShell: React.FC = () => {
         return () => clearInterval(timerId);
     }, [page]);
 
-    const clearGameSession = useCallback(() => {
-        gameStateService.clear();
+    const clearGameSession = useCallback((questKey?: string) => {
+        if (questKey) {
+            gameStateService.remove(questKey);
+        } else {
+            gameStateService.clear();
+        }
         setGameData(null);
         setActiveQuest(null);
-        setSavedGame(null);
+        setSavedGames(loadSavedGames());
+        setRecentGames(gameStateService.listHistory());
     }, []);
 
     const handleExitGameWithConfirm = useCallback(async () => {
@@ -219,17 +229,20 @@ const AppShell: React.FC = () => {
             confirmLabel: t('endGame'),
         });
         if (confirmed) {
-            clearGameSession();
+            clearGameSession(activeQuest?.key);
             setPage('home');
             window.history.pushState(null, '', '#');
         }
-    }, [confirm, t, clearGameSession]);
+    }, [confirm, t, clearGameSession, activeQuest]);
 
     const handleExitGameImmediate = useCallback(() => {
-        clearGameSession();
+        setGameData(null);
+        setActiveQuest(null);
+        setSavedGames(loadSavedGames());
+        setRecentGames(gameStateService.listHistory());
         setPage('home');
         window.history.pushState(null, '', '#');
-    }, [clearGameSession]);
+    }, []);
 
     const handleNavigate = useCallback(
         async (target: AppScreen | Page) => {
@@ -248,7 +261,8 @@ const AppShell: React.FC = () => {
                 if (!confirmed) return;
                 // GamePage persists every turn; keep the saved session resumable
                 // instead of clearing progress when leaving for another screen.
-                setSavedGame(loadSavedTable());
+                setSavedGames(loadSavedGames());
+                setRecentGames(gameStateService.listHistory());
                 setGameData(null);
                 setActiveQuest(null);
             }
@@ -268,7 +282,8 @@ const AppShell: React.FC = () => {
             }
             logger.info(`[App] Navigating from page "${page}" to "${next}"`);
             if (next === 'home' || next === 'docs' || next === 'maker' || next === 'settings') {
-                setSavedGame(loadSavedTable());
+                setSavedGames(loadSavedGames());
+                setRecentGames(gameStateService.listHistory());
                 window.history.pushState(null, '', hashForPage(next));
                 setPage(next);
             }
@@ -278,7 +293,8 @@ const AppShell: React.FC = () => {
 
     const handleOpenQuest = useCallback((config: QuestConfig, key: string) => {
         setActiveQuest({ config, key });
-        setSavedGame(loadSavedTable());
+        setSavedGames(loadSavedGames());
+        setRecentGames(gameStateService.listHistory());
         setDraftQuestForChat(null);
         setPage('setup');
         window.history.pushState(null, '', '#');
@@ -295,22 +311,29 @@ const AppShell: React.FC = () => {
         [activeQuest]
     );
 
-    const handleResume = useCallback(() => {
-        const table = loadSavedTable();
-        if (!table) {
-            setSavedGame(null);
-            showToast(t('noSavedGameToast'));
-            return;
-
-        }
-        setActiveQuest({
-            config: table.questConfig,
-            key: table.questKey || questKeyFor(table.questConfig),
-        });
-        setGameData(table);
-        setPage('game');
-        window.history.pushState(null, '', '#');
-    }, [showToast, t]);
+    const handleResume = useCallback(
+        (questKey?: string) => {
+            const records = loadSavedGames();
+            const chosen = questKey
+                ? records.find((record) => record.questKey === questKey)
+                : records[0];
+            const table = chosen?.state.table;
+            if (!table) {
+                setSavedGames(records);
+                showToast(t('noSavedGameToast'));
+                return;
+            }
+            setSavedGames(records);
+            setActiveQuest({
+                config: table.questConfig,
+                key: table.questKey || questKeyFor(table.questConfig),
+            });
+            setGameData(table);
+            setPage('game');
+            window.history.pushState(null, '', '#');
+        },
+        [showToast, t]
+    );
 
     const saveCustom = useCallback(
         (config: QuestConfig): boolean => {
@@ -341,13 +364,13 @@ const AppShell: React.FC = () => {
                 saveCustom(config);
             }
             setDraftQuestForChat(null);
-            gameStateService.clear();
-            setSavedGame(null);
+            setSavedGames(loadSavedGames());
             setActiveQuest({
                 config,
-                key: isMakerModeEnabled && fromUserAction
-                    ? `custom:${config.name.en || Object.values(config.name)[0] || 'quest'}`
-                    : questKeyFor(config),
+                key:
+                    isMakerModeEnabled && fromUserAction
+                        ? `custom:${config.name.en || Object.values(config.name)[0] || 'quest'}`
+                        : questKeyFor(config),
             });
             setPage('setup');
             window.history.pushState(null, '', '#');
@@ -379,15 +402,12 @@ const AppShell: React.FC = () => {
         [confirm, customQuests, showToast, t]
     );
 
-    const handleEditQuest = useCallback(
-        (config: QuestConfig) => {
-            logger.info(`[App] Editing quest: "${getLocalizedString(config.name, 'en')}"`);
-            setDraftQuestForChat(config);
-            window.history.pushState(null, '', hashForPage('maker'));
-            setPage('maker');
-        },
-        []
-    );
+    const handleEditQuest = useCallback((config: QuestConfig) => {
+        logger.info(`[App] Editing quest: "${getLocalizedString(config.name, 'en')}"`);
+        setDraftQuestForChat(config);
+        window.history.pushState(null, '', hashForPage('maker'));
+        setPage('maker');
+    }, []);
 
     const handleApplyQuestUpdate = useCallback((updatedConfig: QuestConfig) => {
         setDraftQuestForChat(updatedConfig);
@@ -396,21 +416,15 @@ const AppShell: React.FC = () => {
     const modelDisplayName =
         aiSettings.providerId === 'community'
             ? 'Community'
-            : aiSettings.model ||
-              PROVIDER_CONFIGS[aiSettings.providerId]?.name ||
-              'AI';
+            : aiSettings.model || PROVIDER_CONFIGS[aiSettings.providerId]?.name || 'AI';
 
-    const navKey: HashPage =
-        page === 'home' || page === 'setup' || page === 'game' ? 'home' : page;
+    const navKey: HashPage = page === 'home' || page === 'setup' || page === 'game' ? 'home' : page;
 
     const NavButtons: React.FC<{ className: string; withIcons?: boolean }> = ({
         className,
         withIcons,
     }) => (
-        <nav
-            className={className}
-            aria-label={withIcons ? t('navPrimaryMobile') : t('navPrimary')}
-        >
+        <nav className={className} aria-label={withIcons ? t('navPrimaryMobile') : t('navPrimary')}>
             <button
                 type="button"
                 className={navKey === 'home' ? 'active' : undefined}
@@ -471,6 +485,8 @@ const AppShell: React.FC = () => {
                             defaultQuests={defaultQuests}
                             customQuests={customQuests}
                             savedGame={savedGame}
+                            savedGames={savedGames}
+                            recentGames={recentGames}
                             onOpenQuest={handleOpenQuest}
                             onResume={handleResume}
                             onNavigate={handleNavigate}
@@ -496,6 +512,8 @@ const AppShell: React.FC = () => {
                             defaultQuests={defaultQuests}
                             customQuests={customQuests}
                             savedGame={savedGame}
+                            savedGames={savedGames}
+                            recentGames={recentGames}
                             onOpenQuest={handleOpenQuest}
                             onResume={handleResume}
                             onNavigate={handleNavigate}
@@ -517,6 +535,8 @@ const AppShell: React.FC = () => {
                             defaultQuests={defaultQuests}
                             customQuests={customQuests}
                             savedGame={savedGame}
+                            savedGames={savedGames}
+                            recentGames={recentGames}
                             onOpenQuest={handleOpenQuest}
                             onResume={handleResume}
                             onNavigate={handleNavigate}
@@ -527,7 +547,11 @@ const AppShell: React.FC = () => {
                     );
                 }
                 return (
-                    <section className="screen active" id="screen-maker" aria-labelledby="maker-title">
+                    <section
+                        className="screen active"
+                        id="screen-maker"
+                        aria-labelledby="maker-title"
+                    >
                         <Suspense fallback={<PageLoadingFallback />}>
                             <QuestMakerPage
                                 draftQuest={draftQuestForChat}
@@ -541,11 +565,7 @@ const AppShell: React.FC = () => {
                 );
             case 'docs':
                 return (
-                    <section
-                        className="screen active"
-                        id="screen-docs"
-                        aria-label={t('navLearn')}
-                    >
+                    <section className="screen active" id="screen-docs" aria-label={t('navLearn')}>
                         <Suspense fallback={<PageLoadingFallback />}>
                             <DocsPage />
                         </Suspense>
@@ -576,6 +596,8 @@ const AppShell: React.FC = () => {
                         defaultQuests={defaultQuests}
                         customQuests={customQuests}
                         savedGame={savedGame}
+                        savedGames={savedGames}
+                        recentGames={recentGames}
                         onOpenQuest={handleOpenQuest}
                         onResume={handleResume}
                         onNavigate={handleNavigate}
@@ -664,17 +686,11 @@ const AppShell: React.FC = () => {
                             id="aiToggle"
                             type="button"
                             aria-label={t('aiPanelLabel', {
-                                status: aiConnected
-                                    ? t('statusConnected')
-                                    : t('statusOffline'),
+                                status: aiConnected ? t('statusConnected') : t('statusOffline'),
                             })}
                             aria-controls="aiDrawer"
                             aria-expanded={aiDrawerOpen}
-                            title={
-                                aiConnected
-                                    ? t('aiConnectedTitle')
-                                    : t('aiOfflineTitle')
-                            }
+                            title={aiConnected ? t('aiConnectedTitle') : t('aiOfflineTitle')}
                             onClick={() => setAiDrawerOpen((open) => !open)}
                         >
                             <span
@@ -748,11 +764,7 @@ const AppShell: React.FC = () => {
 
             {infoDialog && (
                 <InfoDialog
-                    quest={
-                        activeQuest?.config ||
-                        gameData?.questConfig ||
-                        null
-                    }
+                    quest={activeQuest?.config || gameData?.questConfig || null}
                     section={infoDialog}
                     onClose={() => setInfoDialog(null)}
                 />

@@ -178,9 +178,12 @@
             "id": 20,
             "title": "Only one saved game slot exists and finished games leave no history",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Players can keep and resume multiple saved games per quest and see recent finished games; migration from the single-slot save is tested.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T18:11:37.023Z",
+            "verifiedHead": "36d9ffa",
+            "verifiedDirty": true
         },
         {
             "id": 21,

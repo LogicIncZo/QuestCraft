@@ -5,13 +5,17 @@ import { buildQuestView } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
 import { Icon } from './Icon';
 import ImportQuestModal from './ImportQuestModal';
+import type { FinishedGameRecord, SavedGameRecord } from '../services/gameStateService';
+import { toGameState } from '../utils/tableGame';
 
 interface HomePageProps {
     defaultQuests: LoadedQuest[];
     customQuests: QuestConfig[];
     savedGame: TableGameData | null;
+    savedGames?: SavedGameRecord[];
+    recentGames?: FinishedGameRecord[];
     onOpenQuest: (config: QuestConfig, key: string) => void;
-    onResume: () => void;
+    onResume: (questKey?: string) => void;
     onNavigate: (page: 'maker' | 'docs' | 'settings' | 'home') => void;
     onImportQuest: (config: QuestConfig) => void;
     onDeleteCustomQuest?: (questName: string) => void;
@@ -30,6 +34,8 @@ const HomePage: React.FC<HomePageProps> = ({
     defaultQuests,
     customQuests,
     savedGame,
+    savedGames,
+    recentGames = [],
     onOpenQuest,
     onResume,
     onNavigate,
@@ -82,26 +88,42 @@ const HomePage: React.FC<HomePageProps> = ({
         ? t('shelfCountFiltered', { count: matches.length, total: views.length })
         : t('shelfCount', { count: views.length });
 
-    let sessionCard: React.ReactNode = null;
-    if (savedGame && savedGame.players.length) {
-        const current = savedGame.players[savedGame.current] || savedGame.players[0];
-        const questName = getLocalizedString(
-            savedGame.questConfig.name,
-            language as LanguageCode
-        );
-        const locations = savedGame.questConfig.board.locations;
+    const activeSaves = useMemo<SavedGameRecord[]>(() => {
+        if (savedGames) {
+            return savedGames.filter((record) => {
+                const table = record.state?.table;
+                return Boolean(table && Array.isArray(table.players) && table.players.length);
+            });
+        }
+        if (!savedGame || !savedGame.players.length) return [];
+        return [
+            {
+                questKey: savedGame.questKey || 'saved',
+                updatedAt: 0,
+                state: toGameState(savedGame),
+            },
+        ];
+    }, [savedGames, savedGame]);
+
+    const sessionCards = activeSaves.map((record) => {
+        const table = record.state.table as TableGameData;
+        const current = table.players[table.current] || table.players[0];
+        const questName = getLocalizedString(table.questConfig.name, language as LanguageCode);
+        const locations = table.questConfig.board.locations;
         const space = locations.length ? locations[current.position % locations.length] : null;
-        const spaceName = space
-            ? getLocalizedString(space.name, language as LanguageCode)
-            : '';
-        const isResolve = savedGame.phase === 'resolve';
-        sessionCard = (
-            <section className="session-card paper" aria-label={t('sessionAria')}>
+        const spaceName = space ? getLocalizedString(space.name, language as LanguageCode) : '';
+        const isResolve = table.phase === 'resolve';
+        return (
+            <section
+                className="session-card paper"
+                aria-label={t('sessionAria')}
+                data-quest-key={record.questKey}
+                key={record.questKey}
+            >
                 <div
                     className="paper-band accent-brass"
                     style={{
-                        background:
-                            'linear-gradient(90deg, #a67a20, var(--brass) 55%, #a67a20)',
+                        background: 'linear-gradient(90deg, #a67a20, var(--brass) 55%, #a67a20)',
                     }}
                 />
                 <div className="session-body">
@@ -109,27 +131,59 @@ const HomePage: React.FC<HomePageProps> = ({
                     <h2>{questName}</h2>
                     <p className="session-meta">
                         {t('sessionMeta', {
-                            turn: savedGame.turn,
+                            turn: table.turn,
                             player: current.name,
-                            players: savedGame.players.length,
+                            players: table.players.length,
                         })}
                     </p>
                     <p className="session-copy">
-                        {savedGame.card && savedGame.card.title
-                            ? t('sessionCardOnTable', { title: savedGame.card.title })
+                        {table.card && table.card.title
+                            ? t('sessionCardOnTable', { title: table.card.title })
                             : t('sessionReadyToRoll', {
                                   player: current.name,
                                   space: spaceName,
                               })}
                     </p>
-                    <button className="btn btn-dark" type="button" onClick={onResume}>
+                    <button
+                        className="btn btn-dark"
+                        type="button"
+                        onClick={() => onResume(record.questKey)}
+                    >
                         {isResolve ? t('returnToTable') : t('resumeGame')}
                         <Icon name="arrow" />
                     </button>
                 </div>
             </section>
         );
-    }
+    });
+
+    const sessionCard: React.ReactNode = sessionCards.length ? (
+        <div className="session-stack">{sessionCards}</div>
+    ) : null;
+
+    const recentList = recentGames.length ? (
+        <section className="recent-games" aria-labelledby="recent-games-title">
+            <h2 id="recent-games-title">{t('recentGamesTitle')}</h2>
+            <ul className="recent-games-list" aria-label={t('recentGamesAria')}>
+                {recentGames.map((game) => (
+                    <li className="recent-game paper" key={game.id}>
+                        <span className="recent-game-quest">
+                            {getLocalizedString(game.questName, language as LanguageCode)}
+                        </span>
+                        <span className="recent-game-meta">
+                            {game.winnerName
+                                ? t('recentGameMeta', {
+                                      winner: game.winnerName,
+                                      players: game.players,
+                                      turns: game.turns,
+                                  })
+                                : t('recentGameUnknownWinner')}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    ) : null;
 
     return (
         <section className="screen active" id="screen-library" aria-labelledby="library-title">
@@ -166,6 +220,8 @@ const HomePage: React.FC<HomePageProps> = ({
                     {sessionCard}
                 </section>
 
+                {recentList}
+
                 <section className="shelf" aria-labelledby="shelf-title">
                     <div className="shelf-head">
                         <div className="shelf-title-row">
@@ -187,9 +243,7 @@ const HomePage: React.FC<HomePageProps> = ({
 
                     {matches.length === 0 ? (
                         <div className="empty-state">
-                            <strong>
-                                {t('emptyNoMatchTitle', { query: query.trim() })}
-                            </strong>
+                            <strong>{t('emptyNoMatchTitle', { query: query.trim() })}</strong>
                             {t('emptyNoMatchBody')}
                         </div>
                     ) : (
@@ -248,10 +302,7 @@ const HomePage: React.FC<HomePageProps> = ({
                     onImportQuest(config);
                     onToast(
                         t('addedToShelfToast', {
-                            questName:
-                                config.name.en ||
-                                Object.values(config.name)[0] ||
-                                '',
+                            questName: config.name.en || Object.values(config.name)[0] || '',
                         })
                     );
                 }}

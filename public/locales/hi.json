@@ -571,5 +571,9 @@
     "makerShareHint": "दूसरी टेबल से साझा करने के लिए क्वेस्ट JSON कॉपी या डाउनलोड करें।",
     "makerCopyJson": "JSON कॉपी करें",
     "makerDownloadJson": "JSON डाउनलोड करें",
-    "makerJsonReadOnlyHint": "यहाँ उन्नत JSON केवल पढ़ने के लिए है। ड्राफ़्ट बदलने के लिए दृश्य संपादक पर वापस जाएँ।"
+    "makerJsonReadOnlyHint": "यहाँ उन्नत JSON केवल पढ़ने के लिए है। ड्राफ़्ट बदलने के लिए दृश्य संपादक पर वापस जाएँ।",
+    "recentGamesTitle": "हाल ही में पूर्ण",
+    "recentGamesAria": "हाल ही में पूर्ण खेल",
+    "recentGameMeta": "{winner} जीते · {players} खिलाड़ी · {turns} बारी",
+    "recentGameUnknownWinner": "खेल पूर्ण"
 }
