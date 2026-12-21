@@ -232,7 +232,7 @@ const HomePage: React.FC<HomePageProps> = ({
         <section className="recent-games" aria-labelledby="recent-games-title">
             <h2 id="recent-games-title">{t('recentGamesTitle')}</h2>
             <ul className="recent-games-list" aria-label={t('recentGamesAria')}>
-                {recentGames.map((game, index) => {
+                {recentGames.slice(0, 10).map((game, index) => {
                     const expanded = expandedRecentId === game.id;
                     const recapId = `recent-recap-${index}`;
                     const gameQuestName = getLocalizedString(

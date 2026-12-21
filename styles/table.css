@@ -5859,3 +5859,134 @@ textarea.text-input {
 .modal-story + .preview-learning {
     margin-top: 14px;
 }
+
+/* Local progress dashboard (issue #112) */
+.progress-empty {
+    margin-top: 8px;
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px dashed var(--paper-line-strong);
+    background: var(--paper-bright);
+}
+
+.progress-empty strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 15px;
+    color: var(--ink-strong);
+}
+
+.progress-empty .tiny {
+    color: #4e5d56;
+}
+
+.progress-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 8px;
+}
+
+.progress-summary div {
+    min-width: 0;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--paper-line);
+    background: var(--paper-bright);
+}
+
+.progress-summary dt,
+.progress-section h3 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.progress-summary dd {
+    margin: 4px 0 0;
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink-strong);
+    overflow-wrap: anywhere;
+}
+
+.progress-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.progress-section h3 {
+    margin-bottom: 8px;
+}
+
+.progress-quest-list,
+.progress-recent-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.progress-quest-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--paper-line);
+    background: var(--paper-bright);
+    min-width: 0;
+}
+
+.progress-quest-row strong,
+.progress-recent-list strong {
+    display: block;
+    font-size: 14px;
+    color: var(--ink-strong);
+    overflow-wrap: anywhere;
+}
+
+.progress-quest-row .tiny,
+.progress-recent-list .tiny {
+    display: block;
+    color: #4e5d56;
+    overflow-wrap: anywhere;
+}
+
+.progress-quest-side {
+    text-align: right;
+    min-width: 0;
+}
+
+.progress-recent-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+    min-width: 0;
+}
+
+@media (max-width: 720px) {
+    .progress-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .progress-quest-side {
+        text-align: left;
+    }
+}

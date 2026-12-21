@@ -11,7 +11,7 @@
  *   4. Full game flow: pick -> setup -> roll -> resolve -> pass -> reload -> resume
  *      (including Rules/About dialogs and the End game confirm)
  *   5. AI drawer entry point (chat/audit/usage/model)
- *   6. Settings: four sections + language switch
+ *   6. Settings: five sections + language switch
  *   7. Docs: three-column article with headings + TOC
  *   8. Phone 390px playable flow, and no horizontal overflow at 360px
  *   9. Console error scan
@@ -776,6 +776,36 @@ assert(
         rematchState.lastSetup?.names?.slice(0, 2).join(',') === 'Asha,Ravi',
     JSON.stringify(rematchState)
 );
+
+// Exit the rematch and verify the finished game feeds the local progress dashboard.
+const endRematch = clickButton('End game');
+if (endRematch === 'ok' && waitForSelector('[role="alertdialog"]', 2500)) {
+    ab(['click', '.modal-actions .btn-danger']);
+    ab(['wait', 700]);
+}
+clickButton('Settings');
+ab(['wait', 700]);
+const progressInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            screen: document.body.dataset.screen,
+            hasSection: !!document.querySelector('#settings-progress'),
+            text: document.querySelector('#settings-progress')?.innerText || '',
+            hasClear: !!document.querySelector('#settings-progress [data-action="clear-history"]')
+        })`
+    )
+);
+assert(
+    'Progress dashboard lists the finished game with local summary and clear action',
+    progressInfo.screen === 'settings' &&
+        progressInfo.hasSection &&
+        /Paws/i.test(progressInfo.text) &&
+        /Quests completed/i.test(progressInfo.text) &&
+        /Time played/i.test(progressInfo.text) &&
+        /Last winner: Asha/i.test(progressInfo.text) &&
+        progressInfo.hasClear,
+    progressInfo.text.slice(0, 240)
+);
 reloadHomeClean();
 ab(['wait', 500]);
 
@@ -855,10 +885,11 @@ assert(
     `screen=${settingsInfo.screen}`
 );
 assert(
-    'Settings exposes four reachable sections',
-    settingsInfo.sections.length === 4 &&
+    'Settings exposes five reachable sections',
+    settingsInfo.sections.length === 5 &&
         /AI & connection/.test(settingsInfo.sections.join(' ')) &&
         /Language/.test(settingsInfo.sections.join(' ')) &&
+        /Progress/.test(settingsInfo.sections.join(' ')) &&
         /Quests/.test(settingsInfo.sections.join(' ')) &&
         /Data & privacy/.test(settingsInfo.sections.join(' ')),
     settingsInfo.sections.join(', ')

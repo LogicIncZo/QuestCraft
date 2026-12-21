@@ -8,7 +8,7 @@ import { categoryForQuest } from '../utils/table';
 const GAME_STATE_KEY = 'questcraft-game-state';
 const GAME_SAVES_KEY = 'questcraft-game-saves';
 const GAME_HISTORY_KEY = 'questcraft-game-history';
-const MAX_HISTORY = 10;
+export const MAX_FINISHED_HISTORY = 50;
 
 export interface SavedGameRecord {
     questKey: string;
@@ -28,6 +28,8 @@ export interface FinishedGameRecord {
     history?: TableTurnRecord[];
     /** Optional localized quest category used to derive debrief prompts. */
     category?: LocalizedString;
+    /** Optional seat names from the finished table for per-player summaries. */
+    playerNames?: string[];
 }
 
 const normalizeHistoryEntry = (entry: unknown): TableTurnRecord | null => {
@@ -93,6 +95,9 @@ const normalizeHistoryRecord = (entry: unknown): FinishedGameRecord | null => {
         ...(history && history.length ? { history } : {}),
         ...(raw.category && typeof raw.category === 'object'
             ? { category: raw.category as LocalizedString }
+            : {}),
+        ...(Array.isArray(raw.playerNames) && raw.playerNames.length
+            ? { playerNames: raw.playerNames.filter((n): n is string => typeof n === 'string') }
             : {}),
     };
 };
@@ -231,6 +236,9 @@ export const gameStateService = {
         const category: LocalizedString | undefined = config
             ? config.metadata?.category || { en: categoryForQuest(config) }
             : undefined;
+        const playerNames = Array.isArray(table?.players)
+            ? table.players.map((player) => player.name).filter(Boolean)
+            : [];
         const tableHistory = Array.isArray(table?.history)
             ? (table.history as TableTurnRecord[]).slice(-MAX_TURN_HISTORY)
             : [];
@@ -246,14 +254,22 @@ export const gameStateService = {
             completedAt,
             ...(tableHistory.length ? { history: tableHistory } : {}),
             ...(category ? { category } : {}),
+            ...(playerNames.length ? { playerNames } : {}),
         };
-        writeHistory([record, ...history].slice(0, MAX_HISTORY));
+        writeHistory([record, ...history].slice(0, MAX_FINISHED_HISTORY));
         logger.info(`[GameState] Recorded finished game for "${key}".`);
     },
 
     /** Recent finished games, newest first. */
     listHistory(): FinishedGameRecord[] {
         return readHistory().sort((a, b) => b.completedAt - a.completedAt);
+    },
+
+    /** Clears finished-game history only; active saves and quests are untouched. */
+    clearHistory(): void {
+        safeRemoveItem(localStorage, GAME_HISTORY_KEY);
+        void removeLargeRecord(GAME_HISTORY_KEY);
+        logger.info('[GameState] Cleared finished-game history.');
     },
 
     /** Clears active saves (used by End game and reset flows). Keeps history. */

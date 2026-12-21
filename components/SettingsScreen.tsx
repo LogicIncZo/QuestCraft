@@ -22,6 +22,7 @@ import { testConnection } from '../services/aiService';
 import { getLocalizedString } from '../utils/localization';
 import { formatNumber } from '../utils/table';
 import { logger } from '../services/logger';
+import ProgressDashboard from './ProgressDashboard';
 
 interface SettingsScreenProps {
     customQuests: QuestConfig[];
@@ -33,7 +34,7 @@ interface SettingsScreenProps {
     isMakerModeEnabled: boolean;
 }
 
-type SectionId = 'ai' | 'language' | 'quests' | 'data';
+type SectionId = 'ai' | 'language' | 'progress' | 'quests' | 'data';
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({
     customQuests,
@@ -213,6 +214,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         () => [
             { id: 'ai' as SectionId, label: t('settingsNavAi') },
             { id: 'language' as SectionId, label: t('settingsNavLanguage') },
+            { id: 'progress' as SectionId, label: t('settingsNavProgress') },
             { id: 'quests' as SectionId, label: t('settingsNavQuests') },
             { id: 'data' as SectionId, label: t('settingsNavData') },
         ],
@@ -477,6 +479,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         </div>
                     </div>
                 </section>
+
+                <ProgressDashboard onToast={onToast} />
 
                 <section className="paper settings-card" id="settings-quests">
                     <div className="settings-card-body">
