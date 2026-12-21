@@ -321,9 +321,12 @@
             "id": 111,
             "title": "Add a facilitator guide and per-quest debrief prompts",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Optional localized learning objectives/debrief prompts; facilitator doc page; debrief in game over/About.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T21:51:48.695Z",
+            "verifiedHead": "9090a6a",
+            "verifiedDirty": true
         },
         {
             "id": 112,

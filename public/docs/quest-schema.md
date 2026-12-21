@@ -6,13 +6,14 @@ Every game in QuestCraft is defined by a single `quest.json` file. This guide pr
 
 1.  [Root Object: `QuestConfig`](#root-object-questconfig)
 2.  [`LocalizedString` Object](#localizedstring-object)
-3.  [`ResourceDefinition` Object](#resourcedefinition-object)
-4.  [`Board` Object](#board-object)
-5.  [`BoardLocation` Object](#boardlocation-object)
-6.  [`ChanceCard` / `CommunityChestCard` Object](#chancecard--communitychestcard-object)
-7.  [`FooterSection` Object](#footersection-object)
-8.  [Pregenerated Scenarios](#pregenerated-scenarios)
-9.  [Helper Objects](#helper-objects)
+3.  [`QuestMetadata` Object](#questmetadata-object)
+4.  [`ResourceDefinition` Object](#resourcedefinition-object)
+5.  [`Board` Object](#board-object)
+6.  [`BoardLocation` Object](#boardlocation-object)
+7.  [`ChanceCard` / `CommunityChestCard` Object](#chancecard--communitychestcard-object)
+8.  [`FooterSection` Object](#footersection-object)
+9.  [Pregenerated Scenarios](#pregenerated-scenarios)
+10. [Helper Objects](#helper-objects)
 
 ---
 
@@ -26,6 +27,7 @@ The root object contains the entire configuration for the quest.
 | `description`           | `LocalizedString`      |   Yes    | A short, one-sentence tagline describing the quest's theme.                                                                                                           |
 | `positivity`            | `number`               |    No    | A value from 0.0 (dystopian) to 1.0 (optimistic). Affects AI generation tone. Defaults to `0.5`.                                                                      |
 | `groundingInReality`    | `boolean`              |    No    | If `true`, the AI will use web search to generate dynamic scenarios based on real-world events. **Note: This requires selecting a search-enabled model in settings.** |
+| `metadata`              | `QuestMetadata`        |    No    | Learning and shelf metadata: category, difficulty, tags, player counts, duration, learning objectives, and debrief prompts.                                          |
 | `resources`             | `ResourceDefinition[]` |   Yes    | An array of 2-4 core resources players manage.                                                                                                                        |
 | `playerColors`          | `string[]`             |   Yes    | An array of four Tailwind CSS text color classes for player tokens (e.g., `"text-red-600"`).                                                                          |
 | `board`                 | `Board`                |   Yes    | The object defining the game board structure.                                                                                                                         |
@@ -55,6 +57,44 @@ Many user-facing text fields in the schema use a `LocalizedString` object to sup
   "es": "Mi Búsqueda Impresionante",
   "hi": "मेरा बहुत बढ़िया खोज",
   "ta": "எனது அற்புதமான குவெஸ்ட்"
+}
+```
+
+---
+
+## `QuestMetadata` Object
+
+Optional metadata used by the shelf filters, preflight checks, quest preview, and end-of-game debrief. Every text entry accepts a `LocalizedString` (or a plain string shorthand for English). Learning objectives and debrief prompts are validated on import: empty entries, unsupported language keys, and malformed values are dropped, and duplicates are removed. Missing lists default to empty, so older quests keep working without them.
+
+| Property             | Type                 | Required | Description                                                                                          |
+| -------------------- | -------------------- | :------: | ---------------------------------------------------------------------------------------------------- |
+| `category`           | `LocalizedString`    |    No    | Thematic category shown on the shelf and in recap prompts.                                           |
+| `difficulty`         | `string`             |    No    | One of `introductory`, `intermediate`, or `advanced`.                                                |
+| `tags`               | `string[]`           |    No    | Short shelf filter tags. Blank and duplicate tags are removed.                                       |
+| `minPlayers`         | `number`             |    No    | Minimum player count (1–8). Defaults to 2 when omitted.                                              |
+| `maxPlayers`         | `number`             |    No    | Maximum player count (1–8). Defaults to 4 when omitted.                                              |
+| `durationMinutes`    | `number`             |    No    | Estimated session length in minutes. Defaults to a 25–35 minute estimate in the preview.             |
+| `learningObjectives` | `LocalizedString[]`  |    No    | What players should learn; shown in the quest About/preview view.                                    |
+| `debriefPrompts`     | `LocalizedString[]`  |    No    | Quest-specific discussion prompts shown at game over, in About/preview, and in exported recaps.     |
+
+**Example:**
+
+```json
+"metadata": {
+  "category": { "en": "Civics · Trade-offs" },
+  "difficulty": "intermediate",
+  "tags": ["Civics", "Trade"],
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "durationMinutes": 35,
+  "learningObjectives": [
+    { "en": "Explain how trade-offs affect public trust." },
+    { "en": "Compare short-term gains with long-term costs." }
+  ],
+  "debriefPrompts": [
+    { "en": "Which choice protected trust best, and why?" },
+    { "en": "What would you do differently in the next round?" }
+  ]
 }
 ```
 

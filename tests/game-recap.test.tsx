@@ -237,6 +237,51 @@ describe('game-over learning recap rendering', () => {
         expect(screen.getByText(/What trade-offs did you make in Civics · Trade-offs/)).toBeInTheDocument();
     });
 
+    it('prefers quest-specific debrief prompts over the category fallback', () => {
+        const debriefQuest = normalizeQuestConfig({
+            ...quest,
+            name: { en: 'Debrief Quest' },
+            metadata: {
+                category: { en: 'Civics · Trade-offs' },
+                debriefPrompts: [
+                    { en: 'Which trade-off mattered most for your table?' },
+                    { en: 'What would you change before the next round?' },
+                ],
+                learningObjectives: [{ en: 'Explain public choices.' }],
+            },
+        });
+        const data = createTableGame(debriefQuest, '/quests/debrief.json', [
+            { name: 'Asha', isAI: false },
+            { name: 'Ravi', isAI: false },
+        ]);
+        data.phase = 'over';
+        data.winner = 0;
+        data.turn = 3;
+        render(
+            <LanguageProvider>
+                <ActionPanel
+                    data={data}
+                    language="en"
+                    onChoose={() => {}}
+                    onContinue={() => {}}
+                    onPlayAgain={() => {}}
+                    onBackToShelf={() => {}}
+                    onRequestPregen={() => {}}
+                    onRequestDynamic={() => {}}
+                    onCancelGeneration={() => {}}
+                    hasPregen={false}
+                />
+            </LanguageProvider>
+        );
+        expect(
+            screen.getByText('Which trade-off mattered most for your table?')
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('What would you change before the next round?')
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/Which choice in Debrief Quest/)).toBeNull();
+    });
+
     it('handles older finished saves without history and keeps rematch/back actions', () => {
         renderOver();
         expect(screen.getByText('Asha wins the table')).toBeInTheDocument();

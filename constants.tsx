@@ -389,6 +389,7 @@ export const DOC_LINKS = [
     { id: 'beta', title: 'Private Beta Guide' },
     { id: 'quest-schema', title: 'Quest JSON Schema' },
     { id: 'maker-guide', title: 'Quest Maker Guide' },
+    { id: 'facilitator', title: 'Facilitator Guide' },
     { id: 'architecture', title: 'Architecture & Design' },
     { id: 'privacy', title: 'Privacy & Data Safety' },
     { id: 'model-evals', title: 'AI Model Evals' },

@@ -65,6 +65,18 @@ describe('static assets ship in public/', () => {
     });
 });
 
+describe('facilitator guide docs (issue #111)', () => {
+    it('registers the facilitator guide with session setup, offline fallback, and debrief sections', () => {
+        const link = DOC_LINKS.find((entry) => entry.id === 'facilitator');
+        expect(link).toBeTruthy();
+        const content = readFileSync(path.join(PUBLIC_DIR, 'docs', 'facilitator.md'), 'utf-8');
+        expect(content).toMatch(/session setup/i);
+        expect(content).toMatch(/offline fallback/i);
+        expect(content).toMatch(/debrief/i);
+        expect(content).toMatch(/accessibility/i);
+    });
+});
+
 describe('fetchJsonAsset', () => {
     it('rejects HTML responses (SPA fallback) with a clear error', async () => {
         global.fetch = (() =>

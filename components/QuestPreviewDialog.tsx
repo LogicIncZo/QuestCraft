@@ -100,6 +100,37 @@ const QuestPreviewDialog: React.FC<QuestPreviewDialogProps> = ({
                                     <p key={index}>{paragraph}</p>
                                 ))}
                             </div>
+                            {panel === 'About' &&
+                            view.metadata.learningObjectives.length > 0 ? (
+                                <section
+                                    className="preview-section preview-learning"
+                                    aria-labelledby="preview-objectives-title"
+                                >
+                                    <h3 id="preview-objectives-title">
+                                        {t('learningObjectivesTitle')}
+                                    </h3>
+                                    <ul className="preview-learning-list">
+                                        {view.metadata.learningObjectives.map(
+                                            (objective, index) => (
+                                                <li key={`${index}-${objective}`}>{objective}</li>
+                                            )
+                                        )}
+                                    </ul>
+                                </section>
+                            ) : null}
+                            {panel === 'About' && view.metadata.debriefPrompts.length > 0 ? (
+                                <section
+                                    className="preview-section preview-learning"
+                                    aria-labelledby="preview-debrief-title"
+                                >
+                                    <h3 id="preview-debrief-title">{t('debriefPromptsTitle')}</h3>
+                                    <ul className="preview-learning-list">
+                                        {view.metadata.debriefPrompts.map((prompt, index) => (
+                                            <li key={`${index}-${prompt}`}>{prompt}</li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ) : null}
                         </div>
                     ) : (
                         <>
@@ -183,6 +214,38 @@ const QuestPreviewDialog: React.FC<QuestPreviewDialogProps> = ({
                                     ))}
                                 </ul>
                             </section>
+
+                            {view.metadata.learningObjectives.length > 0 ? (
+                                <section
+                                    className="preview-section preview-learning"
+                                    aria-labelledby="preview-objectives-title"
+                                >
+                                    <h3 id="preview-objectives-title">
+                                        {t('learningObjectivesTitle')}
+                                    </h3>
+                                    <ul className="preview-learning-list">
+                                        {view.metadata.learningObjectives.map(
+                                            (objective, index) => (
+                                                <li key={`${index}-${objective}`}>{objective}</li>
+                                            )
+                                        )}
+                                    </ul>
+                                </section>
+                            ) : null}
+
+                            {view.metadata.debriefPrompts.length > 0 ? (
+                                <section
+                                    className="preview-section preview-learning"
+                                    aria-labelledby="preview-debrief-title"
+                                >
+                                    <h3 id="preview-debrief-title">{t('debriefPromptsTitle')}</h3>
+                                    <ul className="preview-learning-list">
+                                        {view.metadata.debriefPrompts.map((prompt, index) => (
+                                            <li key={`${index}-${prompt}`}>{prompt}</li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ) : null}
 
                             <section className="preview-section" aria-labelledby="preview-rules-title">
                                 <h3 id="preview-rules-title">{t('previewRulesSummaryLabel')}</h3>

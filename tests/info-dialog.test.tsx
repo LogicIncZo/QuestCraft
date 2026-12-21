@@ -90,6 +90,26 @@ describe('InfoDialog', () => {
         expect(screen.getByText('Rule two.')).toBeInTheDocument();
     });
 
+    it('shows learning objectives and debrief prompts in the About section only', () => {
+        const learningQuest = normalizeQuestConfig({
+            ...quest,
+            metadata: {
+                learningObjectives: [{ en: 'Explain public choices.' }],
+                debriefPrompts: [{ en: 'Which choice helped the most?' }],
+            },
+        });
+        const { unmount } = renderDialog({ quest: learningQuest, section: 'About' });
+        expect(screen.getByText('Learning objectives')).toBeInTheDocument();
+        expect(screen.getByText('Explain public choices.')).toBeInTheDocument();
+        expect(screen.getByText('Debrief & discussion prompts')).toBeInTheDocument();
+        expect(screen.getByText('Which choice helped the most?')).toBeInTheDocument();
+        unmount();
+
+        renderDialog({ quest: learningQuest, section: 'Rules' });
+        expect(screen.queryByText('Learning objectives')).toBeNull();
+        expect(screen.queryByText('Which choice helped the most?')).toBeNull();
+    });
+
     it('falls back to generated rules copy when no Rules section exists', () => {
         const noRules = normalizeQuestConfig({
             name: 'Plain Quest',

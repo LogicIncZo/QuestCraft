@@ -128,6 +128,47 @@ const clampPlayers = (value: unknown): number | undefined => {
     return Math.min(8, Math.max(1, Math.round(number)));
 };
 
+const LOCALIZED_LIST_LANGUAGES: LanguageCode[] = ['en', 'es', 'hi', 'ta'];
+
+const normalizeLocalizedList = (value: unknown): LocalizedString[] => {
+    const items = Array.isArray(value) ? value : value == null ? [] : [value];
+    const seen = new Set<string>();
+    const result: LocalizedString[] = [];
+    for (const item of items) {
+        const raw =
+            typeof item === 'string'
+                ? { en: item }
+                : item && typeof item === 'object'
+                  ? (item as Record<string, unknown>)
+                  : null;
+        if (!raw) continue;
+        const localized: LocalizedString = {};
+        for (const code of LOCALIZED_LIST_LANGUAGES) {
+            const candidate = raw[code];
+            if (typeof candidate === 'string' && candidate.trim()) {
+                localized[code] = candidate.trim();
+            }
+        }
+        if (!Object.keys(localized).length) continue;
+        const key = JSON.stringify(localized);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(localized);
+    }
+    return result;
+};
+
+export const localizedList = (
+    list: LocalizedString[] | undefined,
+    language: LanguageCode
+): string[] =>
+    (list || [])
+        .map((item) => getLocalizedString(item, language).trim())
+        .filter((entry) => entry.length > 0);
+
+export const debriefPromptsFor = (config: QuestConfig, language: LanguageCode): string[] =>
+    localizedList(config.metadata?.debriefPrompts, language);
+
 const normalizeMetadata = (input: Record<string, any>): QuestMetadata | undefined => {
     const raw =
         input.metadata && typeof input.metadata === 'object'
@@ -173,6 +214,12 @@ const normalizeMetadata = (input: Record<string, any>): QuestMetadata | undefine
     if (Number.isFinite(duration) && duration > 0) {
         metadata.durationMinutes = Math.round(duration);
     }
+
+    const learningObjectives = normalizeLocalizedList(raw.learningObjectives);
+    if (learningObjectives.length) metadata.learningObjectives = learningObjectives;
+
+    const debriefPrompts = normalizeLocalizedList(raw.debriefPrompts);
+    if (debriefPrompts.length) metadata.debriefPrompts = debriefPrompts;
 
     return Object.keys(metadata).length ? metadata : undefined;
 };
@@ -322,6 +369,8 @@ export interface QuestMetadataView {
     minPlayers: number;
     maxPlayers: number;
     durationMinutes?: number;
+    learningObjectives: string[];
+    debriefPrompts: string[];
 }
 
 export interface QuestView {
@@ -448,6 +497,11 @@ export const buildQuestView = (
             minPlayers,
             maxPlayers,
             durationMinutes: config.metadata?.durationMinutes,
+            learningObjectives: localizedList(
+                config.metadata?.learningObjectives,
+                language
+            ),
+            debriefPrompts: localizedList(config.metadata?.debriefPrompts, language),
         },
         accent: accentForQuest(config),
         resources,

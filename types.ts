@@ -80,6 +80,8 @@ export interface QuestMetadata {
     minPlayers?: number;
     maxPlayers?: number;
     durationMinutes?: number;
+    learningObjectives?: LocalizedString[];
+    debriefPrompts?: LocalizedString[];
 }
 
 export interface QuestConfig {

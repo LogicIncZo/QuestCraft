@@ -170,6 +170,19 @@ describe('DocsPage', () => {
         ).toBeInTheDocument();
     });
 
+    it('opens the Facilitator Guide from the docs navigation', async () => {
+        await renderDocs();
+        const nav = screen.getByRole('navigation', { name: 'Documentation' });
+        fireEvent.click(within(nav).getByRole('button', { name: 'Facilitator Guide' }));
+        expect(
+            await screen.findByRole('heading', { level: 1, name: /facilitator title/i })
+        ).toBeInTheDocument();
+        expect(within(nav).getByRole('button', { name: 'Facilitator Guide' })).toHaveAttribute(
+            'aria-current',
+            'page'
+        );
+    });
+
     it('tracks the active heading through IntersectionObserver entries', async () => {
         await renderDocs();
         expect(observers.length).toBeGreaterThan(0);

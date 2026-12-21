@@ -8,6 +8,7 @@ const DOC_KICKERS: Record<string, string> = {
     beta: 'docsKickerBeta',
     'quest-schema': 'docsKickerReference',
     'maker-guide': 'docsKickerGuide',
+    facilitator: 'docsKickerFacilitator',
     architecture: 'docsKickerReference',
     privacy: 'docsKickerTrust',
     'model-evals': 'docsKickerReference',
@@ -18,6 +19,7 @@ const DOC_TITLE_KEYS: Record<string, string> = {
     beta: 'docTitleBeta',
     'quest-schema': 'docTitleQuestSchema',
     'maker-guide': 'docTitleMakerGuide',
+    facilitator: 'docTitleFacilitator',
     architecture: 'docTitleArchitecture',
     privacy: 'docTitlePrivacy',
     'model-evals': 'docTitleModelEvals',
@@ -44,6 +46,7 @@ const DocsPage: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (typeof IntersectionObserver === 'undefined') return;
         if (!contentRef.current || tocHeadings.length === 0) return;
 
         const observer = new IntersectionObserver(

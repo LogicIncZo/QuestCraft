@@ -17,6 +17,8 @@ const fullQuest: QuestConfig = normalizeQuestConfig({
         minPlayers: 2,
         maxPlayers: 4,
         durationMinutes: 40,
+        learningObjectives: [{ en: 'Explain public choices.' }],
+        debriefPrompts: [{ en: 'Which choice helped the most?' }],
     },
     board: {
         jailPosition: 1,
@@ -119,6 +121,10 @@ describe('shelf quest preview dialog (issue #105)', () => {
         expect(inDialog.getByText('Money')).toBeInTheDocument();
         expect(inDialog.getByText(/Starts at 100/)).toBeInTheDocument();
         expect(inDialog.getByText(/Range 0–200/)).toBeInTheDocument();
+        expect(inDialog.getByText('Learning objectives')).toBeInTheDocument();
+        expect(inDialog.getByText('Explain public choices.')).toBeInTheDocument();
+        expect(inDialog.getByText('Debrief & discussion prompts')).toBeInTheDocument();
+        expect(inDialog.getByText('Which choice helped the most?')).toBeInTheDocument();
         expect(inDialog.getByText('Rules summary')).toBeInTheDocument();
         expect(inDialog.getByText('Roll dice and resolve the space.')).toBeInTheDocument();
         await waitFor(() => expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus());
@@ -127,11 +133,15 @@ describe('shelf quest preview dialog (issue #105)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Read full rules' }));
         expect(screen.getByText('Keep resources above zero.')).toBeInTheDocument();
         expect(screen.queryByText('Starting resources')).toBeNull();
+        expect(screen.queryByText('Explain public choices.')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Back to preview' }));
         expect(screen.getByText('Starting resources')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'About this quest' }));
         expect(screen.getByText('A quest about public choices.')).toBeInTheDocument();
+        expect(screen.getByText('Learning objectives')).toBeInTheDocument();
+        expect(screen.getByText('Explain public choices.')).toBeInTheDocument();
+        expect(screen.getByText('Which choice helped the most?')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Back to preview' }));
 
         fireEvent.click(screen.getByRole('button', { name: 'Close' }));

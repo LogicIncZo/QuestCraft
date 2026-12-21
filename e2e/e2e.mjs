@@ -916,6 +916,26 @@ if (docsReady) {
         secondHeading !== '' && secondHeading !== firstHeading && secondHeading !== 'undefined',
         `first="${firstHeading}" second="${secondHeading}"`
     );
+    clickButton('Facilitator Guide');
+    ab(['wait', 900]);
+    const facilitatorDoc = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                heading: document.querySelector('.doc-body h1')?.innerText || '',
+                body: document.querySelector('.doc-body')?.innerText || '',
+                active: document.querySelector('.docs-nav-item.active')?.innerText || ''
+            })`
+        )
+    );
+    assert(
+        'Facilitator Guide opens from the docs nav with session and debrief guidance',
+        /facilitator guide/i.test(facilitatorDoc.heading) &&
+            /session setup/i.test(facilitatorDoc.body) &&
+            /ai-offline fallback/i.test(facilitatorDoc.body) &&
+            /debrief facilitation/i.test(facilitatorDoc.body) &&
+            /facilitator guide/i.test(facilitatorDoc.active),
+        JSON.stringify({ heading: facilitatorDoc.heading, active: facilitatorDoc.active })
+    );
 }
 noOverflow('Docs 1440');
 

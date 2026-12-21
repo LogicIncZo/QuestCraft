@@ -5844,3 +5844,18 @@ textarea.text-input {
         transition: none;
     }
 }
+
+/* Quest learning objectives and debrief prompts (issue #111) */
+.preview-learning-list {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #36443d;
+}
+
+.modal-story + .preview-learning {
+    margin-top: 14px;
+}

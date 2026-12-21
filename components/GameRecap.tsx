@@ -1,7 +1,7 @@
 import React from 'react';
 import type { LanguageCode, QuestConfig, TableDelta, TableTurnRecord } from '../types';
 import { summarizeTurnHistory } from '../utils/tableGame';
-import { resourceDisplayName } from '../utils/questView';
+import { debriefPromptsFor, resourceDisplayName } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
 import { useTranslation } from '../services/i18n';
 
@@ -38,6 +38,15 @@ const GameRecap: React.FC<GameRecapProps> = ({
 }) => {
     const { t } = useTranslation();
     const { moments, largestGain, largestLoss } = summarizeTurnHistory(history);
+    const questPrompts = questConfig ? debriefPromptsFor(questConfig, language) : [];
+    const debriefPrompts = questPrompts.length
+        ? questPrompts
+        : DEBRIEF_PROMPT_KEYS.map((key) =>
+              t(key, {
+                  quest: questName,
+                  category: category || questName,
+              })
+          );
     const shown = limit && moments.length > limit ? moments.slice(-limit) : moments;
     const hiddenCount = moments.length - shown.length;
     const resourceName = (key: string) =>
@@ -149,13 +158,8 @@ const GameRecap: React.FC<GameRecapProps> = ({
             <div className="recap-block recap-prompts">
                 <h4>{t('recapPromptsTitle')}</h4>
                 <ul>
-                    {DEBRIEF_PROMPT_KEYS.map((key) => (
-                        <li key={key}>
-                            {t(key, {
-                                quest: questName,
-                                category: category || questName,
-                            })}
-                        </li>
+                    {debriefPrompts.map((prompt, index) => (
+                        <li key={`${index}-${prompt}`}>{prompt}</li>
                     ))}
                 </ul>
             </div>

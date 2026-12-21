@@ -3,6 +3,7 @@ import {
     QuestValidationError,
     normalizeQuestConfig,
     buildQuestView,
+    debriefPromptsFor,
     findResourceForChange,
     resourceKey,
     resourceDisplayName,
@@ -218,6 +219,50 @@ describe('normalizeQuestConfig', () => {
         // Empty choices get the two default dilemmas.
         expect(scenarios[2].choices.map((c) => c.text.en)).toEqual(['Lean in', 'Hold back']);
         expect(config.pregeneratedScenarios).not.toHaveProperty('Broken');
+    });
+
+    it('normalizes localized learning objectives and debrief prompts safely', () => {
+        const config = normalizeQuestConfig({
+            ...rawMinimal,
+            metadata: {
+                learningObjectives: [
+                    '  Explain the trade-off.  ',
+                    { en: 'Compare costs', es: 'Comparar costos', fr: 'Comparer' },
+                    { en: '   ', es: '' },
+                    { fr: 'Seulement en français' },
+                    42,
+                    null,
+                    'Explain the trade-off.',
+                ],
+                debriefPrompts: { en: 'What changed your mind?' },
+            },
+        });
+        expect(config.metadata?.learningObjectives).toEqual([
+            { en: 'Explain the trade-off.' },
+            { en: 'Compare costs', es: 'Comparar costos' },
+        ]);
+        expect(config.metadata?.debriefPrompts).toEqual([{ en: 'What changed your mind?' }]);
+
+        const minimal = normalizeQuestConfig(rawMinimal);
+        expect(minimal.metadata).toBeUndefined();
+        const view = buildQuestView(minimal, 'en', 'minimal');
+        expect(view.metadata.learningObjectives).toEqual([]);
+        expect(view.metadata.debriefPrompts).toEqual([]);
+
+        const localized = normalizeQuestConfig({
+            ...rawMinimal,
+            metadata: {
+                learningObjectives: [{ en: 'Explain', es: 'Explicar' }],
+                debriefPrompts: [{ en: 'Reflect on the choice', hi: 'चुनाव पर विचार करें' }],
+            },
+        });
+        const esView = buildQuestView(localized, 'es', 'localized');
+        expect(esView.metadata.learningObjectives).toEqual(['Explicar']);
+        expect(esView.metadata.debriefPrompts).toEqual(['Reflect on the choice']);
+        expect(buildQuestView(localized, 'hi', 'localized').metadata.debriefPrompts).toEqual([
+            'चुनाव पर विचार करें',
+        ]);
+        expect(debriefPromptsFor(localized, 'ta')).toEqual(['Reflect on the choice']);
     });
 
     it('duplicates a single choice to satisfy the two-choice tuple', () => {

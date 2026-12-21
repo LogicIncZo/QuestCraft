@@ -76,6 +76,32 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                             <p key={index}>{paragraph}</p>
                         ))}
                     </div>
+                    {section === 'About' && view.metadata.learningObjectives.length > 0 ? (
+                        <section
+                            className="preview-section preview-learning"
+                            aria-labelledby="info-objectives-title"
+                        >
+                            <h3 id="info-objectives-title">{t('learningObjectivesTitle')}</h3>
+                            <ul className="preview-learning-list">
+                                {view.metadata.learningObjectives.map((objective, index) => (
+                                    <li key={`${index}-${objective}`}>{objective}</li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
+                    {section === 'About' && view.metadata.debriefPrompts.length > 0 ? (
+                        <section
+                            className="preview-section preview-learning"
+                            aria-labelledby="info-debrief-title"
+                        >
+                            <h3 id="info-debrief-title">{t('debriefPromptsTitle')}</h3>
+                            <ul className="preview-learning-list">
+                                {view.metadata.debriefPrompts.map((prompt, index) => (
+                                    <li key={`${index}-${prompt}`}>{prompt}</li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
                     <div className="modal-actions">
                         <button className="btn btn-primary btn-sm" type="button" onClick={onClose}>
                             {t('close')}
