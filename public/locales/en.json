@@ -840,5 +840,9 @@
     "preflightDifficultyInvalid": "Difficulty must be introductory, intermediate, or advanced.",
     "preflightTagsMissing": "Add at least one tag so learners can filter this quest.",
     "preflightTagsInvalid": "Tags cannot be blank. Remove empty tags before sharing.",
-    "preflightDurationInvalid": "Duration must be a positive number of minutes."
+    "preflightDurationInvalid": "Duration must be a positive number of minutes.",
+    "makerDraftRestoredTitle": "Draft restored",
+    "makerDraftRestoredBody": "We restored your unsaved draft from this browser, including your last tab and step.",
+    "makerDraftKeepEditing": "Keep editing",
+    "makerDraftDiscard": "Discard draft"
 }

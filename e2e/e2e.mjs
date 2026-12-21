@@ -1229,7 +1229,73 @@ assert(
 clickButton('Resources');
 ab(['wait', 200]);
 noOverflow('Maker template 1440');
+ab(['wait', 700]);
+const autosavedDraft = JSON.parse(
+    evalJs(
+        `JSON.stringify((() => {
+            try {
+                const record = JSON.parse(localStorage.getItem('questcraft-maker-draft') || 'null');
+                return {
+                    version: record?.version,
+                    tab: record?.tab,
+                    spaces: record?.draft?.board?.locations?.length,
+                    resource2: record?.draft?.resources?.[1]?.name?.en || ''
+                };
+            } catch (error) {
+                return { error: String(error) };
+            }
+        })())`
+    )
+);
+assert(
+    'Quest Maker autosaves the active template draft with tab metadata',
+    autosavedDraft.version === 1 &&
+        autosavedDraft.tab === 'Resources' &&
+        autosavedDraft.spaces === 16 &&
+        autosavedDraft.resource2 === 'Hope',
+    JSON.stringify(autosavedDraft)
+);
+ab(['eval', 'location.reload()']);
+ab(['wait', 2200]);
+const restoreNoticeReady = waitForSelector('.maker-restore-notice', 5000);
+const restoredDraft = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            notice: document.querySelector('.maker-restore-notice')?.textContent || '',
+            tab: document.querySelector('.paper-tabs button[aria-selected="true"]')?.textContent.trim() || '',
+            spaces: document.querySelector('.spaces-pill')?.textContent || '',
+            resource2: document.querySelector('input[aria-label="Resource 2 name"]')?.value || '',
+            hasDiscard: !!document.querySelector('[data-action="discard-restored-draft"]'),
+            hasStartNew: !!document.querySelector('[data-action="start-new-brief"]')
+        })`
+    )
+);
+assert(
+    'Reload restores the autosaved draft in the same tab with a restore notice',
+    restoreNoticeReady &&
+        /Draft restored/i.test(restoredDraft.notice) &&
+        restoredDraft.tab === 'Resources' &&
+        /16 spaces/.test(restoredDraft.spaces) &&
+        restoredDraft.resource2 === 'Hope' &&
+        restoredDraft.hasDiscard &&
+        restoredDraft.hasStartNew,
+    JSON.stringify(restoredDraft)
+);
 clickButton('Start new brief');
+ab(['wait', 250]);
+const clearedRestore = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            cleared: localStorage.getItem('questcraft-maker-draft') === null,
+            brief: /What should the table teach/.test(document.body.innerText)
+        })`
+    )
+);
+assert(
+    'Starting a new brief clears the restored draft autosave',
+    clearedRestore.cleared && clearedRestore.brief,
+    JSON.stringify(clearedRestore)
+);
 waitForSelector('button[data-template="blank-12"]', 4000);
 clickButton('Play');
 waitForSelector('#questGrid', 4000);

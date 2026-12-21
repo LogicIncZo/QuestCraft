@@ -47,6 +47,13 @@ import {
     type PreflightResult,
     type PreflightSection,
 } from '../utils/questValidation';
+import {
+    clearMakerDraft,
+    saveMakerDraft,
+    type MakerDraftRecord,
+    type MakerDraftStep,
+    type MakerDraftTab,
+} from '../services/makerDraftStorage';
 import { Icon } from './Icon';
 
 interface QuestMakerPageProps {
@@ -55,10 +62,11 @@ interface QuestMakerPageProps {
     draftQuest: QuestConfig | null;
     onSaveDraft?: (config: QuestConfig) => void | boolean;
     onToast?: (message: string) => void;
+    initialRestore?: MakerDraftRecord | null;
 }
 
-type MakerStep = 'brief' | 'studio';
-type StudioTab = 'Overview' | 'Resources' | 'Board' | 'Cards' | 'Scenarios';
+type MakerStep = MakerDraftStep;
+type StudioTab = MakerDraftTab;
 type GenerationStatus = 'pending' | 'generating' | 'done' | 'error';
 
 interface ScenarioGenerationProgress {
@@ -76,6 +84,7 @@ const LANGUAGES: { code: LanguageCode; name: string }[] = [
 ];
 
 const STUDIO_TABS: StudioTab[] = ['Overview', 'Resources', 'Board', 'Cards', 'Scenarios'];
+const AUTOSAVE_DEBOUNCE_MS = 400;
 
 const PREFLIGHT_FIELD_KEYS: Record<string, string> = {
     'quest-name': 'preflightFieldQuestName',
@@ -151,23 +160,32 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     draftQuest,
     onSaveDraft,
     onToast,
+    initialRestore = null,
 }) => {
     const { language, t } = useTranslation();
     const tabLabel = (name: StudioTab) => t(`makerTab${name}`);
-    const [step, setStep] = useState<MakerStep>(draftQuest ? 'studio' : 'brief');
-    const [tab, setTab] = useState<StudioTab>('Board');
+    const restoredBrief = initialRestore?.brief;
+    const [step, setStep] = useState<MakerStep>(
+        initialRestore?.step === 'brief' ? 'brief' : draftQuest ? 'studio' : 'brief'
+    );
+    const [tab, setTab] = useState<StudioTab>(initialRestore?.tab ?? 'Board');
     const [jsonOpen, setJsonOpen] = useState(false);
     const [dragIndex, setDragIndex] = useState<number | null>(null);
+    const [restoreNotice, setRestoreNotice] = useState(Boolean(initialRestore));
 
     // Brief fields
-    const [idea, setIdea] = useState('');
+    const [idea, setIdea] = useState(restoredBrief?.idea ?? '');
     const [ideaNote, setIdeaNote] = useState<string | null>(null);
-    const [ageGroup, setAgeGroup] = useState('any');
-    const [numLocations, setNumLocations] = useState(20);
-    const [numScenarios, setNumScenarios] = useState(1);
-    const [positivity, setPositivity] = useState(0.5);
-    const [groundingInReality, setGroundingInReality] = useState(false);
-    const [supportedLanguages, setSupportedLanguages] = useState<LanguageCode[]>(['en']);
+    const [ageGroup, setAgeGroup] = useState(restoredBrief?.ageGroup ?? 'any');
+    const [numLocations, setNumLocations] = useState(restoredBrief?.numLocations ?? 20);
+    const [numScenarios, setNumScenarios] = useState(restoredBrief?.numScenarios ?? 1);
+    const [positivity, setPositivity] = useState(restoredBrief?.positivity ?? 0.5);
+    const [groundingInReality, setGroundingInReality] = useState(
+        restoredBrief?.groundingInReality ?? false
+    );
+    const [supportedLanguages, setSupportedLanguages] = useState<LanguageCode[]>(
+        restoredBrief?.supportedLanguages?.length ? restoredBrief.supportedLanguages : ['en']
+    );
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmittingIdea, setIsSubmittingIdea] = useState(false);
     const [briefError, setBriefError] = useState('');
@@ -190,9 +208,54 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     draftRef.current = draftQuest;
 
     const hasDraft = Boolean(draftQuest);
+    const hasDraftRef = useRef(hasDraft);
     useEffect(() => {
-        if (hasDraft) setStep('studio');
+        if (hasDraft && !hasDraftRef.current) setStep('studio');
+        hasDraftRef.current = hasDraft;
     }, [hasDraft]);
+
+    // Debounced autosave of the active draft plus studio/brief metadata (issue #110).
+    const autosaveTimerRef = useRef<number | null>(null);
+    const cancelAutosave = useCallback(() => {
+        if (autosaveTimerRef.current !== null) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
+    }, []);
+    useEffect(() => {
+        if (!draftQuest) return;
+        cancelAutosave();
+        autosaveTimerRef.current = window.setTimeout(() => {
+            autosaveTimerRef.current = null;
+            saveMakerDraft({
+                draft: draftQuest,
+                tab,
+                step,
+                brief: {
+                    idea,
+                    ageGroup,
+                    numLocations,
+                    numScenarios,
+                    positivity,
+                    groundingInReality,
+                    supportedLanguages,
+                },
+            });
+        }, AUTOSAVE_DEBOUNCE_MS);
+        return cancelAutosave;
+    }, [
+        draftQuest,
+        tab,
+        step,
+        idea,
+        ageGroup,
+        numLocations,
+        numScenarios,
+        positivity,
+        groundingInReality,
+        supportedLanguages,
+        cancelAutosave,
+    ]);
 
     const locations = useMemo(() => draftQuest?.board?.locations || [], [draftQuest]);
     const scenariosByLocation = useMemo(
@@ -707,6 +770,9 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             onToast?.(preflightBlockedReason);
             return;
         }
+        cancelAutosave();
+        clearMakerDraft();
+        setRestoreNotice(false);
         onLoadQuest(draftQuest);
     };
 
@@ -749,21 +815,38 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         if (onSaveDraft) {
             const persisted = onSaveDraft(draftQuest);
             if (persisted === false) return;
+            cancelAutosave();
+            clearMakerDraft();
+            setRestoreNotice(false);
             onToast?.('Draft saved to your shelf');
         } else {
+            cancelAutosave();
+            clearMakerDraft();
+            setRestoreNotice(false);
             onToast?.('Draft saved in this browser');
         }
     };
 
-    const handleStartOver = () => {
+    const resetStudioState = () => {
+        cancelAutosave();
+        clearMakerDraft();
+        setRestoreNotice(false);
         onDraftUpdate(null);
-        setIdea('');
         setIdeaNote(null);
         setBriefError('');
         setScenarioProgress([]);
         setJsonOpen(false);
         setTab('Board');
         setStep('brief');
+    };
+
+    const handleDiscardDraft = () => {
+        resetStudioState();
+    };
+
+    const handleStartOver = () => {
+        resetStudioState();
+        setIdea('');
     };
 
     const updateScenario = (
@@ -1885,6 +1968,48 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         );
     };
 
+    const renderRestoreNotice = () => {
+        if (!restoreNotice) return null;
+        return (
+            <section
+                className="maker-restore-notice"
+                aria-label={t('makerDraftRestoredTitle')}
+                data-restore-notice="true"
+            >
+                <div className="maker-restore-copy">
+                    <strong>{t('makerDraftRestoredTitle')}</strong>
+                    <span className="tiny">{t('makerDraftRestoredBody')}</span>
+                </div>
+                <div className="maker-restore-actions">
+                    <button
+                        className="btn btn-paper btn-sm"
+                        type="button"
+                        data-action="keep-restored-draft"
+                        onClick={() => setRestoreNotice(false)}
+                    >
+                        {t('makerDraftKeepEditing')}
+                    </button>
+                    <button
+                        className="btn btn-secondary btn-sm"
+                        type="button"
+                        data-action="discard-restored-draft"
+                        onClick={handleDiscardDraft}
+                    >
+                        {t('makerDraftDiscard')}
+                    </button>
+                    <button
+                        className="btn btn-secondary btn-sm"
+                        type="button"
+                        data-action="start-new-brief"
+                        onClick={handleStartOver}
+                    >
+                        {t('makerStartNewBrief')}
+                    </button>
+                </div>
+            </section>
+        );
+    };
+
     const preflightMessage = (issue: PreflightIssue) => {
         const params: Record<string, string | number> = { ...(issue.params || {}) };
         if (issue.code === 'localization-missing' && typeof params.field === 'string') {
@@ -2450,6 +2575,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             </div>
 
             {renderMakerSteps()}
+
+            {renderRestoreNotice()}
 
             {step === 'brief' ? renderBrief() : renderStudio()}
         </div>

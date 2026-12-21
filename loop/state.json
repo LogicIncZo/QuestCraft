@@ -310,9 +310,12 @@
             "id": 110,
             "title": "Autosave Quest Maker drafts and restore or discard them after reload",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Versioned debounced draft autosave/restore notice; discard/new brief; clear on save; malformed ignored; reset cleanup.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T21:37:48.549Z",
+            "verifiedHead": "7149679",
+            "verifiedDirty": true
         },
         {
             "id": 111,

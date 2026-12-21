@@ -322,6 +322,7 @@ describe('SettingsScreen navigation, language and quests', () => {
             value: { ...originalLocation, reload },
         });
         localStorage.setItem('questcraft-custom-quests', '[]');
+        localStorage.setItem('questcraft-maker-draft', '{"version":1}');
         localStorage.setItem('other-key', 'keep');
         sessionStorage.setItem('questcraft-session-api-key', 'key');
         sessionStorage.setItem('other-session-key', 'keep');
@@ -343,6 +344,7 @@ describe('SettingsScreen navigation, language and quests', () => {
             fireEvent.click(within(secondDialog).getByRole('button', { name: 'Reset data' }));
             await waitFor(() => expect(onToast).toHaveBeenCalledWith('Application data cleared'));
             expect(localStorage.getItem('questcraft-custom-quests')).toBeNull();
+            expect(localStorage.getItem('questcraft-maker-draft')).toBeNull();
             expect(localStorage.getItem('other-key')).toBe('keep');
             expect(sessionStorage.getItem('questcraft-session-api-key')).toBeNull();
             expect(sessionStorage.getItem('other-session-key')).toBe('keep');

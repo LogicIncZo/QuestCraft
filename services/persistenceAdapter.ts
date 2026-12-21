@@ -9,6 +9,7 @@ const IDB_MIGRATION_MARKER = '__migration_v1__';
 
 export const LARGE_RECORD_KEYS = [
     'questcraft-custom-quests',
+    'questcraft-maker-draft',
     'questcraft-game-saves',
     'questcraft-game-history',
     'questcraft-ai-audit-log',

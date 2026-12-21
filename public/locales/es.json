@@ -840,5 +840,9 @@
     "preflightDifficultyInvalid": "La dificultad debe ser introductoria, intermedia o avanzada.",
     "preflightTagsMissing": "Añade al menos una etiqueta para que los estudiantes filtren esta misión.",
     "preflightTagsInvalid": "Las etiquetas no pueden estar vacías. Elimina las etiquetas vacías antes de compartir.",
-    "preflightDurationInvalid": "La duración debe ser un número positivo de minutos."
+    "preflightDurationInvalid": "La duración debe ser un número positivo de minutos.",
+    "makerDraftRestoredTitle": "Borrador restaurado",
+    "makerDraftRestoredBody": "Restauramos tu borrador sin guardar desde este navegador, incluida tu última pestaña y paso.",
+    "makerDraftKeepEditing": "Seguir editando",
+    "makerDraftDiscard": "Descartar borrador"
 }

@@ -840,5 +840,9 @@
     "preflightDifficultyInvalid": "कठिनाई प्रारंभिक, मध्यवर्ती या उन्नत होनी चाहिए।",
     "preflightTagsMissing": "सीखने वालों को फ़िल्टर करने में मदद के लिए कम से कम एक टैग जोड़ें।",
     "preflightTagsInvalid": "टैग खाली नहीं हो सकते। साझा करने से पहले खाली टैग हटाएँ।",
-    "preflightDurationInvalid": "अवधि मिनटों की धनात्मक संख्या होनी चाहिए।"
+    "preflightDurationInvalid": "अवधि मिनटों की धनात्मक संख्या होनी चाहिए।",
+    "makerDraftRestoredTitle": "ड्राफ़्ट पुनर्स्थापित",
+    "makerDraftRestoredBody": "हमने इस ब्राउज़र से आपका बिना सहेजा गया ड्राफ़्ट, आपके अंतिम टैब और चरण सहित पुनर्स्थापित किया।",
+    "makerDraftKeepEditing": "संपादन जारी रखें",
+    "makerDraftDiscard": "ड्राफ़्ट हटाएँ"
 }

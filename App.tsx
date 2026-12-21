@@ -32,6 +32,11 @@ import { questKey as questKeyFor } from './utils/table';
 import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDialog';
 import OfflineBanner from './components/OfflineBanner';
 import { loadCustomQuests, saveCustomQuests } from './services/customQuestStorage';
+import {
+    clearMakerDraft,
+    loadMakerDraft,
+    type MakerDraftRecord,
+} from './services/makerDraftStorage';
 import { remixQuestConfig } from './utils/questTemplates';
 import { safeGetItem, safeSetItem } from './services/storageService';
 import { migrateLargeRecords } from './services/persistenceAdapter';
@@ -85,7 +90,13 @@ const AppShell: React.FC = () => {
     const [savedGames, setSavedGames] = useState<SavedGameRecord[]>([]);
     const [recentGames, setRecentGames] = useState(() => gameStateService.listHistory());
     const savedGame = savedGames[0]?.state.table ?? null;
-    const [draftQuestForChat, setDraftQuestForChat] = useState<QuestConfig | null>(null);
+    const [initialMakerRestore] = useState<MakerDraftRecord | null>(() => loadMakerDraft());
+    const [draftQuestForChat, setDraftQuestForChat] = useState<QuestConfig | null>(
+        () => initialMakerRestore?.draft ?? null
+    );
+    const [makerRestore, setMakerRestore] = useState<MakerDraftRecord | null>(
+        () => initialMakerRestore
+    );
     const [customQuests, setCustomQuests] = useState<QuestConfig[]>([]);
     const [defaultQuests, setDefaultQuests] = useState<LoadedQuest[]>([]);
     const [aiSettings, setAiSettings] = useState(() => settingsService.getAiSettings());
@@ -293,6 +304,8 @@ const AppShell: React.FC = () => {
                     }));
                 if (!confirmed) return;
                 setDraftQuestForChat(null);
+                setMakerRestore(null);
+                clearMakerDraft();
             }
             logger.info(`[App] Navigating from page "${page}" to "${next}"`);
             if (next === 'home' || next === 'docs' || next === 'maker' || next === 'settings') {
@@ -310,6 +323,8 @@ const AppShell: React.FC = () => {
         setSavedGames(loadSavedGames());
         setRecentGames(gameStateService.listHistory());
         setDraftQuestForChat(null);
+        setMakerRestore(null);
+        clearMakerDraft();
         setPage('setup');
         window.history.pushState(null, '', '#');
     }, []);
@@ -376,8 +391,10 @@ const AppShell: React.FC = () => {
             logger.info(`[App] Loading quest: "${getLocalizedString(config.name, 'en')}"`);
             if (fromUserAction && isMakerModeEnabled) {
                 saveCustom(config);
+                clearMakerDraft();
             }
             setDraftQuestForChat(null);
+            setMakerRestore(null);
             setSavedGames(loadSavedGames());
             setActiveQuest({
                 config,
@@ -416,8 +433,22 @@ const AppShell: React.FC = () => {
         [confirm, customQuests, showToast, t]
     );
 
+    const handleSaveMakerDraft = useCallback(
+        (config: QuestConfig): boolean => {
+            const persisted = saveCustom(config);
+            if (persisted) {
+                clearMakerDraft();
+                setMakerRestore(null);
+            }
+            return persisted;
+        },
+        [saveCustom]
+    );
+
     const handleEditQuest = useCallback((config: QuestConfig) => {
         logger.info(`[App] Editing quest: "${getLocalizedString(config.name, 'en')}"`);
+        clearMakerDraft();
+        setMakerRestore(null);
         setDraftQuestForChat(config);
         window.history.pushState(null, '', hashForPage('maker'));
         setPage('maker');
@@ -427,6 +458,8 @@ const AppShell: React.FC = () => {
         (config: QuestConfig) => {
             if (!isMakerModeEnabled) return;
             const remix = remixQuestConfig(config, language as LanguageCode);
+            clearMakerDraft();
+            setMakerRestore(null);
             setDraftQuestForChat(remix);
             window.history.pushState(null, '', hashForPage('maker'));
             setPage('maker');
@@ -584,9 +617,10 @@ const AppShell: React.FC = () => {
                         <Suspense fallback={<PageLoadingFallback />}>
                             <QuestMakerPage
                                 draftQuest={draftQuestForChat}
+                                initialRestore={makerRestore}
                                 onLoadQuest={(config) => handleLoadQuest(config, true)}
                                 onDraftUpdate={setDraftQuestForChat}
-                                onSaveDraft={saveCustom}
+                                onSaveDraft={handleSaveMakerDraft}
                                 onToast={showToast}
                             />
                         </Suspense>

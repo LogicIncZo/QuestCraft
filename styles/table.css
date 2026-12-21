@@ -5794,3 +5794,53 @@ textarea.text-input {
         transition: none;
     }
 }
+
+/* Restored Quest Maker draft notice (issue #110) */
+.maker-restore-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(185, 133, 30, 0.45);
+    background: rgba(185, 133, 30, 0.08);
+}
+
+.maker-restore-copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.maker-restore-copy .tiny {
+    overflow-wrap: anywhere;
+}
+
+.maker-restore-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (max-width: 520px) {
+    .maker-restore-notice {
+        padding: 12px;
+    }
+
+    .maker-restore-actions {
+        width: 100%;
+    }
+
+    .maker-restore-actions .btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .maker-restore-notice {
+        transition: none;
+    }
+}
