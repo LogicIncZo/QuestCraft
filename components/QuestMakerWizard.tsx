@@ -94,6 +94,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     const [step, setStep] = useState<MakerStep>(draftQuest ? 'studio' : 'brief');
     const [tab, setTab] = useState<StudioTab>('Board');
     const [jsonOpen, setJsonOpen] = useState(false);
+    const [dragIndex, setDragIndex] = useState<number | null>(null);
 
     // Brief fields
     const [idea, setIdea] = useState('');
@@ -343,6 +344,18 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             )
         );
         void runScenarioGeneration([location]);
+    };
+
+    const moveSpace = (from: number, to: number) => {
+        if (!draftQuest) return;
+        const current = draftQuest.board.locations;
+        if (from === to || to < 0 || to >= current.length || from < 0 || from >= current.length) {
+            return;
+        }
+        const next = [...current];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        handleDraftChange('board', { ...draftQuest.board, locations: next });
     };
 
     const handleAddFourSpaces = () => {
@@ -1297,10 +1310,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                             Download JSON
                                         </button>
                                     </div>
-                                    <p className="maker-hint">
-                                        Advanced JSON is read-only here. Switch back to the visual
-                                        editor to change the draft.
-                                    </p>
+                                    <p className="maker-hint">{t('makerJsonReadOnlyHint')}</p>
                                 </>
                             ) : (
                                 <>
@@ -1330,9 +1340,68 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                     loc.type === BoardLocationType.PROPERTY ||
                                                     loc.type === BoardLocationType.UTILITY;
                                                 return (
-                                                    <div className="space-row" key={index}>
+                                                    <div
+                                                        className="space-row"
+                                                        key={index}
+                                                        draggable
+                                                        onDragStart={(event) => {
+                                                            setDragIndex(index);
+                                                            event.dataTransfer?.setData(
+                                                                'text/plain',
+                                                                String(index)
+                                                            );
+                                                        }}
+                                                        onDragOver={(event) =>
+                                                            event.preventDefault()
+                                                        }
+                                                        onDragEnd={() => setDragIndex(null)}
+                                                        onDrop={(event) => {
+                                                            event.preventDefault();
+                                                            const from =
+                                                                dragIndex ??
+                                                                Number(
+                                                                    event.dataTransfer?.getData(
+                                                                        'text/plain'
+                                                                    )
+                                                                );
+                                                            if (Number.isInteger(from)) {
+                                                                moveSpace(from, index);
+                                                            }
+                                                            setDragIndex(null);
+                                                        }}
+                                                    >
                                                         <span className="drag" aria-hidden="true">
                                                             <Icon name="drag" />
+                                                        </span>
+                                                        <span className="space-move-group">
+                                                            <button
+                                                                className="space-move"
+                                                                type="button"
+                                                                aria-label={t('makerMoveUp', {
+                                                                    number: index + 1,
+                                                                })}
+                                                                disabled={index === 0}
+                                                                onClick={() =>
+                                                                    moveSpace(index, index - 1)
+                                                                }
+                                                            >
+                                                                <Icon name="chevron" />
+                                                            </button>
+                                                            <button
+                                                                className="space-move space-move-down"
+                                                                type="button"
+                                                                aria-label={t('makerMoveDown', {
+                                                                    number: index + 1,
+                                                                })}
+                                                                disabled={
+                                                                    index === locations.length - 1
+                                                                }
+                                                                onClick={() =>
+                                                                    moveSpace(index, index + 1)
+                                                                }
+                                                            >
+                                                                <Icon name="chevron" />
+                                                            </button>
                                                         </span>
                                                         <span className="space-no">
                                                             {String(index + 1).padStart(2, '0')}
@@ -1494,6 +1563,28 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 </div>
 
                 <div className="maker-footer">
+                    {!jsonOpen && (
+                        <div className="maker-share-group" aria-label={t('makerShareTitle')}>
+                            <div className="maker-share-copy">
+                                <strong>{t('makerShareTitle')}</strong>
+                                <span className="tiny">{t('makerShareHint')}</span>
+                            </div>
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                type="button"
+                                onClick={handleCopyJson}
+                            >
+                                {t('makerCopyJson')}
+                            </button>
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                type="button"
+                                onClick={handleDownloadJson}
+                            >
+                                {t('makerDownloadJson')}
+                            </button>
+                        </div>
+                    )}
                     <button className="btn btn-secondary" type="button" onClick={handleSaveDraft}>
                         {t('makerSaveDraft')}
                     </button>

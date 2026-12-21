@@ -4367,3 +4367,58 @@ textarea.text-input {
         scroll-behavior: auto !important;
     }
 }
+
+.space-move-group {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 1px;
+    flex-shrink: 0;
+}
+
+.space-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 16px;
+    padding: 0;
+    border: 1px solid rgba(35, 48, 42, 0.12);
+    border-radius: 4px;
+    background: var(--paper-bright);
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+
+.space-move .icon {
+    width: 12px;
+    height: 12px;
+    transform: rotate(180deg);
+}
+
+.space-move-down .icon {
+    transform: none;
+}
+
+.space-move:hover:not(:disabled) {
+    border-color: var(--brass-deep);
+    color: var(--ink);
+}
+
+.space-move:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.maker-share-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-right: auto;
+}
+
+.maker-share-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+}

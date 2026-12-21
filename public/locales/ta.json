@@ -564,5 +564,12 @@
     "makerTabResources": "வளங்கள்",
     "makerTabBoard": "பலகை",
     "makerTabCards": "அட்டைகள்",
-    "makerTabScenarios": "காட்சிகள்"
+    "makerTabScenarios": "காட்சிகள்",
+    "makerMoveUp": "இடம் {number} ஐ மேலே நகர்த்து",
+    "makerMoveDown": "இடம் {number} ஐ கீழே நகர்த்து",
+    "makerShareTitle": "விளையாட்டு சோதனை & பகிர்வு",
+    "makerShareHint": "மற்றொரு மேசையுடன் பகிர குவெஸ்ட் JSON-ஐ நகலெடுக்கவும் அல்லது பதிவிறக்கவும்.",
+    "makerCopyJson": "JSON நகலெடு",
+    "makerDownloadJson": "JSON பதிவிறக்கு",
+    "makerJsonReadOnlyHint": "இங்கே மேம்பட்ட JSON படிக்க மட்டுமே. வரைவை மாற்ற காட்சி தொகுப்பிக்குத் திரும்பவும்."
 }

@@ -564,5 +564,12 @@
     "makerTabResources": "Resources",
     "makerTabBoard": "Board",
     "makerTabCards": "Cards",
-    "makerTabScenarios": "Scenarios"
+    "makerTabScenarios": "Scenarios",
+    "makerMoveUp": "Move space {number} up",
+    "makerMoveDown": "Move space {number} down",
+    "makerShareTitle": "Playtest & share",
+    "makerShareHint": "Copy or download the quest JSON to share it with another table.",
+    "makerCopyJson": "Copy JSON",
+    "makerDownloadJson": "Download JSON",
+    "makerJsonReadOnlyHint": "Advanced JSON is read-only here. Switch back to the visual editor to change the draft."
 }

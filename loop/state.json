@@ -167,9 +167,12 @@
             "id": 19,
             "title": "Maker spaces cannot be reordered and share actions are buried in Advanced JSON",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Board spaces can be reordered via keyboard/drag controls and Playtest & share exposes copy/download JSON actions; tests cover both.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T17:54:23.438Z",
+            "verifiedHead": "5aacb55",
+            "verifiedDirty": true
         },
         {
             "id": 20,

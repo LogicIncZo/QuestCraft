@@ -564,5 +564,12 @@
     "makerTabResources": "संसाधन",
     "makerTabBoard": "बोर्ड",
     "makerTabCards": "कार्ड",
-    "makerTabScenarios": "परिदृश्य"
+    "makerTabScenarios": "परिदृश्य",
+    "makerMoveUp": "स्थान {number} ऊपर करें",
+    "makerMoveDown": "स्थान {number} नीचे करें",
+    "makerShareTitle": "प्लेटेस्ट और साझा करें",
+    "makerShareHint": "दूसरी टेबल से साझा करने के लिए क्वेस्ट JSON कॉपी या डाउनलोड करें।",
+    "makerCopyJson": "JSON कॉपी करें",
+    "makerDownloadJson": "JSON डाउनलोड करें",
+    "makerJsonReadOnlyHint": "यहाँ उन्नत JSON केवल पढ़ने के लिए है। ड्राफ़्ट बदलने के लिए दृश्य संपादक पर वापस जाएँ।"
 }

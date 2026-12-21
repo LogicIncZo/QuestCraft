@@ -564,5 +564,12 @@
     "makerTabResources": "Recursos",
     "makerTabBoard": "Tablero",
     "makerTabCards": "Cartas",
-    "makerTabScenarios": "Escenarios"
+    "makerTabScenarios": "Escenarios",
+    "makerMoveUp": "Subir la casilla {number}",
+    "makerMoveDown": "Bajar la casilla {number}",
+    "makerShareTitle": "Probar y compartir",
+    "makerShareHint": "Copia o descarga el JSON de la misión para compartirla con otra mesa.",
+    "makerCopyJson": "Copiar JSON",
+    "makerDownloadJson": "Descargar JSON",
+    "makerJsonReadOnlyHint": "El JSON avanzado es de solo lectura aquí. Vuelve al editor visual para cambiar el borrador."
 }
