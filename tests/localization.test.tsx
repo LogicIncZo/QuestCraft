@@ -247,7 +247,7 @@ describe('localization (issue #8)', () => {
                 })
             ).toBeInTheDocument();
             expect(
-                screen.getByRole('button', { name: new RegExp(dict.playAgain) })
+                screen.getByRole('button', { name: new RegExp(dict.rematch) })
             ).toBeInTheDocument();
             expect(screen.getByText(dict.rematchNote)).toBeInTheDocument();
             card.unmount();

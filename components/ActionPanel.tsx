@@ -234,7 +234,7 @@ const GameOverCard: React.FC<{
                     onClick={onPlayAgain}
                 >
                     <Icon name="play" />
-                    {t('playAgain')}
+                    {t('rematch')}
                 </button>
                 <button
                     className="btn btn-paper btn-wide"

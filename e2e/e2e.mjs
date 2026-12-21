@@ -397,8 +397,8 @@ if (setupReady) {
             /Dice and movement/.test(helpText) &&
             /Resources and bankruptcy/.test(helpText) &&
             /Jail turns/.test(helpText) &&
-            /Pre-written or fresh AI story/.test(helpText) &&
-            /Turn phases/.test(helpText),
+            /Pre-written or fresh AI story/i.test(helpText) &&
+            /Turn phases/i.test(helpText),
         helpText.slice(0, 160)
     );
     ab(['press', 'Escape']);
@@ -669,10 +669,10 @@ assert(
     recapShown &&
         /Learning recap/.test(recapText) &&
         /Winner: Asha/.test(recapText) &&
-        /Turns played/.test(recapText) &&
-        /Decision timeline/.test(recapText) &&
-        /Buy spare parts/.test(recapText) &&
-        /Discuss together/.test(recapText),
+        /Turns played/i.test(recapText) &&
+        /Decision timeline/i.test(recapText) &&
+        /Buy spare parts/i.test(recapText) &&
+        /Discuss together/i.test(recapText),
     recapText.slice(0, 220)
 );
 const overActions = JSON.parse(
@@ -681,12 +681,55 @@ const overActions = JSON.parse(
     )
 );
 assert(
-    'game-over recap keeps Play again and Back to the shelf actions',
-    overActions.some((label) => /Play again/i.test(label)) &&
+    'game-over recap keeps Rematch and Back to the shelf actions',
+    overActions.some((label) => /Rematch/i.test(label)) &&
         overActions.some((label) => /Back to the shelf/i.test(label)),
     JSON.stringify(overActions)
 );
-clickSelector('[data-action="shelf"]');
+const historyBeforeRematch = Number(
+    evalJs(
+        `JSON.parse(localStorage.getItem('questcraft-game-history') || '{}').data?.length || 0`
+    )
+);
+const rematchButton = evalJs(
+    `(() => { const btn = document.querySelector('[data-action="again"]'); if (!btn) return false; btn.click(); return true; })()`
+);
+ab(['wait', 600]);
+const rematchState = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            phase: document.querySelector('#screen-game')?.getAttribute('data-phase') || '',
+            turn: document.querySelector('#gameTurnText')?.textContent || '',
+            board: !!document.querySelector('.board'),
+            players: [...document.querySelectorAll('.seat-row .seat-name, .seat-name')].map((n) => n.textContent.trim()),
+            history: JSON.parse(localStorage.getItem('questcraft-game-history') || '{}').data?.length || 0,
+            save: (() => {
+                const raw = JSON.parse(localStorage.getItem('questcraft-game-saves') || '{}');
+                const table = raw.data?.[0]?.state?.table;
+                return table ? { questKey: table.questKey, names: table.players.map((p) => p.name), ai: table.players.map((p) => !!p.isAI) } : null;
+            })(),
+            lastSetup: (() => {
+                const raw = JSON.parse(localStorage.getItem('questcraft-last-table-setups') || '{}');
+                return raw.data?.['/quests/paws-&-progress_-city-strays-quest.json'] || null;
+            })()
+        })`
+    )
+);
+assert(
+    'Rematch starts the same quest with the same seats and keeps history',
+    rematchButton === 'true' &&
+        rematchState.phase === 'roll' &&
+        /Asha/.test(rematchState.turn) &&
+        rematchState.board &&
+        rematchState.history === historyBeforeRematch &&
+        rematchState.history >= 1 &&
+        rematchState.save?.questKey === '/quests/paws-&-progress_-city-strays-quest.json' &&
+        JSON.stringify(rematchState.save?.names) === JSON.stringify(['Asha', 'Ravi']) &&
+        JSON.stringify(rematchState.save?.ai) === JSON.stringify([false, false]) &&
+        rematchState.lastSetup?.names?.slice(0, 2).join(',') === 'Asha,Ravi',
+    JSON.stringify(rematchState)
+);
+reloadHomeClean();
 ab(['wait', 500]);
 
 // -- 5. AI drawer ------------------------------------------------------------

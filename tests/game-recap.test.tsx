@@ -242,7 +242,7 @@ describe('game-over learning recap rendering', () => {
         expect(screen.getByText('Asha wins the table')).toBeInTheDocument();
         expect(screen.getByText(/No turn history was recorded for this table/)).toBeInTheDocument();
         expect(screen.getByText('Discuss together')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Play again' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Rematch' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Back to the shelf' })).toBeInTheDocument();
     });
 });

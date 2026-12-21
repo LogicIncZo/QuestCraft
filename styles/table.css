@@ -5053,3 +5053,100 @@ textarea.text-input {
         transition: none;
     }
 }
+
+/* Saved table presets and setup reset (issue #104) */
+.field-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+}
+
+.field-head .field-label {
+    margin-bottom: 0;
+}
+
+.setup-reset-link {
+    font-size: 12px;
+    min-height: 28px;
+}
+
+.setup-presets {
+    padding-top: 14px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.preset-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.preset-form .name-input {
+    flex: 1 1 160px;
+}
+
+.preset-list {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 0;
+}
+
+.preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+}
+
+.preset-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--ink-soft);
+}
+
+.preset-meta strong {
+    font-size: 13.5px;
+    color: var(--ink-strong);
+    overflow-wrap: anywhere;
+}
+
+.preset-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.preset-empty,
+.preset-notice {
+    margin: 8px 0 0;
+    color: var(--ink-soft);
+}
+
+.preset-notice {
+    color: var(--brass-ink);
+    font-weight: 600;
+}
+
+@media (max-width: 420px) {
+    .preset-form .name-input {
+        flex-basis: 100%;
+    }
+
+    .preset-form .btn {
+        width: 100%;
+    }
+}

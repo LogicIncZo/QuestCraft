@@ -449,7 +449,7 @@ describe('GamePage AI seats, game over and lifecycle', () => {
         expect(await screen.findByText('Asha wins the table')).toBeInTheDocument();
         expect(document.getElementById('screen-game')).toHaveAttribute('data-phase', 'over');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
         await waitFor(() =>
             expect(document.getElementById('screen-game')).toHaveAttribute('data-phase', 'roll')
         );

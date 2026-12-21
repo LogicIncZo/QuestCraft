@@ -34,6 +34,7 @@ import HelpDialog from './HelpDialog';
 import CoachMarks from './CoachMarks';
 import { Icon } from './Icon';
 import { helpService } from '../services/helpService';
+import { tablePresetService } from '../services/tablePresetService';
 
 interface GamePageProps {
     initialData: TableGameData;
@@ -480,6 +481,14 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             name: player.name,
             isAI: player.isAI,
         }));
+        const isSingleAi = configs.length === 2 && !!configs[1].isAI;
+        tablePresetService.saveLastSetup(current.questKey, {
+            mode: isSingleAi ? 'single' : 'multi',
+            count: configs.length === 2 || configs.length === 3 || configs.length === 4
+                ? configs.length
+                : 3,
+            names: configs.map((config) => config.name),
+        });
         const next = createTableGame(current.questConfig, current.questKey, configs);
         dataRef.current = next;
         setData(next);

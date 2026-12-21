@@ -5,6 +5,13 @@ import { buildQuestView } from '../utils/questView';
 import { formatNumber, initials, PLAYER_COLORS, PLAYER_SHAPES } from '../utils/table';
 import { Icon } from './Icon';
 import type { PlayerConfig } from '../utils/tableGame';
+import {
+    DEFAULT_SEAT_NAMES,
+    type SetupMode,
+    type TablePreset,
+    type TableSetup,
+    tablePresetService,
+} from '../services/tablePresetService';
 
 interface SetupScreenProps {
     quest: QuestConfig;
@@ -14,7 +21,14 @@ interface SetupScreenProps {
     onOpenInfo: (section: 'Rules' | 'About') => void;
 }
 
-type SetupMode = 'multi' | 'single';
+const defaultSetup = (): TableSetup => ({
+    mode: 'multi',
+    count: 3,
+    names: [...DEFAULT_SEAT_NAMES],
+});
+
+const loadSetupFor = (key: string): TableSetup =>
+    tablePresetService.getLastSetup(key) || defaultSetup();
 
 const SetupScreen: React.FC<SetupScreenProps> = ({
     quest,
@@ -28,14 +42,24 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
         () => buildQuestView(quest, language as LanguageCode, questKey),
         [quest, language, questKey]
     );
-    const [mode, setMode] = useState<SetupMode>('multi');
-    const [count, setCount] = useState(3);
-    const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+    const initialSetup = loadSetupFor(questKey);
+    const [mode, setMode] = useState<SetupMode>(initialSetup.mode);
+    const [count, setCount] = useState<2 | 3 | 4>(initialSetup.count);
+    const [names, setNames] = useState<string[]>(initialSetup.names);
+    const [presets, setPresets] = useState<TablePreset[]>(() =>
+        tablePresetService.listPresets()
+    );
+    const [presetName, setPresetName] = useState('');
+    const [presetNotice, setPresetNotice] = useState('');
 
     useEffect(() => {
-        setMode('multi');
-        setCount(3);
-        setNames(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+        const saved = loadSetupFor(questKey);
+        setMode(saved.mode);
+        setCount(saved.count);
+        setNames(saved.names);
+        setPresets(tablePresetService.listPresets());
+        setPresetName('');
+        setPresetNotice('');
     }, [questKey]);
 
     const single = mode === 'single';
@@ -55,7 +79,49 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
         });
     };
 
+    const handleResetSetup = () => {
+        const defaults = defaultSetup();
+        setMode(defaults.mode);
+        setCount(defaults.count);
+        setNames(defaults.names);
+        tablePresetService.clearLastSetup(questKey);
+        setPresetNotice(t('setupResetDone'));
+    };
+
+    const handleSavePreset = () => {
+        const trimmed = presetName.trim();
+        if (!trimmed) {
+            setPresetNotice(t('setupPresetNameRequired'));
+            return;
+        }
+        const saved = tablePresetService.savePreset({ name: trimmed, mode, count, names });
+        if (!saved) {
+            setPresetNotice(t('setupPresetSaveFailed'));
+            return;
+        }
+        setPresets(tablePresetService.listPresets());
+        setPresetName('');
+        setPresetNotice(t('setupPresetSaved', { name: saved.name }));
+    };
+
+    const handleApplyPreset = (preset: TablePreset) => {
+        setMode(preset.mode);
+        setCount(preset.count);
+        setNames([...preset.names]);
+        setPresetNotice(t('setupPresetApplied', { name: preset.name }));
+    };
+
+    const handleDeletePreset = (preset: TablePreset) => {
+        if (!tablePresetService.removePreset(preset.id)) {
+            setPresetNotice(t('setupPresetSaveFailed'));
+            return;
+        }
+        setPresets(tablePresetService.listPresets());
+        setPresetNotice(t('setupPresetDeleted', { name: preset.name }));
+    };
+
     const handleStart = () => {
+        tablePresetService.saveLastSetup(questKey, { mode, count, names });
         const configs: PlayerConfig[] = [];
         for (let i = 0; i < visibleCount; i += 1) {
             const fallback = single && i === 1 ? 'Ada (AI)' : `Player ${i + 1}`;
@@ -214,7 +280,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                             type="button"
                                             aria-pressed={count === value}
                                             disabled={single}
-                                            onClick={() => setCount(value)}
+                                            onClick={() => setCount(value as 2 | 3 | 4)}
                                         >
                                             {value}
                                         </button>
@@ -223,9 +289,19 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                             </div>
 
                             <div className="field">
-                                <span className="field-label">
-                                    {t('setupPlayerNames')}
-                                </span>
+                                <div className="field-head">
+                                    <span className="field-label">
+                                        {t('setupPlayerNames')}
+                                    </span>
+                                    <button
+                                        className="text-link setup-reset-link"
+                                        id="resetSetupBtn"
+                                        type="button"
+                                        onClick={handleResetSetup}
+                                    >
+                                        {t('setupResetSetup')}
+                                    </button>
+                                </div>
                                 <div className="name-list">
                                     {Array.from({ length: visibleCount }).map((_, index) => {
                                         const value =
@@ -263,6 +339,87 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         );
                                     })}
                                 </div>
+                            </div>
+
+                            <div className="field setup-presets">
+                                <span className="field-label">{t('setupPresetsLabel')}</span>
+                                <div className="preset-form">
+                                    <input
+                                        className="name-input"
+                                        id="presetNameInput"
+                                        type="text"
+                                        maxLength={40}
+                                        placeholder={t('setupPresetNamePlaceholder')}
+                                        aria-label={t('setupPresetNameAria')}
+                                        value={presetName}
+                                        onChange={(event) => setPresetName(event.target.value)}
+                                    />
+                                    <button
+                                        className="btn btn-secondary btn-sm"
+                                        id="savePresetBtn"
+                                        type="button"
+                                        onClick={handleSavePreset}
+                                    >
+                                        {t('setupSavePreset')}
+                                    </button>
+                                </div>
+                                {presets.length ? (
+                                    <ul
+                                        className="preset-list"
+                                        aria-label={t('setupSavedPresetsAria')}
+                                    >
+                                        {presets.map((preset) => (
+                                            <li className="preset-row" key={preset.id}>
+                                                <span className="preset-meta">
+                                                    <strong>{preset.name}</strong>
+                                                    <span>
+                                                        {t('setupPresetMeta', {
+                                                            count:
+                                                                preset.mode === 'single'
+                                                                    ? 2
+                                                                    : preset.count,
+                                                            mode:
+                                                                preset.mode === 'single'
+                                                                    ? t('setupPresetModeSingle')
+                                                                    : t('setupPresetModeMulti'),
+                                                        })}
+                                                    </span>
+                                                </span>
+                                                <span className="preset-actions">
+                                                    <button
+                                                        className="btn btn-secondary btn-sm"
+                                                        type="button"
+                                                        data-action="apply-preset"
+                                                        aria-label={t('setupApplyPresetAria', {
+                                                            name: preset.name,
+                                                        })}
+                                                        onClick={() => handleApplyPreset(preset)}
+                                                    >
+                                                        {t('setupApplyPreset')}
+                                                    </button>
+                                                    <button
+                                                        className="btn btn-paper btn-sm"
+                                                        type="button"
+                                                        data-action="delete-preset"
+                                                        aria-label={t('setupDeletePresetAria', {
+                                                            name: preset.name,
+                                                        })}
+                                                        onClick={() => handleDeletePreset(preset)}
+                                                    >
+                                                        {t('setupDeletePreset')}
+                                                    </button>
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="tiny preset-empty">{t('setupNoPresets')}</p>
+                                )}
+                                {presetNotice ? (
+                                    <p className="tiny preset-notice" role="status">
+                                        {presetNotice}
+                                    </p>
+                                ) : null}
                             </div>
 
                             <button
