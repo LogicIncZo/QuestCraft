@@ -80,12 +80,40 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     const tumbleInterval = useRef<number | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     const completedRef = useRef<string | null>(null);
+    const cardRailRef = useRef<HTMLDivElement>(null);
+    const announcedRef = useRef<Set<string>>(new Set());
+    const liveSeqRef = useRef(0);
+    const focusKeyRef = useRef('');
+    const [live, setLive] = useState<{
+        polite: { text: string; seq: number };
+        assertive: { text: string; seq: number };
+    }>({
+        polite: { text: '', seq: 0 },
+        assertive: { text: '', seq: 0 },
+    });
 
     const commit = useCallback((mutator: (draft: TableGameData) => void) => {
         const next = cloneGame(dataRef.current);
         mutator(next);
         dataRef.current = next;
         setData(next);
+    }, []);
+
+    const announce = useCallback(
+        (channel: 'polite' | 'assertive', key: string, message: string) => {
+            if (!message || announcedRef.current.has(key)) return;
+            announcedRef.current.add(key);
+            liveSeqRef.current += 1;
+            const next = { text: message, seq: liveSeqRef.current };
+            setLive((prev) => ({ ...prev, [channel]: next }));
+        },
+        []
+    );
+
+    const clearPoliteAnnouncement = useCallback(() => {
+        setLive((prev) =>
+            prev.polite.text ? { ...prev, polite: { text: '', seq: prev.polite.seq } } : prev
+        );
     }, []);
 
     const schedule = useCallback((fn: () => void, ms: number) => {
@@ -584,6 +612,140 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         data.card?.scenario?.id,
     ]);
 
+    // Dedicated screen-reader announcements: one update per turn event, with
+    // the rendered card rail no longer acting as a second live region.
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'roll') return;
+        const key = `turn:${data.turn}:${data.current}:${active.inJail ? 'jail' : 'free'}:${active.jailTurns || 0}`;
+        if (announcedRef.current.has(key)) return;
+        let message = t('a11yTurnAnnounce', { turn: data.turn, player: active.name });
+        if (active.inJail) {
+            message = `${message} ${t('a11yJailStatus', { player: active.name })}`;
+        }
+        announce('polite', key, message);
+    }, [data.phase, data.turn, data.current, data.players, t, announce]);
+
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'rolling' && data.phase !== 'moving') return;
+        const [die1, die2] = data.dice;
+        const total = die1 + die2;
+        const key = `roll:${data.turn}:${data.current}:${die1}:${die2}`;
+        announce(
+            'polite',
+            key,
+            t('a11yRollAnnounce', {
+                player: active.name,
+                die1,
+                die2,
+                total,
+            })
+        );
+    }, [data.phase, data.turn, data.current, data.dice, data.players, t, announce]);
+
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'resolve' || !data.card) return;
+        const card = data.card;
+        const locations = data.questConfig.board.locations;
+        const locIndex =
+            card.locIndex ??
+            (locations.length
+                ? ((active.position % locations.length) + locations.length) % locations.length
+                : -1);
+        const loc = locIndex >= 0 ? locations[locIndex] : undefined;
+        const location = loc ? getLocalizedString(loc.name, language as LanguageCode) : '';
+        if (card.stage === 'outcome') {
+            const outcome = card.outcomeText || card.story || '';
+            const key = `outcome:${data.turn}:${data.current}:${card.kind}:${card.title}:${outcome}`;
+            if (announcedRef.current.has(key)) return;
+            let message = t('a11yOutcomeAnnounce', {
+                player: active.name,
+                title: card.title,
+                outcome,
+            });
+            if (card.kind === 'jail' || active.inJail) {
+                message = `${message} ${t('a11yJailStatus', { player: active.name })}`;
+            }
+            announce('polite', key, message);
+            return;
+        }
+        const key = `card:${data.turn}:${data.current}:${card.kind}:${card.stage}:${card.title}:${card.locIndex ?? ''}`;
+        if (announcedRef.current.has(key)) return;
+        const title = card.title === location ? card.story : card.title;
+        announce(
+            'polite',
+            key,
+            t('a11yCardAnnounce', {
+                player: active.name,
+                location,
+                title,
+            })
+        );
+    }, [
+        data.phase,
+        data.turn,
+        data.current,
+        data.card,
+        data.players,
+        data.questConfig,
+        language,
+        t,
+        announce,
+    ]);
+
+    useEffect(() => {
+        if (data.phase !== 'over') return;
+        const winnerIndex = data.winner ?? data.current;
+        const winner = data.players[winnerIndex] || data.players[data.current];
+        const key = `over:${data.turn}:${winnerIndex}`;
+        if (announcedRef.current.has(key)) return;
+        announce(
+            'assertive',
+            key,
+            t('a11yGameOverAnnounce', {
+                winner: winner?.name || '',
+                turns: data.turn,
+            })
+        );
+        clearPoliteAnnouncement();
+    }, [data.phase, data.turn, data.current, data.winner, data.players, t, announce, clearPoliteAnnouncement]);
+
+    // Keyboard focus follows the active control: Roll on a human turn, then
+    // the action card as choices or outcomes arrive, and the game-over card.
+    useEffect(() => {
+        const rail = cardRailRef.current;
+        if (!rail) return;
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        const active = data.players[data.current];
+        let key = '';
+        let target: HTMLElement | null = null;
+        if (data.phase === 'roll' && active && !active.isAI) {
+            key = `turn:${data.turn}:${data.current}`;
+            target = document.getElementById('rollBtn');
+        } else if (data.phase === 'resolve' && data.card && active && !active.isAI) {
+            key = `card:${data.turn}:${data.current}:${data.card.kind}:${data.card.stage}:${data.card.locIndex ?? ''}:${data.card.title}`;
+            target = rail.querySelector<HTMLElement>('.action-card');
+        } else if (data.phase === 'over') {
+            key = `over:${data.turn}:${data.winner ?? data.current}`;
+            target = rail.querySelector<HTMLElement>('.action-card');
+        }
+        if (!key || !target || focusKeyRef.current === key) return;
+        focusKeyRef.current = key;
+        target.focus({ preventScroll: true });
+    }, [
+        data.phase,
+        data.turn,
+        data.current,
+        data.card,
+        data.winner,
+        data.players,
+    ]);
+
     const player = data.players[data.current];
     const phase = data.phase;
     const dismissCoach = () => {
@@ -627,6 +789,29 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             ref={screenRef}
         >
             <h1 className="sr-only">{questName}</h1>
+            <div
+                className="sr-only"
+                id="gamePoliteAnnouncer"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-announcer="polite"
+            >
+                {live.polite.text ? (
+                    <span key={live.polite.seq}>{live.polite.text}</span>
+                ) : null}
+            </div>
+            <div
+                className="sr-only"
+                id="gameAlertAnnouncer"
+                aria-live="assertive"
+                aria-atomic="true"
+                data-announcer="assertive"
+            >
+                {live.assertive.text ? (
+                    <span key={live.assertive.seq}>{live.assertive.text}</span>
+                ) : null}
+            </div>
             <div className="game-subbar">
                 <div className="subbar-left">
                     <span className="quest-tag" id="gameQuestName">
@@ -691,7 +876,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     />
                 </section>
 
-                <div className="card-rail" id="cardRail" aria-live="polite">
+                <div className="card-rail" id="cardRail" ref={cardRailRef}>
                     <ActionPanel
                         data={data}
                         language={language as LanguageCode}

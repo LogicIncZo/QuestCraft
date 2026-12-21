@@ -100,6 +100,8 @@ const GameBoard: React.FC<GameBoardProps> = ({
     const locations = quest.board.locations || [];
     const n = locations.length;
     const boardRef = useRef<HTMLDivElement>(null);
+    const tileRefs = useRef<Array<HTMLDivElement | null>>([]);
+    const [focusedTile, setFocusedTile] = useState(0);
     const [width, setWidth] = useState(() =>
         typeof window === 'undefined' ? 1280 : window.innerWidth
     );
@@ -348,12 +350,47 @@ const GameBoard: React.FC<GameBoardProps> = ({
         );
     };
 
+    const focusTile = (nextIndex: number) => {
+        if (!locations.length) return;
+        const clamped = Math.max(0, Math.min(locations.length - 1, nextIndex));
+        setFocusedTile(clamped);
+        const target = tileRefs.current[clamped];
+        if (target) {
+            target.focus({ preventScroll: false });
+        }
+    };
+
+    const handleTileKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, index: number) => {
+        let nextIndex: number | null = null;
+        switch (event.key) {
+            case 'ArrowRight':
+            case 'ArrowDown':
+                nextIndex = index + 1;
+                break;
+            case 'ArrowLeft':
+            case 'ArrowUp':
+                nextIndex = index - 1;
+                break;
+            case 'Home':
+                nextIndex = 0;
+                break;
+            case 'End':
+                nextIndex = locations.length - 1;
+                break;
+            default:
+                return;
+        }
+        event.preventDefault();
+        focusTile(nextIndex);
+    };
+
     return (
         <div
             className={boardClass}
             ref={boardRef}
             role="group"
             aria-label={boardLabel}
+            aria-describedby="boardKeyboardHint"
             style={
                 cols
                     ? ({
@@ -363,6 +400,9 @@ const GameBoard: React.FC<GameBoardProps> = ({
                     : undefined
             }
         >
+            <span className="sr-only" id="boardKeyboardHint">
+                {t('boardKeyboardHint')}
+            </span>
             <div className="board-center" id="boardCenter">
                 {renderCenter()}
             </div>
@@ -411,6 +451,12 @@ const GameBoard: React.FC<GameBoardProps> = ({
                             type: typeLabel,
                         })}
                         title={`${name} · ${typeLabel}`}
+                        ref={(node) => {
+                            tileRefs.current[index] = node;
+                        }}
+                        tabIndex={index === Math.min(focusedTile, Math.max(0, n - 1)) ? 0 : -1}
+                        onFocus={() => setFocusedTile(index)}
+                        onKeyDown={(event) => handleTileKeyDown(event, index)}
                         style={
                             pos
                                 ? {

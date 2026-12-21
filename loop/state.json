@@ -387,9 +387,12 @@
             "id": 117,
             "title": "Add accessibility audit, live game announcements, and axe checks",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Live announcements, keyboard/focus checks, axe suite, contrast notes.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T23:39:55.557Z",
+            "verifiedHead": "d8e4f5e",
+            "verifiedDirty": true
         },
         {
             "id": 118,

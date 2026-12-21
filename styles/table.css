@@ -213,7 +213,7 @@ textarea:focus-visible,
 }
 
 .btn-danger:hover {
-    background: #c05844;
+    background: #9f3d2d;
     transform: translateY(-1px);
 }
 
@@ -1920,6 +1920,12 @@ body[data-screen='game'] .btn-endgame {
     -webkit-line-clamp: 2;
 }
 
+.tile:focus-visible {
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+    z-index: 3;
+}
+
 .tile.is-current {
     z-index: 2;
     background: #245544;
@@ -2505,7 +2511,7 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .paper-tabs button {
-    min-height: 42px;
+    min-height: 44px;
     padding: 0 12px;
     border: 0;
     border-bottom: 2px solid transparent;
@@ -3120,7 +3126,7 @@ body[data-screen='game'] .btn-endgame {
 .settings-nav a {
     display: flex;
     align-items: center;
-    min-height: 42px;
+    min-height: 44px;
     padding: 8px 12px;
     border-left: 2px solid transparent;
     border-radius: 0 8px 8px 0;
@@ -3321,7 +3327,7 @@ body[data-screen='game'] .btn-endgame {
 }
 
 .usage-block .tiny {
-    color: #5e6d66;
+    color: var(--ink-faint);
 }
 
 .settings-inline-note {
@@ -5525,7 +5531,7 @@ textarea.text-input {
 }
 
 .space-remove:hover {
-    color: var(--seal);
+    color: var(--seal-deep);
     border-color: rgba(178, 59, 46, 0.35);
     background: rgba(178, 59, 46, 0.06);
 }
@@ -5678,7 +5684,7 @@ textarea.text-input {
 }
 
 .preflight-count-error {
-    color: var(--seal);
+    color: var(--seal-deep);
     border-color: rgba(178, 59, 46, 0.3);
     background: rgba(178, 59, 46, 0.08);
 }
@@ -5723,7 +5729,7 @@ textarea.text-input {
 }
 
 .preflight-error .preflight-severity {
-    color: var(--seal);
+    color: var(--seal-deep);
     background: rgba(178, 59, 46, 0.1);
 }
 

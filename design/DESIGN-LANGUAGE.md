@@ -191,8 +191,10 @@ swatch. They are never button fills or page backgrounds.
 |------|-------|-------|
 | `--ink` `#23302a` on `--paper` `#f4eddd` | 11.79:1 | AAA |
 | `--ink-strong` `#1a241f` on `--paper` | 13.68:1 | AAA |
-| `--ink-soft` `#58685f` on `--paper` | 5.06:1 | AA |
-| `--ink-faint` `#5f6f67` on `--paper` | 4.55:1 | AA |
+| `--ink-soft` `#52615a` on `--paper` | 5.60:1 | AA |
+| `--ink-soft` `#52615a` on `--paper-dim` | 4.80:1 | AA |
+| `--ink-faint` `#55645d` on `--paper` | 5.35:1 | AA |
+| `--ink-faint` `#55645d` on `--paper-dim` | 4.58:1 | AA |
 | `--brass-ink` `#7a5a18` on `--paper` | 5.45:1 | AA |
 | `--seal-deep` `#8f3729` on `--paper` | 6.56:1 | AA |
 | `--paper` `#f4eddd` on `--felt-900` `#0e2a22` | 13.11:1 | AAA |
@@ -596,8 +598,10 @@ Quality floor, not a checklist afterthought.
 
 ### Theme note
 
-`--ink-faint` was darkened from `#6b7972` to `#5f6f67` so small hints on paper reach
-4.55:1 AA instead of 3.91:1. Keep the token, not the old swatch. Any future palette
+`--ink-faint` was darkened from `#6b7972` to `#5f6f67` and then to `#55645d` so small
+hints reach AA on every paper surface, including `--paper-dim` (4.58:1) and
+`--paper-deep` (4.89:1), not just the base paper. Keep the token, not the old swatch.
+Any future palette
 change must re-measure and update the table in `language.html` and this document.
 
 ---

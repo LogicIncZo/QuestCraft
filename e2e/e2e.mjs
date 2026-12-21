@@ -490,6 +490,27 @@ if (setupReady) {
             gameA11y.dice.every((d) => d.role === 'img' && /^Die showing/.test(d.label || '')),
         JSON.stringify(gameA11y)
     );
+    const boardHint = evalJs(
+        'document.querySelector("#boardKeyboardHint")?.textContent || ""'
+    );
+    ab(['eval', 'document.querySelector(".board .tile")?.focus()']);
+    ab(['press', 'ArrowRight']);
+    const boardNext = evalJs('document.activeElement?.getAttribute("data-index") || ""');
+    ab(['press', 'End']);
+    const boardEndIndex = evalJs(
+        'String(document.querySelectorAll(".board .tile").length - 1)'
+    );
+    const boardLast = evalJs('document.activeElement?.getAttribute("data-index") || ""');
+    ab(['press', 'Home']);
+    const boardHome = evalJs('document.activeElement?.getAttribute("data-index") || ""');
+    assert(
+        'keyboard users can move across board spaces with arrow, End and Home keys',
+        /arrow keys/i.test(boardHint) &&
+            boardNext === '1' &&
+            boardLast === boardEndIndex &&
+            boardHome === '0',
+        JSON.stringify({ boardHint, boardNext, boardLast, boardEndIndex, boardHome })
+    );
 
     // Seed the two dice to 1 + 2 = 3 so Paws & Progress lands on a property
     // with a pre-written scenario. Grounded quests ask the AI first; we take

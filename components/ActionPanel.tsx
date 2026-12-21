@@ -89,7 +89,7 @@ const IdleCard: React.FC<{ data: TableGameData; language: LanguageCode }> = ({
         story = t('idleAiStory', { player: player.name });
     }
     return (
-        <article className="paper action-card">
+        <article className="paper action-card" tabIndex={-1}>
             <div className="paper-band accent-felt" />
             <div className="card-body">
                 <p className="card-kicker">
@@ -143,7 +143,10 @@ const CardFrame: React.FC<{
     children: React.ReactNode;
     className?: string;
 }> = ({ band, children, className }) => (
-    <article className={`paper action-card${className ? ` ${className}` : ''}`}>
+    <article
+        className={`paper action-card${className ? ` ${className}` : ''}`}
+        tabIndex={-1}
+    >
         <div className={`paper-band ${band}`} />
         <div className="card-body">{children}</div>
     </article>

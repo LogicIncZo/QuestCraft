@@ -2192,6 +2192,36 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                         className="paper-tabs"
                                         role="tablist"
                                         aria-label={t('makerQuestSectionsAria')}
+                                        onKeyDown={(event) => {
+                                            const tabs =
+                                                event.currentTarget.querySelectorAll<HTMLElement>(
+                                                    '[role="tab"]'
+                                                );
+                                            const focusedIndex = Array.from(tabs).indexOf(
+                                                event.target as HTMLElement
+                                            );
+                                            const currentIndex =
+                                                focusedIndex >= 0
+                                                    ? focusedIndex
+                                                    : STUDIO_TABS.indexOf(tab);
+                                            let nextIndex: number | null = null;
+                                            if (event.key === 'ArrowRight') {
+                                                nextIndex =
+                                                    (currentIndex + 1) % STUDIO_TABS.length;
+                                            } else if (event.key === 'ArrowLeft') {
+                                                nextIndex =
+                                                    (currentIndex - 1 + STUDIO_TABS.length) %
+                                                    STUDIO_TABS.length;
+                                            } else if (event.key === 'Home') {
+                                                nextIndex = 0;
+                                            } else if (event.key === 'End') {
+                                                nextIndex = STUDIO_TABS.length - 1;
+                                            }
+                                            if (nextIndex === null) return;
+                                            event.preventDefault();
+                                            setTab(STUDIO_TABS[nextIndex]);
+                                            tabs[nextIndex]?.focus();
+                                        }}
                                     >
                                         {STUDIO_TABS.map((tabName) => (
                                             <button
@@ -2199,6 +2229,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                 type="button"
                                                 role="tab"
                                                 aria-selected={tab === tabName}
+                                                tabIndex={tab === tabName ? 0 : -1}
                                                 className={tab === tabName ? 'active' : undefined}
                                                 onClick={() => setTab(tabName)}
                                             >
