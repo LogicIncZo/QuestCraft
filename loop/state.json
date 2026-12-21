@@ -233,9 +233,12 @@
             "id": 103,
             "title": "Add contextual in-game help and first-turn coach marks",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Non-blocking first-turn coach marks persisted and resettable; accessible help panel explaining dice/resources/jail/scenario choices/phases.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T20:03:47.668Z",
+            "verifiedHead": "767b87a",
+            "verifiedDirty": true
         },
         {
             "id": 104,

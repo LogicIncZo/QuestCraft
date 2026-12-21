@@ -379,6 +379,41 @@ if (setupReady) {
         gameReady && evalJs('!!document.querySelector("#rollBtn")') === 'true',
         'roll button missing'
     );
+    const coachVisible = evalJs(
+        '!!document.querySelector(".coach-marks") && /1\. Roll/.test(document.querySelector(".coach-marks").innerText) && /4\. Pass/.test(document.querySelector(".coach-marks").innerText)'
+    );
+    assert(
+        'first turn shows non-blocking Roll/Move/Resolve/Pass coach marks',
+        coachVisible === 'true',
+        'coach marks missing'
+    );
+    clickSelector('#gameHelpBtn');
+    const helpReady = waitForSelector('.help-dialog', 4000);
+    const helpText = evalJs('document.querySelector(".help-dialog")?.innerText || ""');
+    assert(
+        'table help dialog explains dice, resources, jail, scenario source and turn phases',
+        helpReady &&
+            /How the table works/.test(helpText) &&
+            /Dice and movement/.test(helpText) &&
+            /Resources and bankruptcy/.test(helpText) &&
+            /Jail turns/.test(helpText) &&
+            /Pre-written or fresh AI story/.test(helpText) &&
+            /Turn phases/.test(helpText),
+        helpText.slice(0, 160)
+    );
+    ab(['press', 'Escape']);
+    ab(['wait', 250]);
+    const helpClosed = evalJs('!document.querySelector(".help-dialog")') === 'true';
+    assert('Escape closes table help and leaves the table usable', helpClosed, 'dialog stayed open');
+    clickSelector('[data-action="coach-dismiss"]');
+    const coachGone =
+        evalJs('!document.querySelector(".coach-marks")') === 'true' &&
+        evalJs('localStorage.getItem("questcraft-coach-marks-dismissed")') === 'true';
+    assert(
+        'dismissing coach marks hides them and persists the choice',
+        coachGone,
+        'coach marks not dismissed or not persisted'
+    );
     const gameA11y = JSON.parse(
         evalJs(
             `JSON.stringify({

@@ -4851,3 +4851,205 @@ textarea.text-input {
         font-size: 18px;
     }
 }
+
+/* Contextual in-game help and first-turn coach marks (issue #103) */
+.game-help-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-color: rgba(244, 237, 221, 0.22);
+    background: rgba(244, 237, 221, 0.08);
+    color: var(--paper);
+    font-size: 12px;
+}
+
+.game-help-btn:hover {
+    background: rgba(244, 237, 221, 0.16);
+    color: var(--paper);
+}
+
+.game-help-btn .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.coach-marks {
+    flex-shrink: 0;
+    margin: 12px 24px 0;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: rgba(244, 237, 221, 0.94);
+    color: var(--ink);
+    border: 1px solid rgba(201, 150, 46, 0.45);
+    box-shadow: 0 6px 18px rgba(4, 15, 11, 0.22);
+}
+
+.coach-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.coach-head strong {
+    font-family: var(--font-display);
+    font-size: 15px;
+    color: var(--ink-strong);
+}
+
+.coach-list {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+}
+
+.coach-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+    min-width: 0;
+}
+
+.coach-list li div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--ink-soft);
+}
+
+.coach-list li strong {
+    color: var(--ink-strong);
+    font-size: 12px;
+}
+
+.coach-no {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--brass);
+    color: #15231d;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.help-dialog {
+    max-width: 620px;
+}
+
+.help-context {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(201, 150, 46, 0.12);
+    border: 1px solid rgba(201, 150, 46, 0.3);
+    margin-bottom: 14px;
+}
+
+.help-context h3,
+.help-phases h3 {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 4px;
+}
+
+.help-context p,
+.help-sections p,
+.help-phase-list span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: #36443d;
+    margin: 0;
+}
+
+.help-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+}
+
+.help-sections h3 {
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    color: var(--ink-strong);
+    margin-bottom: 3px;
+}
+
+.help-phases {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.help-phase-list {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 16px;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+.help-phase-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.help-phase-list strong {
+    font-size: 12.5px;
+    color: var(--ink-strong);
+}
+
+@media (max-width: 780px) {
+    .coach-marks {
+        margin: 10px 12px 0;
+    }
+
+    .coach-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .game-help-btn .help-label {
+        display: none;
+    }
+
+    .game-help-btn {
+        padding: 5px 7px;
+    }
+
+    .help-sections,
+    .help-phase-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .game-help-btn,
+    .phase-track li {
+        transition: none;
+    }
+}

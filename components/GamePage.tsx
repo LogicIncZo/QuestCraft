@@ -30,6 +30,10 @@ import {
 import GameBoard from './GameBoard';
 import PlayerDashboard from './PlayerDashboard';
 import ActionPanel from './ActionPanel';
+import HelpDialog from './HelpDialog';
+import CoachMarks from './CoachMarks';
+import { Icon } from './Icon';
+import { helpService } from '../services/helpService';
 
 interface GamePageProps {
     initialData: TableGameData;
@@ -68,6 +72,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     const [data, setData] = useState<TableGameData>(initial);
     const [hop, setHop] = useState<{ player: number; index: number } | null>(null);
     const [tumblingDice, setTumblingDice] = useState<[number, number] | null>(null);
+    const [helpOpen, setHelpOpen] = useState(false);
+    const [coachDismissed, setCoachDismissed] = useState(() => helpService.isCoachDismissed());
     const screenRef = useRef<HTMLElement>(null);
     const flowTimers = useRef<number[]>([]);
     const tumbleInterval = useRef<number | null>(null);
@@ -571,6 +577,11 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
 
     const player = data.players[data.current];
     const phase = data.phase;
+    const dismissCoach = () => {
+        helpService.dismissCoach();
+        setCoachDismissed(true);
+    };
+    const showCoach = !coachDismissed && data.turn <= 1 && phase !== 'over';
     let activePhase: 'roll' | 'move' | 'resolve' | null = 'roll';
     let doneCount = 0;
     if (phase === 'roll' || phase === 'rolling') {
@@ -637,7 +648,20 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         );
                     })}
                 </ol>
+                <button
+                    className="btn btn-secondary btn-sm game-help-btn"
+                    id="gameHelpBtn"
+                    type="button"
+                    data-action="help"
+                    aria-haspopup="dialog"
+                    aria-label={t('helpButton')}
+                    onClick={() => setHelpOpen(true)}
+                >
+                    <Icon name="info" />
+                    <span className="help-label">{t('helpButton')}</span>
+                </button>
             </div>
+            {showCoach ? <CoachMarks onDismiss={dismissCoach} /> : null}
             <div className="table-layout">
                 <section className="seat-rail" aria-label={t('gamePlayersAtTableAria')}>
                     <div className="rail-label">{t('gameAtTable')}</div>
@@ -673,6 +697,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     />
                 </div>
             </div>
+            <HelpDialog open={helpOpen} data={data} onClose={() => setHelpOpen(false)} />
         </section>
     );
 };

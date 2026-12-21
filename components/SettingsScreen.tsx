@@ -11,6 +11,7 @@ import { useConfirmDialog } from './ConfirmDialog';
 import { useTranslation } from '../services/i18n';
 import { settingsService, PROVIDER_CONFIGS } from '../services/settingsService';
 import { onboardingService } from '../services/onboardingService';
+import { helpService } from '../services/helpService';
 import { clearLargeRecords } from '../services/persistenceAdapter';
 import {
     aiConnectivityService,
@@ -584,6 +585,23 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 onClick={() => onboardingService.reset()}
                             >
                                 {t('settingsReplayTour')}
+                            </button>
+                        </div>
+                        <div className="danger-row">
+                            <div>
+                                <strong>{t('settingsResetCoach')}</strong>
+                                <p className="tiny">{t('settingsResetCoachDesc')}</p>
+                            </div>
+                            <button
+                                className="btn btn-secondary"
+                                id="resetCoachBtn"
+                                type="button"
+                                onClick={() => {
+                                    helpService.resetCoach();
+                                    onToast(t('settingsCoachResetToast'));
+                                }}
+                            >
+                                {t('settingsResetCoachButton')}
                             </button>
                         </div>
                         <div className="danger-row">
