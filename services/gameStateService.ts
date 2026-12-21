@@ -1,6 +1,7 @@
 import type { GameState, LocalizedString } from '../types';
 import { logger } from './logger';
 import { safeGetItem, safeRemoveItem, setVersionedItem, getVersionedItem } from './storageService';
+import { mirrorToIndexedDb, removeLargeRecord } from './persistenceAdapter';
 
 const GAME_STATE_KEY = 'questcraft-game-state';
 const GAME_SAVES_KEY = 'questcraft-game-saves';
@@ -33,11 +34,17 @@ const readSaves = (): SavedGameRecord[] => {
     return [];
 };
 
-const writeSaves = (saves: SavedGameRecord[]): boolean =>
-    setVersionedItem(localStorage, GAME_SAVES_KEY, saves);
+const writeSaves = (saves: SavedGameRecord[]): boolean => {
+    const persisted = setVersionedItem(localStorage, GAME_SAVES_KEY, saves);
+    void mirrorToIndexedDb(GAME_SAVES_KEY, saves);
+    return persisted;
+};
 
-const writeHistory = (history: FinishedGameRecord[]): boolean =>
-    setVersionedItem(localStorage, GAME_HISTORY_KEY, history);
+const writeHistory = (history: FinishedGameRecord[]): boolean => {
+    const persisted = setVersionedItem(localStorage, GAME_HISTORY_KEY, history);
+    void mirrorToIndexedDb(GAME_HISTORY_KEY, history);
+    return persisted;
+};
 
 const readHistory = (): FinishedGameRecord[] => {
     const stored = getVersionedItem<FinishedGameRecord[]>(localStorage, GAME_HISTORY_KEY);
@@ -171,5 +178,6 @@ export const gameStateService = {
         logger.info('[GameState] Clearing active game saves from localStorage.');
         safeRemoveItem(localStorage, GAME_STATE_KEY);
         safeRemoveItem(localStorage, GAME_SAVES_KEY);
+        void removeLargeRecord(GAME_SAVES_KEY);
     },
 };

@@ -1,4 +1,5 @@
 import type { AIAuditLog } from '../types';
+import { mirrorToIndexedDb } from './persistenceAdapter';
 
 const AUDIT_LOG_STORAGE_KEY = 'questcraft-ai-audit-log';
 export const AUDIT_LOG_UPDATED_EVENT = 'auditlogupdated';
@@ -30,6 +31,7 @@ export const auditLogService = {
             // Prepend new log to keep it sorted by most recent
             const newLogs = [fullLog, ...currentLogs];
             localStorage.setItem(AUDIT_LOG_STORAGE_KEY, JSON.stringify(newLogs));
+            void mirrorToIndexedDb(AUDIT_LOG_STORAGE_KEY, newLogs);
             dispatchUpdateEvent();
         } catch (e) {
             console.error('Failed to save AI audit log to localStorage', e);
@@ -38,6 +40,7 @@ export const auditLogService = {
     clearLogs: (): void => {
         try {
             localStorage.setItem(AUDIT_LOG_STORAGE_KEY, '[]');
+            void mirrorToIndexedDb(AUDIT_LOG_STORAGE_KEY, []);
             dispatchUpdateEvent();
         } catch (e) {
             console.error('Failed to clear AI audit logs from localStorage', e);

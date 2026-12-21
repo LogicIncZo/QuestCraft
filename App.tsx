@@ -33,6 +33,7 @@ import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDia
 import OfflineBanner from './components/OfflineBanner';
 import { loadCustomQuests, saveCustomQuests } from './services/customQuestStorage';
 import { safeGetItem, safeSetItem } from './services/storageService';
+import { migrateLargeRecords } from './services/persistenceAdapter';
 
 const GamePage = lazy(() => import('./components/GamePage'));
 const QuestMakerPage = lazy(() => import('./components/QuestMakerWizard'));
@@ -121,6 +122,7 @@ const AppShell: React.FC = () => {
         setCustomQuests(loadCustomQuests());
         setSavedGames(loadSavedGames());
         setRecentGames(gameStateService.listHistory());
+        void migrateLargeRecords();
 
         const loadDefaultQuests = async () => {
             try {

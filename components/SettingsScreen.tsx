@@ -11,6 +11,7 @@ import { useConfirmDialog } from './ConfirmDialog';
 import { useTranslation } from '../services/i18n';
 import { settingsService, PROVIDER_CONFIGS } from '../services/settingsService';
 import { onboardingService } from '../services/onboardingService';
+import { clearLargeRecords } from '../services/persistenceAdapter';
 import {
     aiConnectivityService,
     CONNECTIVITY_UPDATED_EVENT,
@@ -165,6 +166,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         } catch (error) {
             console.error('Failed to clear application data', error);
         }
+        void clearLargeRecords();
         onToast(t('settingsDataClearedToast'));
         window.setTimeout(() => window.location.reload(), 250);
     };

@@ -22,7 +22,7 @@ To provide a zero-setup experience, QuestCraft offers a "Community Gateway" AI p
 
 ## Data Stored in Your Browser
 
-To provide a seamless experience, QuestCraft uses your browser's `localStorage` and `sessionStorage`. These are standard web features that store data on your own computer. Here is a complete list of what we store:
+To provide a seamless experience, QuestCraft uses your browser's `localStorage` (large records are mirrored to IndexedDB) and `sessionStorage`. These are standard web features that store data on your own computer. Here is a complete list of what we store:
 
 1.  **Application Settings (`questcraft-app-settings`):**
     - **What it is:** Your selected AI provider, model name, base URL, and preferred language. Your API key is **not** stored here.
@@ -62,6 +62,6 @@ You have complete control over the data stored in your browser.
 
 - **Viewing & Clearing Logs:** You can view the AI Audit Log from the **Settings** menu and clear all logs from there.
 - **Deleting Custom Quests:** You can manage and delete your saved custom quests from **Settings → Quests** or the library.
-- **Complete Reset:** The **Reset data** button in **Settings → Data & privacy** clears all `questcraft-*` entries from `localStorage` and `sessionStorage`, returning the app to its default state.
+- **Complete Reset:** The **Reset data** button in **Settings → Data & privacy** clears all `questcraft-*` entries from `localStorage`, `sessionStorage`, and the IndexedDB mirror, returning the app to its default state.
 
 Your privacy is paramount. By offering both a convenient Community Gateway and a direct-to-provider API key option, we aim to give you both a powerful tool and complete control over your information.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from '../services/i18n';
 import { logger } from '../services/logger';
+import { clearLargeRecords } from '../services/persistenceAdapter';
 
 interface ErrorBoundaryProps {
     children: React.ReactNode;
@@ -59,6 +60,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         } catch (error) {
             logger.error('[ErrorBoundary] Failed to clear local data', error);
         }
+        void clearLargeRecords();
         window.location.reload();
     };
 

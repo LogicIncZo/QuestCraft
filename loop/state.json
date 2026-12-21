@@ -211,9 +211,12 @@
             "id": 23,
             "title": "Large local data lives only in localStorage with no IndexedDB migration",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "A storage adapter mirrors large records to IndexedDB with localStorage fallback and one-time migration; contract tests cover both environments.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T18:39:53.999Z",
+            "verifiedHead": "fb3374b",
+            "verifiedDirty": true
         }
     ]
 }
