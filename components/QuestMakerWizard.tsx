@@ -18,7 +18,16 @@ import { settingsService } from '../services/settingsService';
 import { useTranslation } from '../services/i18n';
 import { logger } from '../services/logger';
 import { getLocalizedString } from '../utils/localization';
-import { SPACE_META, accentForQuest, deedColor, ringPosition } from '../utils/table';
+import {
+    BOARD_SIZE_MAX,
+    BOARD_SIZE_MIN,
+    SPACE_META,
+    accentForQuest,
+    boardSizeIssueFor,
+    deedColor,
+    ringPosition,
+} from '../utils/table';
+import { appendBoardSpaces, removeSpaceFromQuest } from '../utils/boardEditor';
 import {
     QUEST_TEMPLATES,
     createQuestFromTemplate,
@@ -120,6 +129,10 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     const [scenarioProgress, setScenarioProgress] = useState<ScenarioGenerationProgress[]>([]);
     const [isGenerating, setIsGenerating] = useState(false);
     const [genMessage, setGenMessage] = useState('');
+    const [boardNotice, setBoardNotice] = useState<
+        'min' | 'max' | 'scenarios' | null
+    >(null);
+    const [clearedScenarioCount, setClearedScenarioCount] = useState(0);
 
     const draftRef = useRef(draftQuest);
     draftRef.current = draftQuest;
@@ -362,6 +375,23 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         void runScenarioGeneration([location]);
     };
 
+    const boardSizeIssue = boardSizeIssueFor(locations.length);
+    const boardSizeError =
+        boardSizeIssue === 'min'
+            ? t('makerBoardMinError', { min: BOARD_SIZE_MIN })
+            : boardSizeIssue === 'max'
+              ? t('makerBoardMaxError', { max: BOARD_SIZE_MAX })
+              : boardSizeIssue === 'group-of-four'
+                ? t('makerBoardGroupError', { count: locations.length })
+                : null;
+    const boardValid = boardSizeIssue === null;
+    const boardInlineError =
+        boardNotice === 'min'
+            ? t('makerBoardMinError', { min: BOARD_SIZE_MIN })
+            : boardNotice === 'max'
+              ? t('makerBoardMaxError', { max: BOARD_SIZE_MAX })
+              : boardSizeError;
+
     const moveSpace = (from: number, to: number) => {
         if (!draftQuest) return;
         const current = draftQuest.board.locations;
@@ -374,25 +404,65 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         handleDraftChange('board', { ...draftQuest.board, locations: next });
     };
 
+    const handleAddOneSpace = () => {
+        if (!draftQuest) return;
+        const current = draftQuest.board.locations;
+        if (current.length >= BOARD_SIZE_MAX) {
+            setBoardNotice('max');
+            onToast?.(t('makerBoardMaxError', { max: BOARD_SIZE_MAX }));
+            return;
+        }
+        setBoardNotice(null);
+        updateDraft(appendBoardSpaces(draftQuest, 1));
+        const nextCount = current.length + 1;
+        if (nextCount % 4 !== 0) {
+            onToast?.(t('makerBoardGroupHint', { count: nextCount }));
+        }
+    };
+
     const handleAddFourSpaces = () => {
         if (!draftQuest) return;
         const current = draftQuest.board.locations;
-        if (current.length >= 40) {
+        if (current.length + 4 > BOARD_SIZE_MAX) {
+            setBoardNotice('max');
             onToast?.('The board caps at 40 spaces');
             return;
         }
-        const start = current.length + 1;
-        const added: BoardLocation[] = Array.from({ length: 4 }).map((_, offset) => ({
-            name: { en: `New space ${start + offset}` },
-            description: { en: '' },
-            type: BoardLocationType.PROPERTY,
-            color: 'bg-amber-600',
-        }));
-        handleDraftChange('board', {
-            ...draftQuest.board,
-            locations: [...current, ...added],
-        });
+        setBoardNotice(null);
+        updateDraft(appendBoardSpaces(draftQuest, 4));
         onToast?.(`Added 4 spaces · board is now ${current.length + 4} spaces`);
+    };
+
+    const handleRemoveSpace = (index: number) => {
+        if (!draftQuest) return;
+        const current = draftQuest.board.locations;
+        if (current.length <= BOARD_SIZE_MIN) {
+            setBoardNotice('min');
+            onToast?.(t('makerBoardMinError', { min: BOARD_SIZE_MIN }));
+            return;
+        }
+        const result = removeSpaceFromQuest(draftQuest, index);
+        if (
+            result.quest.board.locations.length === draftQuest.board.locations.length
+        ) {
+            return;
+        }
+        updateDraft(result.quest);
+        setScenarioProgress((prev) =>
+            prev.filter((p) => p.locationName !== result.removedName)
+        );
+        if (result.clearedScenarioKeys.length) {
+            setBoardNotice('scenarios');
+            setClearedScenarioCount(result.clearedScenarioKeys.length);
+            onToast?.(
+                t('makerScenariosCleared', {
+                    count: result.clearedScenarioKeys.length,
+                })
+            );
+        } else {
+            setBoardNotice(null);
+            setClearedScenarioCount(0);
+        }
     };
 
     const handleDownloadJson = () => {
@@ -1553,6 +1623,17 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                                 }}
                                                             />
                                                         )}
+                                                        <button
+                                                            className="space-remove"
+                                                            type="button"
+                                                            data-action="remove-space"
+                                                            aria-label={t('makerRemoveSpace', {
+                                                                number: index + 1,
+                                                            })}
+                                                            onClick={() => handleRemoveSpace(index)}
+                                                        >
+                                                            <Icon name="close" />
+                                                        </button>
                                                     </div>
                                                 );
                                             })}
@@ -1572,10 +1653,20 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                             <button
                                                 className="btn btn-paper btn-sm"
                                                 type="button"
+                                                data-action="add-space"
+                                                onClick={handleAddOneSpace}
+                                            >
+                                                <Icon name="plus" />
+                                                {t('makerAddSpace')}
+                                            </button>
+                                            <button
+                                                className="btn btn-paper btn-sm"
+                                                type="button"
+                                                data-action="add-space-four"
                                                 onClick={handleAddFourSpaces}
                                             >
                                                 <Icon name="plus" />
-                                                Add 4 spaces
+                                                {t('makerAddFourSpaces')}
                                             </button>
                                             <span className="tiny">
                                                 Showing {locations.length} of {locations.length} ·
@@ -1583,6 +1674,22 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                 {locations.length <= 20 ? 'Standard' : 'Long'}
                                             </span>
                                         </div>
+                                    )}
+                                    {tab === 'Board' && boardInlineError && (
+                                        <p
+                                            className="maker-error maker-board-error"
+                                            role="alert"
+                                            data-board-error={boardNotice || boardSizeIssue}
+                                        >
+                                            {boardInlineError}
+                                        </p>
+                                    )}
+                                    {tab === 'Board' && boardNotice === 'scenarios' && (
+                                        <p className="maker-brief-note" role="status">
+                                            {t('makerScenariosCleared', {
+                                                count: clearedScenarioCount,
+                                            })}
+                                        </p>
                                     )}
 
                                     {tab === 'Scenarios' && (
@@ -1634,7 +1741,12 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             </button>
                         </div>
                     )}
-                    <button className="btn btn-secondary" type="button" onClick={handleSaveDraft}>
+                    <button
+                        className="btn btn-secondary"
+                        type="button"
+                        disabled={!boardValid}
+                        onClick={handleSaveDraft}
+                    >
                         {t('makerSaveDraft')}
                     </button>
                     <button className="btn btn-secondary" type="button" onClick={handleStartOver}>
@@ -1643,6 +1755,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <button
                         className="btn btn-primary"
                         type="button"
+                        disabled={!boardValid}
                         onClick={() => onLoadQuest(draftQuest)}
                     >
                         {t('makerContinuePlaytest')}

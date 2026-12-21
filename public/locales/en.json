@@ -726,5 +726,13 @@
     "makerTemplateStartedToast": "Template loaded in the studio",
     "remixAction": "Remix",
     "remixAria": "Remix {quest}",
-    "remixReadyToast": "Remix opened in Quest Maker"
+    "remixReadyToast": "Remix opened in Quest Maker",
+    "makerAddSpace": "Add 1 space",
+    "makerAddFourSpaces": "Add 4 spaces",
+    "makerRemoveSpace": "Remove space {number}",
+    "makerBoardMinError": "A board needs at least {min} spaces.",
+    "makerBoardMaxError": "A board can have at most {max} spaces.",
+    "makerBoardGroupError": "Boards need spaces in groups of four (12–40). {count} spaces will use the track layout; add or remove spaces until the count is a multiple of four to playtest.",
+    "makerBoardGroupHint": "{count} spaces is not a multiple of four yet; the board will use the track layout.",
+    "makerScenariosCleared": "Removed {count} saved scenario key(s) for the deleted space."
 }

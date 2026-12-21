@@ -726,5 +726,13 @@
     "makerTemplateStartedToast": "टेम्पलेट स्टूडियो में लोड हुआ",
     "remixAction": "रिमिक्स",
     "remixAria": "{quest} को रिमिक्स करें",
-    "remixReadyToast": "रिमिक्स Quest Maker में खुला"
+    "remixReadyToast": "रिमिक्स Quest Maker में खुला",
+    "makerAddSpace": "1 खाना जोड़ें",
+    "makerAddFourSpaces": "4 खाने जोड़ें",
+    "makerRemoveSpace": "खाना {number} हटाएँ",
+    "makerBoardMinError": "बोर्ड में कम से कम {min} खाने चाहिए।",
+    "makerBoardMaxError": "बोर्ड में अधिकतम {max} खाने हो सकते हैं।",
+    "makerBoardGroupError": "बोर्ड में खाने चार-चार के समूह में होने चाहिए (12–40)। {count} खानों पर ट्रैक लेआउट लगेगा; परीक्षण के लिए तब तक खाने जोड़ें या हटाएँ जब तक संख्या चार का गुणज न हो।",
+    "makerBoardGroupHint": "{count} खाने अभी चार का गुणज नहीं हैं; बोर्ड ट्रैक लेआउट का उपयोग करेगा।",
+    "makerScenariosCleared": "हटाए गए खाने के लिए {count} सहेजी गई परिदृश्य कुंजी हटाई गईं।"
 }

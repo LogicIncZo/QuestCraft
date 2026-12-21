@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+    BOARD_SIZE_MAX,
+    BOARD_SIZE_MIN,
+    boardSizeIssueFor,
     chooseLayout,
+    isValidBoardSize,
+    newSpaceName,
     ringPosition,
     bandSideFor,
     initials,
@@ -37,6 +42,19 @@ describe('chooseLayout', () => {
         expect(chooseLayout(5, 1200)).toBe('track');
         expect(chooseLayout(4, 1200)).toBe('track');
         expect(chooseLayout(8, 1200)).toBe('ring');
+    });
+
+    it('enforces editor board size range and groups of four', () => {
+        expect(BOARD_SIZE_MIN).toBe(12);
+        expect(BOARD_SIZE_MAX).toBe(40);
+        for (const count of [12, 16, 20, 24, 28, 32, 36, 40]) {
+            expect(boardSizeIssueFor(count)).toBeNull();
+            expect(isValidBoardSize(count)).toBe(true);
+        }
+        expect(boardSizeIssueFor(11)).toBe('min');
+        expect(boardSizeIssueFor(41)).toBe('max');
+        expect(boardSizeIssueFor(13)).toBe('group-of-four');
+        expect(boardSizeIssueFor(19)).toBe('group-of-four');
     });
 });
 
@@ -81,6 +99,15 @@ describe('ringPosition', () => {
 });
 
 describe('table helpers', () => {
+    it('localizes new board space names', () => {
+        expect(newSpaceName(4)).toEqual({
+            en: 'New space 4',
+            es: 'Nueva casilla 4',
+            hi: 'नया खाना 4',
+            ta: 'புதிய இடம் 4',
+        });
+    });
+
     it('derives initials from one or two-word names and strips parentheticals', () => {
         expect(initials('Player 1')).toBe('P1');
         expect(initials('Ada (AI)')).toBe('AD');

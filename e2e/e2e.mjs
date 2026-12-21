@@ -968,6 +968,58 @@ assert(
         !templateInfo.loading,
     JSON.stringify(templateInfo)
 );
+const boardState = () =>
+    JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                spaces: document.querySelector('.spaces-pill')?.textContent || '',
+                error: document.querySelector('.maker-board-error')?.textContent || '',
+                rows: document.querySelectorAll('.space-row').length
+            })`
+        )
+    );
+evalJs(`document.querySelector('[data-action="add-space"]')?.click()`);
+ab(['wait', 200]);
+const addedOne = boardState();
+assert(
+    'Board tab adds one localized space and shows the group-of-four warning',
+    /13 spaces/.test(addedOne.spaces) &&
+        addedOne.rows === 13 &&
+        /groups of four/i.test(addedOne.error),
+    JSON.stringify(addedOne)
+);
+evalJs(
+    `document.querySelector('.space-row:last-child [data-action="remove-space"]')?.click()`
+);
+ab(['wait', 200]);
+const removedOne = boardState();
+assert(
+    'Board tab removes the selected space and clears the warning',
+    /12 spaces/.test(removedOne.spaces) &&
+        removedOne.rows === 12 &&
+        removedOne.error === '',
+    JSON.stringify(removedOne)
+);
+evalJs(`document.querySelector('[data-action="add-space-four"]')?.click()`);
+ab(['wait', 200]);
+const addedFour = boardState();
+assert(
+    'Board tab still adds four spaces at a time',
+    /16 spaces/.test(addedFour.spaces) &&
+        addedFour.rows === 16 &&
+        addedFour.error === '',
+    JSON.stringify(addedFour)
+);
+evalJs(`document.querySelector('button[aria-label="Remove space 3"]')?.click()`);
+ab(['wait', 200]);
+const removedThird = boardState();
+assert(
+    'Board tab removes an arbitrary selected space and flags the size',
+    /15 spaces/.test(removedThird.spaces) &&
+        removedThird.rows === 15 &&
+        /groups of four/i.test(removedThird.error),
+    JSON.stringify(removedThird)
+);
 noOverflow('Maker template 1440');
 clickButton('Start new brief');
 waitForSelector('button[data-template="blank-12"]', 4000);

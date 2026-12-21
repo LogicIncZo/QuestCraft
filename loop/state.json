@@ -277,9 +277,12 @@
             "id": 107,
             "title": "Add individual add/remove board space controls with size guardrails",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Add-one/remove-space controls; ring/track size guards; scenario cleanup; accessible labels.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T20:44:55.455Z",
+            "verifiedHead": "08355cb",
+            "verifiedDirty": true
         },
         {
             "id": 108,

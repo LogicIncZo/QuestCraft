@@ -726,5 +726,13 @@
     "makerTemplateStartedToast": "Plantilla cargada en el estudio",
     "remixAction": "Remezclar",
     "remixAria": "Remezclar {quest}",
-    "remixReadyToast": "Remezcla abierta en Quest Maker"
+    "remixReadyToast": "Remezcla abierta en Quest Maker",
+    "makerAddSpace": "Añadir 1 casilla",
+    "makerAddFourSpaces": "Añadir 4 casillas",
+    "makerRemoveSpace": "Eliminar casilla {number}",
+    "makerBoardMinError": "Un tablero necesita al menos {min} casillas.",
+    "makerBoardMaxError": "Un tablero puede tener como máximo {max} casillas.",
+    "makerBoardGroupError": "Los tableros necesitan casillas en grupos de cuatro (12–40). Con {count} casillas se usará el trazado de pista; añade o quita casillas hasta que el total sea múltiplo de cuatro para probar.",
+    "makerBoardGroupHint": "{count} casillas aún no es múltiplo de cuatro; el tablero usará el trazado de pista.",
+    "makerScenariosCleared": "Se eliminaron {count} clave(s) de escenario guardadas para la casilla eliminada."
 }

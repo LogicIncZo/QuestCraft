@@ -5508,3 +5508,38 @@ textarea.text-input {
         border-radius: 14px 14px 0 0;
     }
 }
+
+/* Board editor add/remove controls (issue #107) */
+.space-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+
+.space-remove:hover {
+    color: var(--seal);
+    border-color: rgba(178, 59, 46, 0.35);
+    background: rgba(178, 59, 46, 0.06);
+}
+
+.space-remove:focus-visible {
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.space-remove .icon {
+    width: 15px;
+    height: 15px;
+}
+
+.maker-board-error {
+    margin-top: 10px;
+}

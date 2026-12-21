@@ -633,7 +633,7 @@ describe('QuestMakerWizard studio step', () => {
         const onSaveDraft = vi.fn();
         const onToast = vi.fn();
         const onLoadQuest = vi.fn();
-        renderWizard({ initialDraft: makeQuest(), onSaveDraft, onToast, onLoadQuest });
+        renderWizard({ initialDraft: makeQuest(12), onSaveDraft, onToast, onLoadQuest });
 
         fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
         expect(onSaveDraft).toHaveBeenCalledTimes(1);
@@ -646,7 +646,7 @@ describe('QuestMakerWizard studio step', () => {
 
         // Without onSaveDraft, the wizard reports a browser-only save.
         cleanup();
-        const second = renderWizard({ initialDraft: makeQuest(), onToast });
+        const second = renderWizard({ initialDraft: makeQuest(12), onToast });
         fireEvent.click(second.getByRole('button', { name: 'Save draft' }));
         expect(onToast).toHaveBeenCalledWith('Draft saved in this browser');
     });
