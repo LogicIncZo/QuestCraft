@@ -248,6 +248,53 @@ if (onboardingShown) {
     );
 }
 
+console.log('[1d] Shelf quest preview');
+const previewSelector = 'button[data-preview-quest="/quests/paws-&-progress_-city-strays-quest.json"]';
+const previewTriggerFound = waitForSelector(previewSelector, 4000);
+if (previewTriggerFound) {
+    evalJs(`(() => { const btn = document.querySelector(${JSON.stringify(previewSelector)}); btn.focus(); btn.click(); return true; })()`);
+} else {
+    evalJs(`document.querySelector(${JSON.stringify(previewSelector)})?.click()`);
+}
+const previewOpen = waitForSelector('[aria-labelledby="quest-preview-title"]', 4000);
+const previewText = evalJs(
+    `document.querySelector('[aria-labelledby="quest-preview-title"]')?.innerText || ''`
+);
+assert(
+    'shelf Preview opens a dialog with metadata, resources and rules summary',
+    previewOpen &&
+        /Quest preview/i.test(previewText) &&
+        /Paws & Progress/i.test(previewText) &&
+        /Category/i.test(previewText) &&
+        /Difficulty/i.test(previewText) &&
+        /Players/i.test(previewText) &&
+        /Duration/i.test(previewText) &&
+        /Starting resources/i.test(previewText) &&
+        /Rules summary/i.test(previewText) &&
+        /Start table/i.test(previewText),
+    previewText.slice(0, 180)
+);
+ab(['press', 'Escape']);
+ab(['wait', 250]);
+const previewEscaped =
+    evalJs(`!document.querySelector('[aria-labelledby="quest-preview-title"]')`) === 'true' &&
+    evalJs('document.activeElement?.getAttribute("data-preview-quest") || ""') ===
+        '/quests/paws-&-progress_-city-strays-quest.json';
+assert(
+    'Escape closes Preview and returns focus to its shelf button',
+    previewEscaped,
+    'preview stayed open or focus was not returned'
+);
+clickSelector(previewSelector);
+waitForSelector('[aria-labelledby="quest-preview-title"]', 4000);
+clickSelector('[data-action="preview-close"]');
+ab(['wait', 250]);
+assert(
+    'Preview Close button dismisses the dialog',
+    evalJs(`!document.querySelector('[aria-labelledby="quest-preview-title"]')`) === 'true',
+    'preview dialog still open'
+);
+
 console.log('[1c] Shelf filters');
 const totalCards = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
 ab(['select', '#questDifficultyFilter', 'advanced']);

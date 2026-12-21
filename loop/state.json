@@ -255,9 +255,12 @@
             "id": 105,
             "title": "Add a quest preview dialog from the shelf before entering setup",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Focus-trapped preview dialog with description, metadata, resources, rules links, start/close, responsive at 320px.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T20:23:02.093Z",
+            "verifiedHead": "06fc4e8",
+            "verifiedDirty": true
         },
         {
             "id": 106,

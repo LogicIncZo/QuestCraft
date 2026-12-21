@@ -5150,3 +5150,207 @@ textarea.text-input {
         width: 100%;
     }
 }
+
+/* Shelf quest preview dialog (issue #105) */
+.quest-card-shell {
+    position: relative;
+    display: flex;
+    min-width: 0;
+}
+
+.quest-card-shell .quest-card {
+    flex: 1;
+}
+
+.quest-card-shell .quest-kicker {
+    padding-right: 88px;
+}
+
+.quest-preview-btn {
+    position: absolute;
+    top: 16px;
+    right: 14px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--paper-line-strong);
+    background: var(--paper-bright);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.quest-preview-btn:hover {
+    background: var(--paper);
+    border-color: var(--brass-deep);
+}
+
+.quest-preview-btn:focus-visible {
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.quest-preview-btn .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.quest-preview-dialog {
+    max-width: 620px;
+}
+
+.quest-preview-dialog .modal-head h2 {
+    overflow-wrap: anywhere;
+}
+
+.preview-description p {
+    margin-bottom: 10px;
+    white-space: pre-line;
+}
+
+.preview-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0 4px;
+}
+
+.preview-meta div {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+    min-width: 0;
+}
+
+.preview-meta dt,
+.preview-section h3 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.preview-meta dd {
+    margin: 3px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--ink-strong);
+    overflow-wrap: anywhere;
+}
+
+.preview-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.preview-tag {
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(35, 48, 42, 0.07);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.preview-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.preview-section h3 {
+    margin-bottom: 6px;
+}
+
+.preview-resources {
+    list-style: none;
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+}
+
+.preview-resources li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+    font-size: 13px;
+}
+
+.preview-resource-name {
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+
+.preview-resource-meta {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+}
+
+.preview-rules-copy {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #36443d;
+    margin: 0;
+}
+
+.preview-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 8px;
+}
+
+.preview-links .text-link {
+    font-size: 13px;
+    min-height: 30px;
+}
+
+.preview-panel .text-link {
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.preview-panel h3 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    color: var(--ink-strong);
+    margin-bottom: 8px;
+}
+
+@media (max-width: 560px) {
+    .preview-meta {
+        grid-template-columns: 1fr;
+    }
+
+    .quest-preview-dialog .modal-body {
+        padding: 18px 16px 20px;
+    }
+
+    .preview-resource-meta {
+        margin-left: 0;
+        flex-basis: 100%;
+    }
+}

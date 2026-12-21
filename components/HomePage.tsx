@@ -11,6 +11,7 @@ import { buildQuestView } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
 import { Icon } from './Icon';
 import ImportQuestModal from './ImportQuestModal';
+import QuestPreviewDialog from './QuestPreviewDialog';
 import GameRecap from './GameRecap';
 import type { FinishedGameRecord, SavedGameRecord } from '../services/gameStateService';
 import { toGameState } from '../utils/tableGame';
@@ -66,6 +67,7 @@ const HomePage: React.FC<HomePageProps> = ({
     const [tagFilter, setTagFilter] = useState('');
     const [importOpen, setImportOpen] = useState(false);
     const [expandedRecentId, setExpandedRecentId] = useState<string | null>(null);
+    const [previewKey, setPreviewKey] = useState<string | null>(null);
 
     const entries = useMemo<QuestEntry[]>(() => {
         const defaults: QuestEntry[] = defaultQuests.map((quest) => ({
@@ -134,6 +136,10 @@ const HomePage: React.FC<HomePageProps> = ({
             .toLowerCase();
         return haystack.includes(needle);
     });
+
+    const previewItem = previewKey
+        ? views.find(({ entry }) => entry.key === previewKey) || null
+        : null;
 
     const countLabel = hasFilters
         ? t('shelfCountFiltered', { count: matches.length, total: views.length })
@@ -426,10 +432,10 @@ const HomePage: React.FC<HomePageProps> = ({
                     ) : (
                         <div className="quest-grid" id="questGrid">
                             {matches.map(({ entry, view }) => (
+                                <div className="quest-card-shell" key={entry.key}>
                                 <button
                                     className="quest-card paper"
                                     type="button"
-                                    key={entry.key}
                                     data-quest={entry.key}
                                     onClick={() => onOpenQuest(entry.config, entry.key)}
                                 >
@@ -483,11 +489,37 @@ const HomePage: React.FC<HomePageProps> = ({
                                         </span>
                                     </span>
                                 </button>
+                                <button
+                                    className="quest-preview-btn"
+                                    type="button"
+                                    data-preview-quest={entry.key}
+                                    aria-label={t('previewAria', { quest: view.name })}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        setPreviewKey(entry.key);
+                                    }}
+                                >
+                                    <Icon name="info" />
+                                    {t('previewAction')}
+                                </button>
+                                </div>
                             ))}
                         </div>
                     )}
                 </section>
             </div>
+
+            {previewItem ? (
+                <QuestPreviewDialog
+                    quest={previewItem.entry.config}
+                    questKey={previewItem.entry.key}
+                    onClose={() => setPreviewKey(null)}
+                    onStart={(config, key) => {
+                        setPreviewKey(null);
+                        onOpenQuest(config, key);
+                    }}
+                />
+            ) : null}
 
             <ImportQuestModal
                 open={importOpen}
