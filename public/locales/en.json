@@ -575,5 +575,20 @@
     "recentGamesTitle": "Recently finished",
     "recentGamesAria": "Recently finished games",
     "recentGameMeta": "{winner} won · {players} players · {turns} turns",
-    "recentGameUnknownWinner": "Game complete"
+    "recentGameUnknownWinner": "Game complete",
+    "filterCategoryLabel": "Category",
+    "filterAllCategories": "All categories",
+    "filterDifficultyLabel": "Difficulty",
+    "filterAllDifficulties": "All difficulties",
+    "filterPlayersLabel": "Players",
+    "filterAllPlayers": "Any player count",
+    "filterPlayersOption": "{count} players",
+    "filterTagLabel": "Tag",
+    "filterAllTags": "All tags",
+    "filterClear": "Clear filters",
+    "difficultyIntroductory": "Introductory",
+    "difficultyIntermediate": "Intermediate",
+    "difficultyAdvanced": "Advanced",
+    "emptyFilterTitle": "No quests match these filters",
+    "questPlayersRange": "{min}–{max} players"
 }

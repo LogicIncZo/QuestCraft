@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import type { LanguageCode, LoadedQuest, QuestConfig, TableGameData } from '../types';
+import type {
+    LanguageCode,
+    LoadedQuest,
+    QuestConfig,
+    QuestDifficulty,
+    TableGameData,
+} from '../types';
 import { useTranslation } from '../services/i18n';
 import { buildQuestView } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
@@ -30,6 +36,14 @@ interface QuestEntry {
     isCustom: boolean;
 }
 
+const DIFFICULTY_KEYS: Record<QuestDifficulty, string> = {
+    introductory: 'difficultyIntroductory',
+    intermediate: 'difficultyIntermediate',
+    advanced: 'difficultyAdvanced',
+};
+
+const PLAYER_FILTER_OPTIONS = [2, 3, 4, 5, 6];
+
 const HomePage: React.FC<HomePageProps> = ({
     defaultQuests,
     customQuests,
@@ -45,6 +59,10 @@ const HomePage: React.FC<HomePageProps> = ({
 }) => {
     const { language, t } = useTranslation();
     const [query, setQuery] = useState('');
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const [difficultyFilter, setDifficultyFilter] = useState('');
+    const [playersFilter, setPlayersFilter] = useState('');
+    const [tagFilter, setTagFilter] = useState('');
     const [importOpen, setImportOpen] = useState(false);
 
     const entries = useMemo<QuestEntry[]>(() => {
@@ -70,12 +88,43 @@ const HomePage: React.FC<HomePageProps> = ({
         [entries, language]
     );
 
+    const categories = useMemo(
+        () =>
+            Array.from(new Set(views.map(({ view }) => view.metadata.category))).sort((a, b) =>
+                a.localeCompare(b)
+            ),
+        [views]
+    );
+
+    const tags = useMemo(() => {
+        const all = views.flatMap(({ view }) => view.metadata.tags);
+        return Array.from(new Set(all)).sort((a, b) => a.localeCompare(b));
+    }, [views]);
+
     const needle = query.trim().toLowerCase();
+    const hasFilters = Boolean(
+        needle || categoryFilter || difficultyFilter || playersFilter || tagFilter
+    );
     const matches = views.filter(({ view }) => {
+        const metadata = view.metadata;
+        if (categoryFilter && metadata.category !== categoryFilter) return false;
+        if (difficultyFilter && metadata.difficulty !== difficultyFilter) return false;
+        if (playersFilter) {
+            const count = Number(playersFilter);
+            if (count < metadata.minPlayers || count > metadata.maxPlayers) return false;
+        }
+        if (
+            tagFilter &&
+            !metadata.tags.some((tag) => tag.toLowerCase() === tagFilter.toLowerCase())
+        ) {
+            return false;
+        }
         if (!needle) return true;
         const haystack = [
             view.name,
             view.description,
+            view.category,
+            ...metadata.tags,
             ...view.resources.map((r) => r.name),
             ...view.locations.map((l) => l.name),
         ]
@@ -84,9 +133,17 @@ const HomePage: React.FC<HomePageProps> = ({
         return haystack.includes(needle);
     });
 
-    const countLabel = needle
+    const countLabel = hasFilters
         ? t('shelfCountFiltered', { count: matches.length, total: views.length })
         : t('shelfCount', { count: views.length });
+
+    const clearFilters = () => {
+        setQuery('');
+        setCategoryFilter('');
+        setDifficultyFilter('');
+        setPlayersFilter('');
+        setTagFilter('');
+    };
 
     const activeSaves = useMemo<SavedGameRecord[]>(() => {
         if (savedGames) {
@@ -241,10 +298,92 @@ const HomePage: React.FC<HomePageProps> = ({
                         </label>
                     </div>
 
+                    <div className="shelf-filters">
+                        <label className="filter-field" htmlFor="questCategoryFilter">
+                            <span>{t('filterCategoryLabel')}</span>
+                            <select
+                                id="questCategoryFilter"
+                                value={categoryFilter}
+                                onChange={(event) => setCategoryFilter(event.target.value)}
+                            >
+                                <option value="">{t('filterAllCategories')}</option>
+                                {categories.map((category) => (
+                                    <option key={category} value={category}>
+                                        {category}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="filter-field" htmlFor="questDifficultyFilter">
+                            <span>{t('filterDifficultyLabel')}</span>
+                            <select
+                                id="questDifficultyFilter"
+                                value={difficultyFilter}
+                                onChange={(event) => setDifficultyFilter(event.target.value)}
+                            >
+                                <option value="">{t('filterAllDifficulties')}</option>
+                                {(Object.keys(DIFFICULTY_KEYS) as QuestDifficulty[]).map(
+                                    (difficulty) => (
+                                        <option key={difficulty} value={difficulty}>
+                                            {t(DIFFICULTY_KEYS[difficulty])}
+                                        </option>
+                                    )
+                                )}
+                            </select>
+                        </label>
+                        <label className="filter-field" htmlFor="questPlayersFilter">
+                            <span>{t('filterPlayersLabel')}</span>
+                            <select
+                                id="questPlayersFilter"
+                                value={playersFilter}
+                                onChange={(event) => setPlayersFilter(event.target.value)}
+                            >
+                                <option value="">{t('filterAllPlayers')}</option>
+                                {PLAYER_FILTER_OPTIONS.map((count) => (
+                                    <option key={count} value={String(count)}>
+                                        {t('filterPlayersOption', { count })}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="filter-field" htmlFor="questTagFilter">
+                            <span>{t('filterTagLabel')}</span>
+                            <select
+                                id="questTagFilter"
+                                value={tagFilter}
+                                onChange={(event) => setTagFilter(event.target.value)}
+                            >
+                                <option value="">{t('filterAllTags')}</option>
+                                {tags.map((tag) => (
+                                    <option key={tag} value={tag}>
+                                        {tag}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {hasFilters && (
+                            <button
+                                className="btn btn-secondary btn-sm filter-clear"
+                                type="button"
+                                onClick={clearFilters}
+                            >
+                                {t('filterClear')}
+                            </button>
+                        )}
+                    </div>
+
                     {matches.length === 0 ? (
                         <div className="empty-state">
-                            <strong>{t('emptyNoMatchTitle', { query: query.trim() })}</strong>
-                            {t('emptyNoMatchBody')}
+                            {needle ? (
+                                <>
+                                    <strong>
+                                        {t('emptyNoMatchTitle', { query: query.trim() })}
+                                    </strong>
+                                    {t('emptyNoMatchBody')}
+                                </>
+                            ) : (
+                                <strong>{t('emptyFilterTitle')}</strong>
+                            )}
                         </div>
                     ) : (
                         <div className="quest-grid" id="questGrid">
@@ -261,9 +400,21 @@ const HomePage: React.FC<HomePageProps> = ({
                                         style={{ background: view.accent }}
                                     />
                                     <span className="quest-body">
-                                        <span className="quest-kicker">{view.category}</span>
+                                        <span className="quest-kicker">
+                                            {view.category}
+                                            <span className="quest-difficulty">
+                                                {t(DIFFICULTY_KEYS[view.metadata.difficulty])}
+                                            </span>
+                                        </span>
                                         <span className="quest-title">{view.name}</span>
                                         <span className="quest-desc">{view.description}</span>
+                                        <span className="quest-tags">
+                                            {view.metadata.tags.slice(0, 3).map((tag) => (
+                                                <span className="quest-tag" key={tag}>
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </span>
                                         <span className="quest-resources">
                                             {view.resources.slice(0, 3).map((resource) => (
                                                 <span className="res-chip" key={resource.key}>
@@ -281,6 +432,11 @@ const HomePage: React.FC<HomePageProps> = ({
                                             <span className="quest-foot-meta">
                                                 {t('spacesCount', {
                                                     count: view.locations.length,
+                                                })}{' '}
+                                                ·{' '}
+                                                {t('questPlayersRange', {
+                                                    min: view.metadata.minPlayers,
+                                                    max: view.metadata.maxPlayers,
                                                 })}
                                             </span>
                                             <span className="quest-open">

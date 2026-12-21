@@ -575,5 +575,20 @@
     "recentGamesTitle": "Terminadas recientemente",
     "recentGamesAria": "Partidas terminadas recientemente",
     "recentGameMeta": "{winner} ganó · {players} jugadores · {turns} turnos",
-    "recentGameUnknownWinner": "Partida completada"
+    "recentGameUnknownWinner": "Partida completada",
+    "filterCategoryLabel": "Categoría",
+    "filterAllCategories": "Todas las categorías",
+    "filterDifficultyLabel": "Dificultad",
+    "filterAllDifficulties": "Todas las dificultades",
+    "filterPlayersLabel": "Jugadores",
+    "filterAllPlayers": "Cualquier número de jugadores",
+    "filterPlayersOption": "{count} jugadores",
+    "filterTagLabel": "Etiqueta",
+    "filterAllTags": "Todas las etiquetas",
+    "filterClear": "Limpiar filtros",
+    "difficultyIntroductory": "Introductorio",
+    "difficultyIntermediate": "Intermedio",
+    "difficultyAdvanced": "Avanzado",
+    "emptyFilterTitle": "Ninguna misión coincide con estos filtros",
+    "questPlayersRange": "{min}–{max} jugadores"
 }

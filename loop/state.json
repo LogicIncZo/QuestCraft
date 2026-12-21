@@ -189,9 +189,12 @@
             "id": 21,
             "title": "Quest shelf has search only with no discovery metadata or filters",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Quests expose difficulty/category/tags/player-count metadata and the library can filter by them; tests cover filtering and metadata normalization.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T18:21:28.819Z",
+            "verifiedHead": "0c114f6",
+            "verifiedDirty": true
         },
         {
             "id": 22,

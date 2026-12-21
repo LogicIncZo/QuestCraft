@@ -149,6 +149,16 @@
     ],
     "communityChestCards": [],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "introductory",
+        "tags": [
+            "Health",
+            "Nutrition"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 25
+    },
     "positivity": 0.7,
     "pregeneratedScenarios": {
         "Morning Munchies": [

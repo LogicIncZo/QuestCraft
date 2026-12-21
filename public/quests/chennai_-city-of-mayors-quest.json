@@ -702,6 +702,16 @@
         }
     ],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "intermediate",
+        "tags": [
+            "Governance",
+            "Cities"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 30
+    },
     "positivity": 0.5,
     "pregeneratedScenarios": {
         "Mylapore Heritage Zone": [

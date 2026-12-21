@@ -4494,3 +4494,93 @@ textarea.text-input {
         justify-self: stretch;
     }
 }
+
+.shelf-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 12px;
+    margin: -4px 0 18px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 132px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--felt-faint);
+}
+
+.filter-field select {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--felt-line-strong);
+    background: rgba(8, 27, 21, 0.55);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.filter-field select:focus-visible {
+    border-color: var(--brass);
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.filter-clear {
+    margin-left: auto;
+}
+
+.quest-kicker {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.quest-difficulty {
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(35, 48, 42, 0.08);
+    color: var(--ink-soft);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+}
+
+.quest-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.quest-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--brass-ink);
+    padding: 2px 6px;
+    border: 1px solid rgba(166, 122, 32, 0.28);
+    border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+    .shelf-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-field {
+        min-width: 0;
+    }
+
+    .filter-clear {
+        margin-left: 0;
+    }
+}

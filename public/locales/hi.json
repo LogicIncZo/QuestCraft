@@ -575,5 +575,20 @@
     "recentGamesTitle": "हाल ही में पूर्ण",
     "recentGamesAria": "हाल ही में पूर्ण खेल",
     "recentGameMeta": "{winner} जीते · {players} खिलाड़ी · {turns} बारी",
-    "recentGameUnknownWinner": "खेल पूर्ण"
+    "recentGameUnknownWinner": "खेल पूर्ण",
+    "filterCategoryLabel": "श्रेणी",
+    "filterAllCategories": "सभी श्रेणियाँ",
+    "filterDifficultyLabel": "कठिनाई",
+    "filterAllDifficulties": "सभी कठिनाइयाँ",
+    "filterPlayersLabel": "खिलाड़ी",
+    "filterAllPlayers": "कोई भी खिलाड़ी संख्या",
+    "filterPlayersOption": "{count} खिलाड़ी",
+    "filterTagLabel": "टैग",
+    "filterAllTags": "सभी टैग",
+    "filterClear": "फ़िल्टर हटाएँ",
+    "difficultyIntroductory": "प्रारंभिक",
+    "difficultyIntermediate": "मध्यवर्ती",
+    "difficultyAdvanced": "उन्नत",
+    "emptyFilterTitle": "कोई क्वेस्ट इन फ़िल्टर से मेल नहीं खाती",
+    "questPlayersRange": "{min}–{max} खिलाड़ी"
 }

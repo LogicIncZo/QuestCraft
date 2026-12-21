@@ -575,5 +575,20 @@
     "recentGamesTitle": "சமீபத்தில் முடிந்தவை",
     "recentGamesAria": "சமீபத்தில் முடிந்த விளையாட்டுகள்",
     "recentGameMeta": "{winner} வெற்றி · {players} வீரர்கள் · {turns} சுற்றுகள்",
-    "recentGameUnknownWinner": "விளையாட்டு முடிந்தது"
+    "recentGameUnknownWinner": "விளையாட்டு முடிந்தது",
+    "filterCategoryLabel": "வகை",
+    "filterAllCategories": "அனைத்து வகைகளும்",
+    "filterDifficultyLabel": "கடினத்தன்மை",
+    "filterAllDifficulties": "அனைத்து கடினத்தன்மைகளும்",
+    "filterPlayersLabel": "வீரர்கள்",
+    "filterAllPlayers": "எந்த வீரர் எண்ணிக்கையும்",
+    "filterPlayersOption": "{count} வீரர்கள்",
+    "filterTagLabel": "குறிச்சொல்",
+    "filterAllTags": "அனைத்து குறிச்சொற்களும்",
+    "filterClear": "வடிகட்டிகளை அழி",
+    "difficultyIntroductory": "தொடக்கநிலை",
+    "difficultyIntermediate": "இடைநிலை",
+    "difficultyAdvanced": "மேம்பட்ட",
+    "emptyFilterTitle": "எந்த குவெஸ்டும் இந்த வடிகட்டிகளுடன் பொருந்தவில்லை",
+    "questPlayersRange": "{min}–{max} வீரர்கள்"
 }
