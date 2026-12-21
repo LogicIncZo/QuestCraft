@@ -713,5 +713,18 @@
     "previewOpenRules": "पूरे नियम पढ़ें",
     "previewOpenAbout": "इस क्वेस्ट के बारे में",
     "previewBack": "पूर्वावलोकन पर लौटें",
-    "previewStart": "मेज़ शुरू करें"
+    "previewStart": "मेज़ शुरू करें",
+    "makerTemplatesTitle": "टेम्पलेट से शुरू करें",
+    "makerTemplatesDesc": "AI के बिना तुरंत एक वैध ड्राफ़्ट बनाएँ। स्टूडियो में हर खाने और कार्ड को संपादित कर सकते हैं।",
+    "makerTemplateBlank12Name": "खाली 12-खाने वाला बोर्ड",
+    "makerTemplateBlank12Desc": "मानक खानों वाला छोटा, तेज़ खेलने योग्य बोर्ड, संपादन के लिए तैयार।",
+    "makerTemplateBlank20Name": "खाली 20-खाने वाला बोर्ड",
+    "makerTemplateBlank20Desc": "लंबे कक्षा सत्रों के लिए पूरा रिंग बोर्ड, संपादन के लिए तैयार।",
+    "makerTemplateEducationalName": "कक्षा शुरुआत",
+    "makerTemplateEducationalDesc": "नमूना डेक और चर्चा संकेतों वाली 12-खानों की सीखने की क्वेस्ट।",
+    "makerTemplateSpaces": "{count} खाने",
+    "makerTemplateStartedToast": "टेम्पलेट स्टूडियो में लोड हुआ",
+    "remixAction": "रिमिक्स",
+    "remixAria": "{quest} को रिमिक्स करें",
+    "remixReadyToast": "रिमिक्स Quest Maker में खुला"
 }

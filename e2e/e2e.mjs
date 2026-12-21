@@ -919,6 +919,61 @@ if (docsReady) {
 }
 noOverflow('Docs 1440');
 
+// -- 7b. Quest templates and shelf remix ------------------------------------
+console.log('[7b] Quest templates and shelf remix');
+clickButton('Play');
+waitForSelector('#questGrid', 4000);
+const remixSelector = '[data-remix-quest="/quests/aadhaar-quest.json"]';
+waitForSelector(remixSelector, 4000);
+clickSelector(remixSelector);
+const remixStudio = waitForSelector('.studio-title-row', 5000);
+const remixInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            screen: document.body.dataset.screen,
+            kicker: document.querySelector('.studio-title-row .kicker')?.textContent || '',
+            spaces: document.querySelector('.spaces-pill')?.textContent || ''
+        })`
+    )
+);
+assert(
+    'Remix opens an editable copy in Quest Maker with a remix suffix',
+    remixStudio &&
+        remixInfo.screen === 'maker' &&
+        /Aadhaar Quest \(remix\)/i.test(remixInfo.kicker) &&
+        /\d+ spaces/.test(remixInfo.spaces),
+    JSON.stringify(remixInfo)
+);
+clickButton('Start new brief');
+const templateReady = waitForSelector('button[data-template="educational-starter"]', 4000);
+assert('Quest Maker brief shows starter templates', templateReady, 'template chooser missing');
+clickSelector('button[data-template="educational-starter"]');
+const templateStudio = waitForSelector('.studio-title-row', 5000);
+const templateInfo = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            screen: document.body.dataset.screen,
+            kicker: document.querySelector('.studio-title-row .kicker')?.textContent || '',
+            spaces: document.querySelector('.spaces-pill')?.textContent || '',
+            loading: /Writing the quest outline/.test(document.body.innerText)
+        })`
+    )
+);
+assert(
+    'Template opens the studio without an AI outline call',
+    templateStudio &&
+        templateInfo.screen === 'maker' &&
+        /Classroom starter/i.test(templateInfo.kicker) &&
+        /12 spaces/.test(templateInfo.spaces) &&
+        !templateInfo.loading,
+    JSON.stringify(templateInfo)
+);
+noOverflow('Maker template 1440');
+clickButton('Start new brief');
+waitForSelector('button[data-template="blank-12"]', 4000);
+clickButton('Play');
+waitForSelector('#questGrid', 4000);
+
 // -- 8. Phone 390 flow + 360 overflow sweep ----------------------------------
 console.log('[8] Phone 390px flow and 360px overflow');
 ab(['set', 'viewport', '390', '844']);

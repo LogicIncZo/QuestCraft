@@ -1,7 +1,7 @@
 {
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
-    "branch": "loop/wave-2",
+    "branch": "loop/wave-3",
     "gate": [
         "typecheck",
         "lint",
@@ -266,9 +266,12 @@
             "id": 106,
             "title": "Add quest templates and a remix-from-shelf flow in Quest Maker",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "At least two AI-free templates; deep-copied remix with localized suffix opening studio.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T20:36:54.002Z",
+            "verifiedHead": "95755e0",
+            "verifiedDirty": true
         },
         {
             "id": 107,

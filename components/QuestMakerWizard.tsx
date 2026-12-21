@@ -19,6 +19,11 @@ import { useTranslation } from '../services/i18n';
 import { logger } from '../services/logger';
 import { getLocalizedString } from '../utils/localization';
 import { SPACE_META, accentForQuest, deedColor, ringPosition } from '../utils/table';
+import {
+    QUEST_TEMPLATES,
+    createQuestFromTemplate,
+    type QuestTemplateId,
+} from '../utils/questTemplates';
 import { Icon } from './Icon';
 
 interface QuestMakerPageProps {
@@ -234,6 +239,17 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleUseTemplate = (templateId: QuestTemplateId) => {
+        logger.info(`[QuestMaker] Starting from template: ${templateId}`);
+        const templateDraft = createQuestFromTemplate(templateId, language as LanguageCode);
+        onDraftUpdate(templateDraft);
+        setTab('Board');
+        setJsonOpen(false);
+        setBriefError('');
+        setStep('studio');
+        onToast?.(t('makerTemplateStartedToast'));
     };
 
     const handleLanguageToggle = (code: LanguageCode) => {
@@ -466,6 +482,39 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <p className="kicker">{t('makerBriefKicker')}</p>
                     <h2>{t('makerBriefTitle')}</h2>
                     <p className="settings-desc">{t('makerBriefDesc')}</p>
+
+                    <section
+                        className="template-chooser"
+                        aria-labelledby="template-chooser-title"
+                    >
+                        <h3 id="template-chooser-title">{t('makerTemplatesTitle')}</h3>
+                        <p className="settings-desc">{t('makerTemplatesDesc')}</p>
+                        <div className="template-grid">
+                            {QUEST_TEMPLATES.map((template) => (
+                                <button
+                                    key={template.id}
+                                    className="template-card paper"
+                                    type="button"
+                                    data-template={template.id}
+                                    onClick={() => handleUseTemplate(template.id)}
+                                >
+                                    <span className="template-card-top">
+                                        <strong>{t(template.nameKey)}</strong>
+                                        <span className="template-spaces">
+                                            {t('makerTemplateSpaces', {
+                                                count: template.spaces,
+                                            })}
+                                        </span>
+                                    </span>
+                                    <span className="template-desc">
+                                        {t(template.descriptionKey)}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+
+                    <hr className="rule" />
 
                     <div className="field">
                         <label className="field-label" htmlFor="maker-idea">

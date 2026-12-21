@@ -94,7 +94,6 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
-    vi.unstubAllGlobals();
 });
 
 describe('shelf quest preview dialog (issue #105)', () => {

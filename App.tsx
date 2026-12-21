@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useCallback, useEffect, useRef } from 'react';
-import type { QuestConfig, Page, LoadedQuest, TableGameData } from './types';
+import type { QuestConfig, Page, LoadedQuest, TableGameData, LanguageCode } from './types';
 import { statsService } from './services/statsService';
 import {
     aiConnectivityService,
@@ -32,6 +32,7 @@ import { questKey as questKeyFor } from './utils/table';
 import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDialog';
 import OfflineBanner from './components/OfflineBanner';
 import { loadCustomQuests, saveCustomQuests } from './services/customQuestStorage';
+import { remixQuestConfig } from './utils/questTemplates';
 import { safeGetItem, safeSetItem } from './services/storageService';
 import { migrateLargeRecords } from './services/persistenceAdapter';
 
@@ -73,7 +74,7 @@ const loadSavedGames = (): SavedGameRecord[] => {
 };
 
 const AppShell: React.FC = () => {
-    const { t } = useTranslation();
+    const { language, t } = useTranslation();
     const confirm = useConfirmDialog();
     const [page, setPage] = useState<AppScreen>('home');
     const [activeQuest, setActiveQuest] = useState<{ config: QuestConfig; key: string } | null>(
@@ -422,6 +423,18 @@ const AppShell: React.FC = () => {
         setPage('maker');
     }, []);
 
+    const handleRemixQuest = useCallback(
+        (config: QuestConfig) => {
+            if (!isMakerModeEnabled) return;
+            const remix = remixQuestConfig(config, language as LanguageCode);
+            setDraftQuestForChat(remix);
+            window.history.pushState(null, '', hashForPage('maker'));
+            setPage('maker');
+            showToast(t('remixReadyToast'));
+        },
+        [isMakerModeEnabled, language, showToast, t]
+    );
+
     const handleApplyQuestUpdate = useCallback((updatedConfig: QuestConfig) => {
         setDraftQuestForChat(updatedConfig);
     }, []);
@@ -504,6 +517,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
                         />
@@ -531,6 +545,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
                         />
@@ -554,6 +569,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
                         />
@@ -615,6 +631,7 @@ const AppShell: React.FC = () => {
                         onResume={handleResume}
                         onNavigate={handleNavigate}
                         onImportQuest={saveCustom}
+                        onRemixQuest={handleRemixQuest}
                         isMakerModeEnabled={isMakerModeEnabled}
                         onToast={showToast}
                     />

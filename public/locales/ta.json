@@ -713,5 +713,18 @@
     "previewOpenRules": "முழு விதிகளைப் படிக்க",
     "previewOpenAbout": "இந்த குவெஸ்ட் பற்றி",
     "previewBack": "முன்னோட்டத்திற்குத் திரும்பு",
-    "previewStart": "மேசையைத் தொடங்கு"
+    "previewStart": "மேசையைத் தொடங்கு",
+    "makerTemplatesTitle": "டெம்ப்ளேட்டில் தொடங்குங்கள்",
+    "makerTemplatesDesc": "AI இல்லாமல் உடனடியாக செல்லுபடியாகும் வரைவை உருவாக்குங்கள். ஸ்டூடியோவில் ஒவ்வொரு இடத்தையும் அட்டையையும் திருத்தலாம்.",
+    "makerTemplateBlank12Name": "காலியான 12-இடப் பலகை",
+    "makerTemplateBlank12Desc": "நிலையான இடங்களுடன் விரைவாக விளையாடக்கூடிய சிறிய பலகை, திருத்தத் தயார்.",
+    "makerTemplateBlank20Name": "காலியான 20-இடப் பலகை",
+    "makerTemplateBlank20Desc": "நீண்ட வகுப்பறை அமர்வுகளுக்கான முழு வளையப் பலகை, திருத்தத் தயார்.",
+    "makerTemplateEducationalName": "வகுப்பறை தொடக்கம்",
+    "makerTemplateEducationalDesc": "மாதிரி அட்டைகள் மற்றும் கலந்துரையாடல் கேள்விகளுடன் 12-இடக் கற்றல் குவெஸ்ட்.",
+    "makerTemplateSpaces": "{count} இடங்கள்",
+    "makerTemplateStartedToast": "டெம்ப்ளேட் ஸ்டூடியோவில் ஏற்றப்பட்டது",
+    "remixAction": "ரீமிக்ஸ்",
+    "remixAria": "{quest} ஐ ரீமிக்ஸ் செய்",
+    "remixReadyToast": "ரீமிக்ஸ் Quest Maker இல் திறக்கப்பட்டது"
 }

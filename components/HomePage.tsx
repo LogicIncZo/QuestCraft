@@ -28,6 +28,7 @@ interface HomePageProps {
     onImportQuest: (config: QuestConfig) => void;
     onDeleteCustomQuest?: (questName: string) => void;
     onEditCustomQuest?: (config: QuestConfig) => void;
+    onRemixQuest?: (config: QuestConfig) => void;
     isMakerModeEnabled: boolean;
     onToast: (message: string) => void;
 }
@@ -56,6 +57,7 @@ const HomePage: React.FC<HomePageProps> = ({
     onResume,
     onNavigate,
     onImportQuest,
+    onRemixQuest,
     isMakerModeEnabled,
     onToast,
 }) => {
@@ -489,19 +491,36 @@ const HomePage: React.FC<HomePageProps> = ({
                                         </span>
                                     </span>
                                 </button>
-                                <button
-                                    className="quest-preview-btn"
-                                    type="button"
-                                    data-preview-quest={entry.key}
-                                    aria-label={t('previewAria', { quest: view.name })}
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        setPreviewKey(entry.key);
-                                    }}
-                                >
-                                    <Icon name="info" />
-                                    {t('previewAction')}
-                                </button>
+                                <div className="quest-card-actions">
+                                    <button
+                                        className="quest-preview-btn"
+                                        type="button"
+                                        data-preview-quest={entry.key}
+                                        aria-label={t('previewAria', { quest: view.name })}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            setPreviewKey(entry.key);
+                                        }}
+                                    >
+                                        <Icon name="info" />
+                                        {t('previewAction')}
+                                    </button>
+                                    {isMakerModeEnabled && onRemixQuest ? (
+                                        <button
+                                            className="quest-remix-btn"
+                                            type="button"
+                                            data-remix-quest={entry.key}
+                                            aria-label={t('remixAria', { quest: view.name })}
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                onRemixQuest(entry.config);
+                                            }}
+                                        >
+                                            <Icon name="edit" />
+                                            {t('remixAction')}
+                                        </button>
+                                    ) : null}
+                                </div>
                                 </div>
                             ))}
                         </div>

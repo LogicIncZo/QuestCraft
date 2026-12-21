@@ -713,5 +713,18 @@
     "previewOpenRules": "Leer reglas completas",
     "previewOpenAbout": "Acerca de esta misión",
     "previewBack": "Volver a la vista previa",
-    "previewStart": "Iniciar mesa"
+    "previewStart": "Iniciar mesa",
+    "makerTemplatesTitle": "Empieza con una plantilla",
+    "makerTemplatesDesc": "Crea un borrador válido al instante sin usar IA. Puedes editar cada casilla y tarjeta en el estudio.",
+    "makerTemplateBlank12Name": "Tablero en blanco de 12 casillas",
+    "makerTemplateBlank12Desc": "Un tablero compacto de juego rápido con casillas estándar, listo para editar.",
+    "makerTemplateBlank20Name": "Tablero en blanco de 20 casillas",
+    "makerTemplateBlank20Desc": "Un tablero circular completo para sesiones más largas, listo para editar.",
+    "makerTemplateEducationalName": "Inicio de aula",
+    "makerTemplateEducationalDesc": "Una misión de aprendizaje de 12 casillas con mazos de ejemplo y preguntas de conversación.",
+    "makerTemplateSpaces": "{count} casillas",
+    "makerTemplateStartedToast": "Plantilla cargada en el estudio",
+    "remixAction": "Remezclar",
+    "remixAria": "Remezclar {quest}",
+    "remixReadyToast": "Remezcla abierta en Quest Maker"
 }

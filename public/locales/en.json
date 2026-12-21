@@ -713,5 +713,18 @@
     "previewOpenRules": "Read full rules",
     "previewOpenAbout": "About this quest",
     "previewBack": "Back to preview",
-    "previewStart": "Start table"
+    "previewStart": "Start table",
+    "makerTemplatesTitle": "Start from a template",
+    "makerTemplatesDesc": "Build a valid draft instantly without using AI. You can edit every space and card in the studio.",
+    "makerTemplateBlank12Name": "Blank 12-space board",
+    "makerTemplateBlank12Desc": "A compact quick-play board with standard spaces, ready to edit.",
+    "makerTemplateBlank20Name": "Blank 20-space board",
+    "makerTemplateBlank20Desc": "A full ring board for longer classroom sessions, ready to edit.",
+    "makerTemplateEducationalName": "Classroom starter",
+    "makerTemplateEducationalDesc": "A 12-space learning quest with sample decks and discussion prompts.",
+    "makerTemplateSpaces": "{count} spaces",
+    "makerTemplateStartedToast": "Template loaded in the studio",
+    "remixAction": "Remix",
+    "remixAria": "Remix {quest}",
+    "remixReadyToast": "Remix opened in Quest Maker"
 }

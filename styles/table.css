@@ -5354,3 +5354,157 @@ textarea.text-input {
         flex-basis: 100%;
     }
 }
+
+/* Quest Maker templates and shelf remix (issue #106) */
+.template-chooser {
+    margin-bottom: 16px;
+}
+
+.template-chooser h3 {
+    font-size: 16px;
+    margin-bottom: 4px;
+    color: var(--ink-strong);
+}
+
+.template-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.template-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    text-align: left;
+    border-radius: 10px;
+    border: 1px solid var(--paper-line);
+    background: var(--paper-bright);
+    cursor: pointer;
+    min-width: 0;
+    transition:
+        border-color 0.15s ease,
+        transform 0.15s ease;
+}
+
+.template-card:hover {
+    border-color: var(--brass-deep);
+    transform: translateY(-1px);
+}
+
+.template-card:focus-visible {
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.template-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.template-card strong {
+    font-size: 13.5px;
+    color: var(--ink-strong);
+}
+
+.template-spaces {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+}
+
+.template-desc {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-soft);
+}
+
+.quest-card-actions {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+    max-width: calc(100% - 24px);
+}
+
+.quest-card-actions .quest-preview-btn {
+    position: static;
+}
+
+.quest-card-shell .quest-kicker {
+    padding-right: 132px;
+}
+
+.quest-remix-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--paper-line-strong);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.quest-remix-btn:hover {
+    background: var(--paper-bright);
+    border-color: var(--brass-deep);
+}
+
+.quest-remix-btn:focus-visible {
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.quest-remix-btn .icon {
+    width: 13px;
+    height: 13px;
+}
+
+@media (max-width: 700px) {
+    .template-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 420px) {
+    .quest-card-actions {
+        position: static;
+        max-width: none;
+        justify-content: flex-start;
+        padding: 0 14px 12px;
+    }
+
+    .quest-card-shell .quest-kicker {
+        padding-right: 0;
+    }
+
+    .quest-card-shell {
+        flex-direction: column;
+    }
+
+    .quest-card-shell .quest-card {
+        border-radius: 14px 14px 0 0;
+    }
+}
