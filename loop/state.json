@@ -1,7 +1,7 @@
 {
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
-    "branch": "loop/issue-sweep",
+    "branch": "loop/wave-1",
     "gate": [
         "typecheck",
         "lint",
@@ -151,6 +151,57 @@
             "verifiedAt": "2026-12-20T07:55:06.144Z",
             "verifiedHead": "f18a0e7",
             "verifiedDirty": true
+        },
+        {
+            "id": 18,
+            "title": "Settings, Quest Maker and docs chrome are English-only",
+            "kind": "enhancement",
+            "status": "done",
+            "acceptance": "Settings, Quest Maker shell and docs chrome translate for en/es/hi/ta; language switch tests cover each screen.",
+            "tests": [],
+            "verifiedAt": "2026-12-21T17:49:04.696Z",
+            "verifiedHead": "f3c5c2e",
+            "verifiedDirty": true
+        },
+        {
+            "id": 19,
+            "title": "Maker spaces cannot be reordered and share actions are buried in Advanced JSON",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "Board spaces can be reordered via keyboard/drag controls and Playtest & share exposes copy/download JSON actions; tests cover both.",
+            "tests": []
+        },
+        {
+            "id": 20,
+            "title": "Only one saved game slot exists and finished games leave no history",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "Players can keep and resume multiple saved games per quest and see recent finished games; migration from the single-slot save is tested.",
+            "tests": []
+        },
+        {
+            "id": 21,
+            "title": "Quest shelf has search only with no discovery metadata or filters",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "Quests expose difficulty/category/tags/player-count metadata and the library can filter by them; tests cover filtering and metadata normalization.",
+            "tests": []
+        },
+        {
+            "id": 22,
+            "title": "No first-run onboarding or contextual help for new players",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "First visit offers an onboarding flow for language and AI provider, can be dismissed/skipped, and is not shown again; tests cover both paths.",
+            "tests": []
+        },
+        {
+            "id": 23,
+            "title": "Large local data lives only in localStorage with no IndexedDB migration",
+            "kind": "enhancement",
+            "status": "pending",
+            "acceptance": "A storage adapter mirrors large records to IndexedDB with localStorage fallback and one-time migration; contract tests cover both environments.",
+            "tests": []
         }
     ]
 }

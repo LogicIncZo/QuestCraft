@@ -4,13 +4,23 @@ import DocContent, { Heading } from './DocContent';
 import { useTranslation } from '../services/i18n';
 
 const DOC_KICKERS: Record<string, string> = {
-    introduction: 'Introduction',
-    beta: 'Beta',
-    'quest-schema': 'Reference',
-    'maker-guide': 'Guide',
-    architecture: 'Reference',
-    privacy: 'Trust',
-    'model-evals': 'Reference',
+    introduction: 'docsKickerIntroduction',
+    beta: 'docsKickerBeta',
+    'quest-schema': 'docsKickerReference',
+    'maker-guide': 'docsKickerGuide',
+    architecture: 'docsKickerReference',
+    privacy: 'docsKickerTrust',
+    'model-evals': 'docsKickerReference',
+};
+
+const DOC_TITLE_KEYS: Record<string, string> = {
+    introduction: 'docTitleIntroduction',
+    beta: 'docTitleBeta',
+    'quest-schema': 'docTitleQuestSchema',
+    'maker-guide': 'docTitleMakerGuide',
+    architecture: 'docTitleArchitecture',
+    privacy: 'docTitlePrivacy',
+    'model-evals': 'docTitleModelEvals',
 };
 
 const prefersReducedMotion = (): boolean =>
@@ -83,7 +93,7 @@ const DocsPage: React.FC = () => {
         <div className="docs-layout">
             <div className="docs-nav">
                 <div className="docs-nav-head">{t('docs')}</div>
-                <nav aria-label="Documentation">
+                <nav aria-label={t('docsNavAria')}>
                     {DOC_LINKS.map((link) => (
                         <button
                             key={link.id}
@@ -92,7 +102,7 @@ const DocsPage: React.FC = () => {
                             aria-current={activeDocId === link.id ? 'page' : undefined}
                             onClick={() => handleDocLinkClick(link.id)}
                         >
-                            {link.title}
+                            {t(DOC_TITLE_KEYS[link.id] || link.title)}
                         </button>
                     ))}
                 </nav>
@@ -103,15 +113,17 @@ const DocsPage: React.FC = () => {
                     <div className="paper-band accent-brass" />
                     <DocContent
                         docId={activeDocId}
-                        kicker={DOC_KICKERS[activeDocId]}
+                        kicker={t(DOC_KICKERS[activeDocId] || 'docs')}
+                        loadingLabel={t('docsLoading')}
+                        errorLabel={t('docsLoadError')}
                         onHeadingsExtracted={handleHeadings}
                     />
                 </article>
             </div>
 
             {tocHeadings.length > 0 && (
-                <nav className="docs-toc" aria-label="On this page">
-                    <div className="toc-head">On this page</div>
+                <nav className="docs-toc" aria-label={t('docsTocAria')}>
+                    <div className="toc-head">{t('docsTocHead')}</div>
                     {tocHeadings.map((heading) => (
                         <a
                             key={heading.id}
