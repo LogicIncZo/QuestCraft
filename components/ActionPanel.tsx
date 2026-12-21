@@ -14,8 +14,9 @@ import {
     initials,
 } from '../utils/table';
 import { playerScore } from '../utils/tableGame';
-import { resourceDisplayName } from '../utils/questView';
+import { buildQuestView, resourceDisplayName } from '../utils/questView';
 import { Icon } from './Icon';
+import GameRecap from './GameRecap';
 import { useTranslation } from '../services/i18n';
 
 interface ActionPanelProps {
@@ -168,6 +169,7 @@ const GameOverCard: React.FC<{
     const winner = data.players[winnerIdx] || data.players[data.current];
     if (!winner) return null;
     const questName = getLocalizedString(quest.name, language);
+    const view = buildQuestView(quest, language, data.questKey || '');
     return (
         <CardFrame band="accent-brass">
             <p className="card-kicker">{t('gameOverKicker')}</p>
@@ -215,6 +217,15 @@ const GameOverCard: React.FC<{
                     );
                 })}
             </ol>
+            <GameRecap
+                turns={data.turn}
+                history={data.history}
+                winnerName={winner.name}
+                questName={questName}
+                category={view.category}
+                language={language}
+                questConfig={quest}
+            />
             <div className="card-actions">
                 <button
                     className="btn btn-primary btn-wide"

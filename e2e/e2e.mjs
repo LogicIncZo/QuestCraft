@@ -520,6 +520,140 @@ if (sessionShown) {
     }
 }
 
+console.log('[4b] End-of-game learning recap');
+reloadHomeClean();
+evalJs(`(async () => {
+    const quest = await fetch('/quests/paws-&-progress_-city-strays-quest.json').then((r) => r.json());
+    const resources = {};
+    for (const r of quest.resources) {
+        const name = (r.name && r.name.en ? r.name.en : String(r.name || 'resource')).trim().toLowerCase();
+        resources[name] = Number(r.initialValue) || 0;
+    }
+    const firstKey = Object.keys(resources)[0] || 'score';
+    const players = [
+        {
+            id: 0,
+            name: 'Asha',
+            isAI: false,
+            position: 19,
+            resources: { ...resources },
+            color: '',
+            inJail: false,
+            jailTurns: 0,
+            isBankrupt: false,
+            out: false
+        },
+        {
+            id: 1,
+            name: 'Ravi',
+            isAI: false,
+            position: 0,
+            resources: Object.fromEntries(Object.keys(resources).map((k) => [k, 0])),
+            color: '',
+            inJail: false,
+            jailTurns: 0,
+            isBankrupt: true,
+            out: true
+        }
+    ];
+    const table = {
+        questConfig: quest,
+        questKey: '/quests/paws-&-progress_-city-strays-quest.json',
+        players,
+        current: 0,
+        turn: 3,
+        phase: 'roll',
+        dice: [1, 1],
+        lastRoll: null,
+        card: null,
+        scenarioCursor: {},
+        chanceCursor: 0,
+        chestCursor: 0,
+        flash: null,
+        winner: null,
+        history: [
+            {
+                turn: 1,
+                playerId: 0,
+                playerName: 'Asha',
+                locIndex: 17,
+                space: 'Community Action',
+                kind: 'scenario',
+                title: 'Community Action',
+                choice: 'Buy spare parts',
+                outcome: 'The stall rewards your choice.',
+                deltas: [{ name: firstKey, value: 10, next: resources[firstKey] + 10 }]
+            },
+            {
+                turn: 2,
+                playerId: 1,
+                playerName: 'Ravi',
+                locIndex: 4,
+                space: 'Bureaucracy Blight',
+                kind: 'fee',
+                title: 'Bureaucracy Blight',
+                outcome: 'A fee was deducted.',
+                deltas: [{ name: firstKey, value: -5, next: 0 }]
+            }
+        ]
+    };
+    const state = {
+        players: [],
+        currentPlayerIndex: 0,
+        gamePhase: 'TURN_START',
+        diceResult: null,
+        activeScenario: null,
+        activeChoiceOutcome: null,
+        activeCard: null,
+        activeLocation: null,
+        table,
+        questKey: table.questKey
+    };
+    localStorage.setItem(
+        'questcraft-game-saves',
+        JSON.stringify({
+            schemaVersion: 1,
+            data: [{ questKey: table.questKey, updatedAt: Date.now(), state }]
+        })
+    );
+    return 'seeded';
+})()`);
+ab(['eval', 'location.reload()']);
+ab(['wait', 1800]);
+waitForSelector('.session-card', 4000);
+clickSelector('.session-card button');
+waitForSelector('.board', 6000);
+evalJs(
+    '(() => { const seq = [0.05, 0.25]; let i = 0; Math.random = () => seq[i++ % seq.length]; return "seeded"; })()'
+);
+ab(['click', '#rollBtn']);
+const recapShown = waitForSelector('.game-recap', 6000);
+const recapText = evalJs('document.querySelector(".game-recap")?.innerText || ""');
+assert(
+    'finishing a game shows the learning recap with winner, turns, timeline and prompts',
+    recapShown &&
+        /Learning recap/.test(recapText) &&
+        /Winner: Asha/.test(recapText) &&
+        /Turns played/.test(recapText) &&
+        /Decision timeline/.test(recapText) &&
+        /Buy spare parts/.test(recapText) &&
+        /Discuss together/.test(recapText),
+    recapText.slice(0, 220)
+);
+const overActions = JSON.parse(
+    evalJs(
+        `JSON.stringify([...document.querySelectorAll('.card-actions button')].map((b) => b.textContent.trim()))`
+    )
+);
+assert(
+    'game-over recap keeps Play again and Back to the shelf actions',
+    overActions.some((label) => /Play again/i.test(label)) &&
+        overActions.some((label) => /Back to the shelf/i.test(label)),
+    JSON.stringify(overActions)
+);
+clickSelector('[data-action="shelf"]');
+ab(['wait', 500]);
+
 // -- 5. AI drawer ------------------------------------------------------------
 console.log('[5] AI drawer');
 const aiClicked = evalJs(

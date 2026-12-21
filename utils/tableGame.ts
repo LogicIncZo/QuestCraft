@@ -8,8 +8,9 @@ import type {
     TableDelta,
     TableGameData,
     TablePlayer,
+    TableTurnRecord,
 } from '../types';
-import { BoardLocationType } from '../types';
+import { BoardLocationType, MAX_TURN_HISTORY } from '../types';
 import { getLocalizedString } from './localization';
 import { findResourceForChange, resourceKey } from './questView';
 import { SPACE_META } from './table';
@@ -78,7 +79,74 @@ export const createTableGame = (
         chestCursor: 0,
         flash: null,
         winner: null,
+        history: [],
     };
+};
+
+export const appendTurnRecord = (
+    data: TableGameData,
+    record: TableTurnRecord
+): TableTurnRecord[] => {
+    const history = Array.isArray(data.history) ? data.history : [];
+    history.push(record);
+    data.history = history.slice(-MAX_TURN_HISTORY);
+    return data.history;
+};
+
+/** Records the resolved outcome of the active card on the compact turn history. */
+export const recordCardOutcome = (
+    data: TableGameData,
+    card: TableCard,
+    overrides: Partial<TableTurnRecord> = {}
+): TableTurnRecord | null => {
+    const player = data.players[data.current];
+    if (!player) return null;
+    const locIndex = overrides.locIndex ?? card.locIndex;
+    const loc =
+        locIndex != null && locIndex >= 0
+            ? data.questConfig.board.locations[locIndex]
+            : undefined;
+    const record: TableTurnRecord = {
+        turn: data.turn,
+        playerId: player.id,
+        playerName: player.name,
+        locIndex,
+        space: loc ? getLocalizedString(loc.name, 'en') : undefined,
+        kind: card.kind,
+        title: card.title,
+        choice: card.chosenText,
+        outcome: card.outcomeText || card.story || '',
+        deltas: (card.deltas || []).map((delta) => ({ ...delta })),
+        ...overrides,
+    };
+    appendTurnRecord(data, record);
+    return record;
+};
+
+export interface RecapHighlights {
+    moments: TableTurnRecord[];
+    largestGain: { record: TableTurnRecord; delta: TableDelta } | null;
+    largestLoss: { record: TableTurnRecord; delta: TableDelta } | null;
+}
+
+/** Summarises a turn history for the debrief without mutating it. */
+export const summarizeTurnHistory = (
+    history: TableTurnRecord[] | undefined
+): RecapHighlights => {
+    const moments = Array.isArray(history) ? history : [];
+    let largestGain: RecapHighlights['largestGain'] = null;
+    let largestLoss: RecapHighlights['largestLoss'] = null;
+    for (const record of moments) {
+        for (const delta of record.deltas || []) {
+            const value = Number(delta.value) || 0;
+            if (value > 0 && (!largestGain || value > largestGain.delta.value)) {
+                largestGain = { record, delta };
+            } else if (value < 0 && (!largestLoss || value < largestLoss.delta.value)) {
+                largestLoss = { record, delta };
+            }
+        }
+    }
+    return { moments, largestGain, largestLoss };
 };
 
 export const normalizeTableGame = (input: TableGameData): TableGameData => {
@@ -104,6 +172,45 @@ export const normalizeTableGame = (input: TableGameData): TableGameData => {
     data.scenarioCursor = data.scenarioCursor || {};
     data.chanceCursor = Number(data.chanceCursor) || 0;
     data.chestCursor = Number(data.chestCursor) || 0;
+    const rawHistory = Array.isArray(data.history) ? data.history : [];
+    data.history = rawHistory
+        .filter(
+            (entry): entry is TableTurnRecord =>
+                !!entry &&
+                typeof entry === 'object' &&
+                typeof entry.playerName === 'string' &&
+                typeof entry.title === 'string' &&
+                Number.isFinite(Number(entry.turn))
+        )
+        .map((entry) => ({
+            turn: Number(entry.turn) || 1,
+            playerId: Number.isFinite(Number(entry.playerId)) ? Number(entry.playerId) : 0,
+            playerName: entry.playerName,
+            locIndex: Number.isFinite(Number(entry.locIndex))
+                ? Number(entry.locIndex)
+                : undefined,
+            space: typeof entry.space === 'string' ? entry.space : undefined,
+            kind: entry.kind || 'info',
+            title: entry.title,
+            choice: typeof entry.choice === 'string' ? entry.choice : undefined,
+            outcome: typeof entry.outcome === 'string' ? entry.outcome : undefined,
+            deltas: Array.isArray(entry.deltas)
+                ? entry.deltas
+                      .filter(
+                          (delta) =>
+                              delta &&
+                              typeof delta === 'object' &&
+                              typeof delta.name === 'string' &&
+                              Number.isFinite(Number(delta.value))
+                      )
+                      .map((delta) => ({
+                          name: delta.name,
+                          value: Number(delta.value) || 0,
+                          next: Number(delta.next) || 0,
+                      }))
+                : [],
+        }))
+        .slice(-MAX_TURN_HISTORY);
     data.dice =
         Array.isArray(data.dice) && data.dice.length === 2 ? data.dice : ([1, 1] as [number, number]);
     data.flash = null;
@@ -509,15 +616,19 @@ export const makeCardForSpace = (
     const locName = getLocalizedString(loc.name, language);
     const locDesc = getLocalizedString(loc.description, language);
     const player = data.players[data.current];
+    let card: TableCard | null = null;
     switch (loc.type) {
         case BoardLocationType.CHANCE:
-            return makeDeckCard(config, language, data, 'chance', locIndex);
+            card = makeDeckCard(config, language, data, 'chance', locIndex);
+            break;
         case BoardLocationType.COMMUNITY_CHEST:
-            return makeDeckCard(config, language, data, 'chest', locIndex);
+            card = makeDeckCard(config, language, data, 'chest', locIndex);
+            break;
         case BoardLocationType.TAX:
-            return makeFeeCard(config, language, data, locIndex);
+            card = makeFeeCard(config, language, data, locIndex);
+            break;
         case BoardLocationType.FREE_PARKING:
-            return {
+            card = {
                 kind: 'rest',
                 stage: 'outcome',
                 kicker: `Rest space · ${locName}`,
@@ -531,8 +642,9 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas: [],
             };
+            break;
         case BoardLocationType.JAIL:
-            return {
+            card = {
                 kind: 'info',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
@@ -543,6 +655,7 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas: [],
             };
+            break;
         case BoardLocationType.GO_TO_JAIL: {
             const jailIdx =
                 config.board.jailPosition != null && config.board.jailPosition >= 0
@@ -557,7 +670,7 @@ export const makeCardForSpace = (
             const jailName = config.board.locations[movedTo]
                 ? getLocalizedString(config.board.locations[movedTo].name, language)
                 : 'Jail';
-            return {
+            card = {
                 kind: 'jail',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
@@ -568,10 +681,11 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas: [],
             };
+            break;
         }
         case BoardLocationType.START: {
             const deltas = grantStartBonus(config, data);
-            return {
+            card = {
                 kind: 'rest',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
@@ -582,10 +696,13 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas,
             };
+            break;
         }
         default:
             return null;
     }
+    if (card) recordCardOutcome(data, card);
+    return card;
 };
 
 export const START_BONUS_FRACTION = 0.1;
@@ -645,7 +762,7 @@ export const resolveJailTurn = (
     const jailName = jailLoc ? getLocalizedString(jailLoc.name, language) : 'Jail';
     const jailDesc = jailLoc ? getLocalizedString(jailLoc.description, language) : '';
     player.jailTurns += 1;
-    return {
+    const card: TableCard = {
         kind: 'jail',
         stage: 'outcome',
         kicker: `Jail · ${jailName}`,
@@ -656,6 +773,8 @@ export const resolveJailTurn = (
         locIndex,
         deltas: [],
     };
+    recordCardOutcome(data, card);
+    return card;
 };
 
 export const chooseScenarioOption = (
@@ -672,6 +791,7 @@ export const chooseScenarioOption = (
     card.chosenText = choice.text;
     card.outcomeText = choice.explanation;
     card.deltas = applyChanges(config, data, choice.changes || []);
+    recordCardOutcome(data, card);
     checkGameOver(data);
     return true;
 };

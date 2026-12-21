@@ -1,7 +1,9 @@
-import type { GameState, LocalizedString } from '../types';
+import type { GameState, LocalizedString, TableTurnRecord } from '../types';
+import { MAX_TURN_HISTORY } from '../types';
 import { logger } from './logger';
 import { safeGetItem, safeRemoveItem, setVersionedItem, getVersionedItem } from './storageService';
 import { mirrorToIndexedDb, removeLargeRecord } from './persistenceAdapter';
+import { categoryForQuest } from '../utils/table';
 
 const GAME_STATE_KEY = 'questcraft-game-state';
 const GAME_SAVES_KEY = 'questcraft-game-saves';
@@ -22,7 +24,78 @@ export interface FinishedGameRecord {
     players: number;
     turns: number;
     completedAt: number;
+    /** Compact per-turn recap, absent on records saved before issue #102. */
+    history?: TableTurnRecord[];
+    /** Optional localized quest category used to derive debrief prompts. */
+    category?: LocalizedString;
 }
+
+const normalizeHistoryEntry = (entry: unknown): TableTurnRecord | null => {
+    if (!entry || typeof entry !== 'object') return null;
+    const raw = entry as Record<string, unknown>;
+    if (typeof raw.playerName !== 'string' || typeof raw.title !== 'string') return null;
+    return {
+        turn: Number(raw.turn) || 1,
+        playerId: Number(raw.playerId) || 0,
+        playerName: raw.playerName,
+        locIndex: Number.isFinite(Number(raw.locIndex)) ? Number(raw.locIndex) : undefined,
+        space: typeof raw.space === 'string' ? raw.space : undefined,
+        kind: (raw.kind as TableTurnRecord['kind']) || 'info',
+        title: raw.title,
+        choice: typeof raw.choice === 'string' ? raw.choice : undefined,
+        outcome: typeof raw.outcome === 'string' ? raw.outcome : undefined,
+        deltas: Array.isArray(raw.deltas)
+            ? raw.deltas
+                  .filter(
+                      (delta): delta is Record<string, unknown> =>
+                          !!delta && typeof delta === 'object'
+                  )
+                  .filter(
+                      (delta) =>
+                          typeof delta.name === 'string' && Number.isFinite(Number(delta.value))
+                  )
+                  .map((delta) => ({
+                      name: String(delta.name),
+                      value: Number(delta.value) || 0,
+                      next: Number(delta.next) || 0,
+                  }))
+            : [],
+    };
+};
+
+const normalizeHistoryRecord = (entry: unknown): FinishedGameRecord | null => {
+    if (!entry || typeof entry !== 'object') return null;
+    const raw = entry as Record<string, unknown>;
+    const questKey = typeof raw.questKey === 'string' && raw.questKey ? raw.questKey : 'default';
+    const completedAt = Number(raw.completedAt) || 0;
+    const turns = Number(raw.turns) || 0;
+    const questName =
+        raw.questName && typeof raw.questName === 'object'
+            ? (raw.questName as LocalizedString)
+            : { en: questKey };
+    const history = Array.isArray(raw.history)
+        ? raw.history
+              .map(normalizeHistoryEntry)
+              .filter((record): record is TableTurnRecord => record !== null)
+              .slice(-MAX_TURN_HISTORY)
+        : undefined;
+    return {
+        id:
+            typeof raw.id === 'string' && raw.id
+                ? raw.id
+                : `${questKey}:${completedAt}:${turns}`,
+        questKey,
+        questName,
+        winnerName: typeof raw.winnerName === 'string' ? raw.winnerName : '',
+        players: Number(raw.players) || 0,
+        turns,
+        completedAt,
+        ...(history && history.length ? { history } : {}),
+        ...(raw.category && typeof raw.category === 'object'
+            ? { category: raw.category as LocalizedString }
+            : {}),
+    };
+};
 
 const stateKey = (state: GameState): string => state.questKey || state.table?.questKey || 'default';
 
@@ -48,9 +121,10 @@ const writeHistory = (history: FinishedGameRecord[]): boolean => {
 
 const readHistory = (): FinishedGameRecord[] => {
     const stored = getVersionedItem<FinishedGameRecord[]>(localStorage, GAME_HISTORY_KEY);
-    return Array.isArray(stored)
-        ? stored.filter((entry) => entry && typeof entry === 'object')
-        : [];
+    if (!Array.isArray(stored)) return [];
+    return stored
+        .map(normalizeHistoryRecord)
+        .filter((entry): entry is FinishedGameRecord => entry !== null);
 };
 
 const syncLegacy = (saves: SavedGameRecord[]): void => {
@@ -153,6 +227,13 @@ export const gameStateService = {
         const winnerName =
             table?.players?.[winnerIndex]?.name || state.players?.[winnerIndex]?.name || '';
         const questName: LocalizedString = table?.questConfig?.name || { en: key };
+        const config = table?.questConfig;
+        const category: LocalizedString | undefined = config
+            ? config.metadata?.category || { en: categoryForQuest(config) }
+            : undefined;
+        const tableHistory = Array.isArray(table?.history)
+            ? (table.history as TableTurnRecord[]).slice(-MAX_TURN_HISTORY)
+            : [];
         const history = readHistory();
         const completedAt = Date.now();
         const record: FinishedGameRecord = {
@@ -163,6 +244,8 @@ export const gameStateService = {
             players,
             turns: table?.turn || 0,
             completedAt,
+            ...(tableHistory.length ? { history: tableHistory } : {}),
+            ...(category ? { category } : {}),
         };
         writeHistory([record, ...history].slice(0, MAX_HISTORY));
         logger.info(`[GameState] Recorded finished game for "${key}".`);

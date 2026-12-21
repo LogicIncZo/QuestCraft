@@ -11,6 +11,7 @@ import { buildQuestView } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
 import { Icon } from './Icon';
 import ImportQuestModal from './ImportQuestModal';
+import GameRecap from './GameRecap';
 import type { FinishedGameRecord, SavedGameRecord } from '../services/gameStateService';
 import { toGameState } from '../utils/tableGame';
 
@@ -64,6 +65,7 @@ const HomePage: React.FC<HomePageProps> = ({
     const [playersFilter, setPlayersFilter] = useState('');
     const [tagFilter, setTagFilter] = useState('');
     const [importOpen, setImportOpen] = useState(false);
+    const [expandedRecentId, setExpandedRecentId] = useState<string | null>(null);
 
     const entries = useMemo<QuestEntry[]>(() => {
         const defaults: QuestEntry[] = defaultQuests.map((quest) => ({
@@ -222,22 +224,58 @@ const HomePage: React.FC<HomePageProps> = ({
         <section className="recent-games" aria-labelledby="recent-games-title">
             <h2 id="recent-games-title">{t('recentGamesTitle')}</h2>
             <ul className="recent-games-list" aria-label={t('recentGamesAria')}>
-                {recentGames.map((game) => (
-                    <li className="recent-game paper" key={game.id}>
-                        <span className="recent-game-quest">
-                            {getLocalizedString(game.questName, language as LanguageCode)}
-                        </span>
-                        <span className="recent-game-meta">
-                            {game.winnerName
-                                ? t('recentGameMeta', {
-                                      winner: game.winnerName,
-                                      players: game.players,
-                                      turns: game.turns,
-                                  })
-                                : t('recentGameUnknownWinner')}
-                        </span>
-                    </li>
-                ))}
+                {recentGames.map((game, index) => {
+                    const expanded = expandedRecentId === game.id;
+                    const recapId = `recent-recap-${index}`;
+                    const gameQuestName = getLocalizedString(
+                        game.questName,
+                        language as LanguageCode
+                    );
+                    const gameCategory = game.category
+                        ? getLocalizedString(game.category, language as LanguageCode)
+                        : '';
+                    return (
+                        <li className="recent-game paper" key={game.id}>
+                            <div className="recent-game-row">
+                                <span className="recent-game-quest">{gameQuestName}</span>
+                                <span className="recent-game-meta">
+                                    {game.winnerName
+                                        ? t('recentGameMeta', {
+                                              winner: game.winnerName,
+                                              players: game.players,
+                                              turns: game.turns,
+                                          })
+                                        : t('recentGameUnknownWinner')}
+                                </span>
+                                <button
+                                    className="btn btn-secondary btn-sm recent-recap-toggle"
+                                    type="button"
+                                    aria-expanded={expanded}
+                                    aria-controls={recapId}
+                                    data-action="recent-recap"
+                                    onClick={() =>
+                                        setExpandedRecentId(expanded ? null : game.id)
+                                    }
+                                >
+                                    {expanded ? t('recapHideDetail') : t('recapShowDetail')}
+                                </button>
+                            </div>
+                            {expanded ? (
+                                <div className="recent-recap" id={recapId}>
+                                    <GameRecap
+                                        turns={game.turns}
+                                        history={game.history}
+                                        winnerName={game.winnerName}
+                                        questName={gameQuestName}
+                                        category={gameCategory}
+                                        language={language as LanguageCode}
+                                        limit={6}
+                                    />
+                                </div>
+                            ) : null}
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     ) : null;

@@ -1,7 +1,7 @@
 {
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
-    "branch": "loop/wave-1",
+    "branch": "loop/wave-2",
     "gate": [
         "typecheck",
         "lint",
@@ -217,6 +217,153 @@
             "verifiedAt": "2026-12-21T18:39:53.999Z",
             "verifiedHead": "fb3374b",
             "verifiedDirty": true
+        },
+        {
+            "id": 102,
+            "title": "Add an end-of-game learning recap with turn history and discussion prompts",
+            "kind": "feature",
+            "status": "done",
+            "acceptance": "Compact per-turn history capped on table state; game-over and recent history recap with winner, turns, decision timeline, highlights, and localized discussion prompts; older saves normalize safely.",
+            "tests": [],
+            "verifiedAt": "2026-12-21T19:53:08.390Z",
+            "verifiedHead": "928e1de",
+            "verifiedDirty": true
+        },
+        {
+            "id": 103,
+            "title": "Add contextual in-game help and first-turn coach marks",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Non-blocking first-turn coach marks persisted and resettable; accessible help panel explaining dice/resources/jail/scenario choices/phases.",
+            "tests": []
+        },
+        {
+            "id": 104,
+            "title": "Add quick rematch and saved table presets for seat names",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Rematch same quest/seats/mode; last-used seat prefill/reset per quest; versioned saved table presets CRUD.",
+            "tests": []
+        },
+        {
+            "id": 105,
+            "title": "Add a quest preview dialog from the shelf before entering setup",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Focus-trapped preview dialog with description, metadata, resources, rules links, start/close, responsive at 320px.",
+            "tests": []
+        },
+        {
+            "id": 106,
+            "title": "Add quest templates and a remix-from-shelf flow in Quest Maker",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "At least two AI-free templates; deep-copied remix with localized suffix opening studio.",
+            "tests": []
+        },
+        {
+            "id": 107,
+            "title": "Add individual add/remove board space controls with size guardrails",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Add-one/remove-space controls; ring/track size guards; scenario cleanup; accessible labels.",
+            "tests": []
+        },
+        {
+            "id": 108,
+            "title": "Complete resource and deck-card editors in Quest Maker",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Resource CRUD and card CRUD with delta editing, duplicate/unknown reference guards, cleanup.",
+            "tests": []
+        },
+        {
+            "id": 109,
+            "title": "Add preflight validation and health check before playtest or share",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Pure validation blocking/warnings; Preflight panel; block Playtest/Copy/Download on errors.",
+            "tests": []
+        },
+        {
+            "id": 110,
+            "title": "Autosave Quest Maker drafts and restore or discard them after reload",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Versioned debounced draft autosave/restore notice; discard/new brief; clear on save; malformed ignored; reset cleanup.",
+            "tests": []
+        },
+        {
+            "id": 111,
+            "title": "Add a facilitator guide and per-quest debrief prompts",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Optional localized learning objectives/debrief prompts; facilitator doc page; debrief in game over/About.",
+            "tests": []
+        },
+        {
+            "id": 112,
+            "title": "Add a local progress dashboard from finished-game history",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Aggregate completions, recent results, turns/time; settings Progress dashboard; clear history.",
+            "tests": []
+        },
+        {
+            "id": 113,
+            "title": "Localize in-app documentation content for Spanish, Hindi, and Tamil",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Localized docs asset layout with English fallback; translated core docs; tests.",
+            "tests": []
+        },
+        {
+            "id": 114,
+            "title": "Add session report export and a print-friendly recap",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Export Markdown/CSV and Print recap with sanitized fields and print CSS.",
+            "tests": []
+        },
+        {
+            "id": 115,
+            "title": "Add classroom quest pack import and export",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Versioned quest pack JSON export/import with validation, duplicate handling, summary.",
+            "tests": []
+        },
+        {
+            "id": 116,
+            "title": "Make QuestCraft installable with an offline app shell (PWA)",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Manifest + production service worker precache/runtime cache, versioned cleanup, offline E2E.",
+            "tests": []
+        },
+        {
+            "id": 117,
+            "title": "Add accessibility audit, live game announcements, and axe checks",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Live announcements, keyboard/focus checks, axe suite, contrast notes.",
+            "tests": []
+        },
+        {
+            "id": 118,
+            "title": "Add local data backup and restore across devices",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Versioned JSON backup excluding secrets; validated merge/replace restore with summary and failure safety.",
+            "tests": []
+        },
+        {
+            "id": 119,
+            "title": "Add performance budgets and CI checks for bundle size and load time",
+            "kind": "feature",
+            "status": "pending",
+            "acceptance": "Asset budget script in CI; chunk splitting/fonts optimization; performance docs.",
+            "tests": []
         }
     ]
 }

@@ -205,6 +205,22 @@ export interface TableDelta {
     next: number;
 }
 
+/** Compact per-turn outcome kept on the table for the end-of-game recap. */
+export interface TableTurnRecord {
+    turn: number;
+    playerId: number;
+    playerName: string;
+    locIndex?: number;
+    space?: string;
+    kind: TableCardKind;
+    title: string;
+    choice?: string;
+    outcome?: string;
+    deltas: TableDelta[];
+}
+
+export const MAX_TURN_HISTORY = 40;
+
 export type TableCardKind =
     'scenario' | 'chance' | 'chest' | 'fee' | 'rest' | 'info' | 'jail' | 'over';
 
@@ -240,6 +256,8 @@ export interface TableGameData {
     chestCursor: number;
     flash: { player: number; dirs: Record<string, 'up' | 'down' | 'flat'> } | null;
     winner: number | null;
+    /** Compact per-turn history, oldest first, capped at MAX_TURN_HISTORY. */
+    history?: TableTurnRecord[];
 }
 
 export interface GameState {

@@ -4656,3 +4656,198 @@ textarea.text-input {
         right: 12px;
     }
 }
+
+/* End-of-game learning recap (issue #102) */
+.recent-game-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.recent-game-row .recent-game-quest {
+    min-width: 0;
+}
+
+.recent-game-row .recent-recap-toggle {
+    margin-left: auto;
+}
+
+.recent-recap {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.game-recap {
+    margin: 4px 0 16px;
+    padding: 14px;
+    border-radius: 10px;
+    background: rgba(35, 48, 42, 0.045);
+    border: 1px solid var(--paper-line);
+    min-width: 0;
+}
+
+.recap-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+.recap-head h3 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 1.15;
+    color: var(--ink-strong);
+}
+
+.recap-winner {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+}
+
+.recap-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.recap-stats div {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+}
+
+.recap-stats dt {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.recap-stats dd {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+
+.recap-block {
+    margin-top: 12px;
+}
+
+.recap-block h4 {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+}
+
+.recap-more,
+.recap-empty {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-soft);
+    margin: 0 0 8px;
+}
+
+.recap-timeline {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.recap-timeline li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--paper-bright);
+    border: 1px solid var(--paper-line);
+    min-width: 0;
+}
+
+.recap-turn {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--brass-ink);
+    background: rgba(201, 150, 46, 0.16);
+    border-radius: 5px;
+    padding: 2px 5px;
+    white-space: nowrap;
+}
+
+.recap-moment-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.recap-moment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+}
+
+.recap-moment-head strong {
+    color: var(--ink-strong);
+}
+
+.recap-space {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+}
+
+.recap-decision {
+    overflow-wrap: anywhere;
+}
+
+.recap-deltas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+}
+
+.recap-highlights ul,
+.recap-prompts ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 5px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #36443d;
+}
+
+@media (max-width: 480px) {
+    .game-recap {
+        padding: 11px;
+    }
+
+    .recap-head h3 {
+        font-size: 18px;
+    }
+}
