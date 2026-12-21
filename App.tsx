@@ -13,6 +13,8 @@ import {
 import { testConnection } from './services/aiService';
 import { gameStateService } from './services/gameStateService';
 import type { SavedGameRecord } from './services/gameStateService';
+import { onboardingService, ONBOARDING_REPLAY_EVENT } from './services/onboardingService';
+import OnboardingModal from './components/OnboardingModal';
 import { DEFAULT_QUEST_PATHS } from './constants';
 import HomePage from './components/HomePage';
 import SetupScreen from './components/SetupScreen';
@@ -77,6 +79,7 @@ const AppShell: React.FC = () => {
         null
     );
     const [gameData, setGameData] = useState<TableGameData | null>(null);
+    const [onboardingOpen, setOnboardingOpen] = useState(() => !onboardingService.isComplete());
     const [savedGames, setSavedGames] = useState<SavedGameRecord[]>([]);
     const [recentGames, setRecentGames] = useState(() => gameStateService.listHistory());
     const savedGame = savedGames[0]?.state.table ?? null;
@@ -177,8 +180,10 @@ const AppShell: React.FC = () => {
         const handleSettingsUpdate = () => setAiSettings(settingsService.getAiSettings());
         const handleConnectivityUpdate = () => setAiConnected(aiConnectivityService.isConnected());
 
+        const handleOnboardingReplay = () => setOnboardingOpen(true);
         window.addEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
         window.addEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
+        window.addEventListener(ONBOARDING_REPLAY_EVENT, handleOnboardingReplay);
         const handleHashChange = () => {
             const p = pageFromHash();
             if (!p) return;
@@ -190,6 +195,7 @@ const AppShell: React.FC = () => {
         return () => {
             window.removeEventListener(SETTINGS_UPDATED_EVENT, handleSettingsUpdate);
             window.removeEventListener(CONNECTIVITY_UPDATED_EVENT, handleConnectivityUpdate);
+            window.removeEventListener(ONBOARDING_REPLAY_EVENT, handleOnboardingReplay);
             window.removeEventListener('hashchange', handleHashChange);
         };
     }, []);
@@ -209,6 +215,11 @@ const AppShell: React.FC = () => {
         }
         return () => clearInterval(timerId);
     }, [page]);
+
+    const finishOnboarding = useCallback(() => {
+        onboardingService.complete();
+        setOnboardingOpen(false);
+    }, []);
 
     const clearGameSession = useCallback((questKey?: string) => {
         if (questKey) {
@@ -769,6 +780,12 @@ const AppShell: React.FC = () => {
                     onClose={() => setInfoDialog(null)}
                 />
             )}
+
+            <OnboardingModal
+                open={onboardingOpen}
+                onFinish={finishOnboarding}
+                onSkip={finishOnboarding}
+            />
 
             <div className="toast" id="toast" role="status" aria-live="polite" hidden={!toast}>
                 {toast || ''}

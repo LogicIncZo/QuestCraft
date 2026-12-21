@@ -200,9 +200,12 @@
             "id": 22,
             "title": "No first-run onboarding or contextual help for new players",
             "kind": "enhancement",
-            "status": "pending",
+            "status": "done",
             "acceptance": "First visit offers an onboarding flow for language and AI provider, can be dismissed/skipped, and is not shown again; tests cover both paths.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T18:31:42.589Z",
+            "verifiedHead": "f9c1fe1",
+            "verifiedDirty": true
         },
         {
             "id": 23,

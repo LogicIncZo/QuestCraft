@@ -590,5 +590,22 @@
     "difficultyIntermediate": "Intermedio",
     "difficultyAdvanced": "Avanzado",
     "emptyFilterTitle": "Ninguna misión coincide con estos filtros",
-    "questPlayersRange": "{min}–{max} jugadores"
+    "questPlayersRange": "{min}–{max} jugadores",
+    "onboardingTitle": "Bienvenido a QuestCraft",
+    "onboardingLede": "Un juego de mesa listo para jugar en tres pasos. Elige una misión, ocupa los asientos y deja que la IA maneje las sorpresas.",
+    "onboardingTipsAria": "Consejos para empezar",
+    "onboardingTipPick": "Elige una misión de la estantería o crea la tuya.",
+    "onboardingTipPlay": "Tira, mueve y resuelve cada casilla con tu mesa.",
+    "onboardingTipSave": "El progreso se guarda automáticamente. Sal y retoma desde la estantería.",
+    "onboardingStart": "Empezar",
+    "onboardingSkip": "Omitir por ahora",
+    "onboardingSetupTitle": "Prepara tu mesa",
+    "onboardingSetupLede": "Elige cómo habla QuestCraft contigo y qué IA impulsa las historias. Puedes cambiar ambos más tarde en Configuración.",
+    "onboardingLanguageLabel": "Idioma",
+    "onboardingProviderLabel": "Proveedor de IA",
+    "onboardingProviderHint": "Community es gratis y no necesita clave. Añade tu propia clave del proveedor más tarde en Configuración si quieres más capacidad.",
+    "onboardingBack": "Atrás",
+    "onboardingFinish": "Empezar a explorar",
+    "settingsReplayTour": "Repetir el recorrido de bienvenida",
+    "settingsReplayTourDesc": "Abre de nuevo la guía inicial para cambiar el idioma o el proveedor de IA."
 }

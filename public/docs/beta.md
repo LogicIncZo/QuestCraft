@@ -35,7 +35,10 @@ See the **Privacy & Data Safety** page for the full storage list.
 ## Known limitations in the beta
 
 - No accounts, cloud sync, or real-time multiplayer yet; hot-seat players share one device.
-- In-app help docs, Quest Maker copy, and some settings copy are English-only for now.
+- In-app help docs are English-only for now; interface chrome and Quest Maker copy
+  are translated into Spanish, Hindi, and Tamil.
+- First-run onboarding introduces the table, language, and AI provider; replay it from
+  Settings → Data & privacy.
 - Analytics and crash reporting are not enabled; please report bugs through the GitHub
   issues link in the repository README.
 - Quest Maker output and imported quests should be reviewed before sharing with learners.

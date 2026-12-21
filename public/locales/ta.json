@@ -590,5 +590,22 @@
     "difficultyIntermediate": "இடைநிலை",
     "difficultyAdvanced": "மேம்பட்ட",
     "emptyFilterTitle": "எந்த குவெஸ்டும் இந்த வடிகட்டிகளுடன் பொருந்தவில்லை",
-    "questPlayersRange": "{min}–{max} வீரர்கள்"
+    "questPlayersRange": "{min}–{max} வீரர்கள்",
+    "onboardingTitle": "QuestCraft-க்கு வரவேற்கிறோம்",
+    "onboardingLede": "மூன்று படிகளில் மேசைக்குத் தயாரான பலகை விளையாட்டு. குவெஸ்ட் தேர்ந்தெடுத்து, இடங்களை நிரப்பி, ஆச்சரியங்களை AI-க்கு விடுங்கள்.",
+    "onboardingTipsAria": "தொடங்குவதற்கான குறிப்புகள்",
+    "onboardingTipPick": "அலமாரியிலிருந்து குவெஸ்ட் தேர்ந்தெடுக்கவும் அல்லது உங்களுடையதை உருவாக்கவும்.",
+    "onboardingTipPlay": "பகடை உருட்டி, நகர்ந்து, ஒவ்வொரு இடத்தையும் உங்கள் மேசையுடன் தீர்க்கவும்.",
+    "onboardingTipSave": "முன்னேற்றம் தானாக சேமிக்கப்படும். விட்டுவிட்டு அலமாரியிலிருந்து தொடரவும்.",
+    "onboardingStart": "தொடங்கவும்",
+    "onboardingSkip": "இப்போதைக்கு தவிர்",
+    "onboardingSetupTitle": "உங்கள் மேசையை அமைக்கவும்",
+    "onboardingSetupLede": "QuestCraft உங்களுடன் எவ்வாறு பேசுகிறது, கதைகளை எந்த AI இயக்குகிறது என்பதைத் தேர்ந்தெடுக்கவும். இரண்டையும் பின்னர் அமைப்புகளில் மாற்றலாம்.",
+    "onboardingLanguageLabel": "மொழி",
+    "onboardingProviderLabel": "AI வழங்குநர்",
+    "onboardingProviderHint": "Community இலவசம், விசை தேவையில்லை. அதிக திறன் தேவைப்பட்டால் பின்னர் அமைப்புகளில் உங்கள் வழங்குநர் விசையைச் சேர்க்கவும்.",
+    "onboardingBack": "பின்செல்",
+    "onboardingFinish": "ஆராயத் தொடங்கு",
+    "settingsReplayTour": "வரவேற்பு சுற்றுப்பயணத்தை மீண்டும் காட்டு",
+    "settingsReplayTourDesc": "மொழி அல்லது AI வழங்குநரை மாற்ற முதல் முறை வழிகாட்டியை மீண்டும் திறக்கவும்."
 }

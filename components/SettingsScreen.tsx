@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { useConfirmDialog } from './ConfirmDialog';
 import { useTranslation } from '../services/i18n';
 import { settingsService, PROVIDER_CONFIGS } from '../services/settingsService';
+import { onboardingService } from '../services/onboardingService';
 import {
     aiConnectivityService,
     CONNECTIVITY_UPDATED_EVENT,
@@ -569,6 +570,20 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <div className="settings-card-body">
                         <h2>{t('settingsDataTitle')}</h2>
                         <p className="settings-desc">{t('settingsDataDesc')}</p>
+                        <div className="danger-row">
+                            <div>
+                                <strong>{t('settingsReplayTour')}</strong>
+                                <p className="tiny">{t('settingsReplayTourDesc')}</p>
+                            </div>
+                            <button
+                                className="btn btn-secondary"
+                                id="replayTourBtn"
+                                type="button"
+                                onClick={() => onboardingService.reset()}
+                            >
+                                {t('settingsReplayTour')}
+                            </button>
+                        </div>
                         <div className="danger-row">
                             <div>
                                 <strong>{t('settingsResetTitle')}</strong>

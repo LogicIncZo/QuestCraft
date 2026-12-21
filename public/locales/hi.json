@@ -590,5 +590,22 @@
     "difficultyIntermediate": "मध्यवर्ती",
     "difficultyAdvanced": "उन्नत",
     "emptyFilterTitle": "कोई क्वेस्ट इन फ़िल्टर से मेल नहीं खाती",
-    "questPlayersRange": "{min}–{max} खिलाड़ी"
+    "questPlayersRange": "{min}–{max} खिलाड़ी",
+    "onboardingTitle": "QuestCraft में आपका स्वागत है",
+    "onboardingLede": "तीन चरणों में टेबल-रेडी बोर्ड गेम। क्वेस्ट चुनें, सीटें भरें और आश्चर्य एआई को संभालने दें।",
+    "onboardingTipsAria": "शुरुआत के सुझाव",
+    "onboardingTipPick": "शेल्फ से क्वेस्ट चुनें या अपनी बनाएँ।",
+    "onboardingTipPlay": "पासा फेंकें, चलें और हर स्थान को अपनी टेबल के साथ हल करें।",
+    "onboardingTipSave": "प्रगति अपने आप सहेजी जाती है। छोड़कर शेल्फ से फिर शुरू करें।",
+    "onboardingStart": "शुरू करें",
+    "onboardingSkip": "अभी छोड़ें",
+    "onboardingSetupTitle": "अपनी टेबल तैयार करें",
+    "onboardingSetupLede": "चुनें कि QuestCraft आपसे कैसे बात करे और कौन सा एआई कहानियाँ बनाए। दोनों को बाद में सेटिंग्स में बदल सकते हैं।",
+    "onboardingLanguageLabel": "भाषा",
+    "onboardingProviderLabel": "एआई प्रदाता",
+    "onboardingProviderHint": "Community मुफ़्त है और किसी कुंजी की ज़रूरत नहीं। अधिक क्षमता चाहिए तो बाद में सेटिंग्स में अपनी प्रदाता कुंजी जोड़ें।",
+    "onboardingBack": "वापस",
+    "onboardingFinish": "खोजना शुरू करें",
+    "settingsReplayTour": "स्वागत टूर फिर देखें",
+    "settingsReplayTourDesc": "भाषा या एआई प्रदाता बदलने के लिए पहली बार की गाइड फिर से खोलें।"
 }

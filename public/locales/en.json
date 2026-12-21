@@ -590,5 +590,22 @@
     "difficultyIntermediate": "Intermediate",
     "difficultyAdvanced": "Advanced",
     "emptyFilterTitle": "No quests match these filters",
-    "questPlayersRange": "{min}–{max} players"
+    "questPlayersRange": "{min}–{max} players",
+    "onboardingTitle": "Welcome to QuestCraft",
+    "onboardingLede": "A table-ready board game in three steps. Pick a quest, choose seats, and let the AI handle the surprises.",
+    "onboardingTipsAria": "Getting started tips",
+    "onboardingTipPick": "Pick a quest from the shelf or create your own.",
+    "onboardingTipPlay": "Roll, move, and resolve each space with your table.",
+    "onboardingTipSave": "Progress saves automatically. Leave and resume from the shelf.",
+    "onboardingStart": "Get started",
+    "onboardingSkip": "Skip for now",
+    "onboardingSetupTitle": "Set up your table",
+    "onboardingSetupLede": "Choose how QuestCraft speaks to you and which AI powers the stories. You can change both later in Settings.",
+    "onboardingLanguageLabel": "Language",
+    "onboardingProviderLabel": "AI provider",
+    "onboardingProviderHint": "Community is free and needs no key. Add your own provider key later in Settings if you want more capacity.",
+    "onboardingBack": "Back",
+    "onboardingFinish": "Start exploring",
+    "settingsReplayTour": "Replay welcome tour",
+    "settingsReplayTourDesc": "Open the first-run guide again to switch language or AI provider."
 }

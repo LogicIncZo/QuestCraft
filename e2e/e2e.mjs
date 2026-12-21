@@ -102,11 +102,19 @@ const goto = (path = '/') => {
     ab(['wait', 1600]);
 };
 
-const reloadHomeClean = () => {
+const dismissOnboarding = () => {
+    if (!waitForSelector('#onboardingDialog', 1200)) return false;
+    clickSelector('#onboardingSkip');
+    ab(['wait', 350]);
+    return true;
+};
+
+const reloadHomeClean = (keepOnboarding = false) => {
     goto('/');
     ab(['eval', 'localStorage.clear()']);
     ab(['eval', 'location.reload()']);
     ab(['wait', 1800]);
+    if (!keepOnboarding) dismissOnboarding();
 };
 
 const overflowScript =
@@ -197,7 +205,7 @@ ab(['set', 'media', 'light', 'reduced-motion']);
 
 // -- 1. Home page -----------------------------------------------------------
 console.log('[1] Play library');
-reloadHomeClean();
+reloadHomeClean(true);
 const title = ab(['get', 'title']);
 const homeText = evalJs('document.body.innerText');
 const questCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
@@ -217,6 +225,32 @@ assert(
         SHIPPED_QUESTS.every((q) => evalJs(`!!document.querySelector('button[data-quest="${q.path}"]')`) === 'true'),
     `quest card count = ${questCount}`
 );
+console.log('[1b] First-run onboarding');
+const onboardingShown = waitForSelector('#onboardingDialog', 2500);
+assert('first visit shows onboarding dialog', onboardingShown, 'onboarding dialog missing');
+if (onboardingShown) {
+    const onboardingText = evalJs(
+        'document.querySelector("#onboardingDialog")?.innerText || ""'
+    );
+    assert(
+        'onboarding explains the table and offers skip',
+        /Welcome to QuestCraft/i.test(onboardingText) &&
+            /Skip for now/i.test(onboardingText),
+        onboardingText.slice(0, 140)
+    );
+    clickSelector('#onboardingSkip');
+    ab(['wait', 350]);
+    const onboardingGone = evalJs('!document.querySelector("#onboardingDialog")');
+    const onboardingSeen = evalJs(
+        'localStorage.getItem("questcraft-onboarding-complete") === "true"'
+    );
+    assert(
+        'skipping onboarding dismisses it and is remembered',
+        onboardingGone === 'true' && onboardingSeen === 'true',
+        `gone=${onboardingGone} seen=${onboardingSeen}`
+    );
+}
+
 noOverflow('Home 1440');
 const homeA11y = JSON.parse(
     evalJs(
