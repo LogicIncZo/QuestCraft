@@ -1,7 +1,7 @@
 {
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
-    "branch": "loop/wave-4",
+    "branch": "loop/wave-5",
     "gate": [
         "typecheck",
         "lint",
@@ -376,9 +376,12 @@
             "id": 116,
             "title": "Make QuestCraft installable with an offline app shell (PWA)",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Manifest + production service worker precache/runtime cache, versioned cleanup, offline E2E.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T23:10:18.298Z",
+            "verifiedHead": "bfb9db8",
+            "verifiedDirty": true
         },
         {
             "id": 117,

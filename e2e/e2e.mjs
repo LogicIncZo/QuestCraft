@@ -1708,6 +1708,127 @@ assert(
 clickButton('Play');
 waitForSelector('#questGrid', 4000);
 
+// -- 7d. Offline PWA shell ---------------------------------------------------
+console.log('[7d] Offline app shell');
+evalJs(`(() => {
+    window.__qcSwReady = false;
+    window.__qcSwError = '';
+    window.__qcCacheState = null;
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then((reg) => {
+            window.__qcSwScope = reg.scope;
+            window.__qcSwReady = true;
+            (async () => {
+                try {
+                    const keys = await caches.keys();
+                    const name = keys.find((key) => key.startsWith('questcraft-'));
+                    if (!name) {
+                        window.__qcCacheState = { error: 'no questcraft cache' };
+                        return;
+                    }
+                    const cache = await caches.open(name);
+                    const requests = await cache.keys();
+                    const paths = requests.map((r) => new URL(r.url).pathname);
+                    window.__qcCacheState = {
+                        cacheName: name,
+                        keys,
+                        paths,
+                        hasRoot: paths.includes('/'),
+                        controller: !!navigator.serviceWorker.controller
+                    };
+                } catch (error) {
+                    window.__qcCacheState = { error: String(error) };
+                }
+            })();
+        }).catch((error) => {
+            window.__qcSwError = String(error);
+        });
+    } else {
+        window.__qcSwError = 'service worker unsupported';
+    }
+    return 'checking';
+})()`);
+let swReady = false;
+const swStart = Date.now();
+while (Date.now() - swStart < 20000) {
+    if (evalJs('window.__qcSwReady === true') === 'true') {
+        swReady = true;
+        break;
+    }
+    ab(['wait', 200]);
+}
+let swCache = { error: 'not checked' };
+const cacheStart = Date.now();
+while (Date.now() - cacheStart < 10000) {
+    const raw = evalJs('JSON.stringify(window.__qcCacheState || null)');
+    swCache = JSON.parse(raw || 'null') || { error: 'pending' };
+    if (swCache.cacheName) break;
+    ab(['wait', 200]);
+}
+assert(
+    'Production build registers a versioned service worker and precaches the app shell and assets',
+    swReady &&
+        swCache.cacheName &&
+        /^questcraft-v1-/.test(swCache.cacheName) &&
+        swCache.hasRoot &&
+        swCache.paths.includes('/quests/aadhaar-quest.json') &&
+        swCache.paths.includes('/locales/en.json') &&
+        swCache.paths.includes('/docs/introduction.md') &&
+        swCache.paths.includes('/prompts/chat-general.txt') &&
+        swCache.paths.some((path) => /^\/assets\/.*\.js$/.test(path)) &&
+        !swCache.paths.some((path) => path.startsWith('/api/')),
+    JSON.stringify({ swReady, error: swCache.error, cache: swCache.cacheName, count: swCache.paths?.length }).slice(0, 240)
+);
+ab(['set', 'offline', 'on']);
+ab(['wait', 300]);
+ab(['reload']);
+ab(['wait', 2200]);
+const offlineHome = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            online: navigator.onLine,
+            hasGrid: !!document.querySelector('#questGrid'),
+            cards: document.querySelectorAll('#questGrid .quest-card').length,
+            banner: document.querySelector('.offline-banner')?.textContent || '',
+            heading: document.querySelector('h1')?.textContent || '',
+            hasApp: /Pick a quest/i.test(document.body.innerText)
+        })`
+    )
+);
+assert(
+    'Offline reload serves the cached shelf and shows the offline banner',
+    offlineHome.online === false &&
+        offlineHome.hasApp &&
+        offlineHome.hasGrid &&
+        offlineHome.cards >= SHIPPED_QUESTS.length &&
+        /offline/i.test(offlineHome.banner),
+    JSON.stringify(offlineHome).slice(0, 260)
+);
+let offlineQuestStarted = false;
+if (offlineHome.hasGrid) {
+    clickSelector('button[data-quest="/quests/aadhaar-quest.json"]');
+    const offlineSetup = waitForSelector('#startGameBtn', 5000);
+    if (offlineSetup) {
+        clickSelector('#startGameBtn');
+        offlineQuestStarted = waitForSelector('.board', 6000);
+    }
+}
+const offlineGame = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            tiles: document.querySelectorAll('.board .tile').length,
+            roll: !!document.querySelector('#rollBtn')
+        })`
+    )
+);
+assert(
+    'A cached quest can be opened and started while offline',
+    offlineQuestStarted && offlineGame.tiles > 0 && offlineGame.roll,
+    JSON.stringify(offlineGame)
+);
+ab(['set', 'offline', 'off']);
+ab(['wait', 300]);
+
 // -- 8. Phone 390 flow + 360 overflow sweep ----------------------------------
 console.log('[8] Phone 390px flow and 360px overflow');
 ab(['set', 'viewport', '390', '844']);

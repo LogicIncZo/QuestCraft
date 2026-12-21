@@ -58,6 +58,10 @@ If a quest has no custom debrief prompts, the category prompts ask what changed 
 - **Short sessions:** Use a 12-space quest or stop after 30 minutes and move straight to the recap.
 - **Remote sessions:** Share one screen and nominate a clicker per turn, or have each learner open the same quest locally.
 
+## Offline classroom mode
+
+QuestCraft is installable as a progressive web app on production deployments. Open the app once while online and the browser caches the app shell, shipped quests, locales, docs, and prompts. After that, the shelf and quest setup still open with the network disabled, and the offline-safe story fallback keeps turns moving without AI. Online AI features return automatically when the connection is restored. Local development and test runs never register the service worker.
+
 ## Privacy reminder
 
 Quests, custom creations, saves, and game history stay in the browser on this device. AI requests only send the prompt and quest context needed to generate story content; session API keys never leave the tab. See [Privacy & Data Safety](./privacy) for the full data map.

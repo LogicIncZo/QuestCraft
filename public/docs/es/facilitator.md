@@ -58,6 +58,10 @@ Si una misión no tiene preguntas de cierre propias, las preguntas por categorí
 - **Sesiones cortas:** Usa una misión de 12 casillas o detente a los 30 minutos y pasa al resumen.
 - **Sesiones remotas:** Comparte una pantalla y nombra a un clicador por turno, o pide a cada estudiante que abra la misma misión en local.
 
+## Modo sin conexión para el aula
+
+QuestCraft se puede instalar como aplicación web progresiva en los despliegues de producción. Abre la aplicación una vez con conexión y el navegador guardará en caché la interfaz, las misiones incluidas, los idiomas, la documentación y las indicaciones. Después, la estantería y la preparación de la misión siguen abriéndose sin red, y las historias de respaldo sin conexión mantienen los turnos sin IA. Las funciones de IA en línea vuelven automáticamente al recuperar la conexión. El desarrollo local y las pruebas nunca registran el service worker.
+
 ## Recordatorio de privacidad
 
 Las misiones, creaciones, partidas guardadas y el historial permanecen en el navegador de este dispositivo. Las solicitudes de IA solo envían la indicación y el contexto de la misión necesarios para generar la historia; las claves de sesión nunca salen de la pestaña. Consulta [Privacidad y seguridad de datos](./privacy) para el mapa completo de datos.

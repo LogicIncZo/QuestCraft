@@ -9,8 +9,10 @@ import App from './App';
 import { LanguageProvider } from './services/i18n';
 import ErrorBoundary from './components/ErrorBoundary';
 import { installGlobalErrorReporting } from './services/clientErrorReporter';
+import { registerServiceWorker } from './services/pwaService';
 
 installGlobalErrorReporting();
+void registerServiceWorker();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

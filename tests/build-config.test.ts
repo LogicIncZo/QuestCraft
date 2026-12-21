@@ -39,6 +39,15 @@ describe('build configuration key safety', () => {
         );
     });
 
+    it('enables PWA registration only for production builds unless explicitly disabled', () => {
+        expect(buildDefines({}, false, true)['process.env.PWA_ENABLED']).toBe('"true"');
+        expect(buildDefines({}, false, false)['process.env.PWA_ENABLED']).toBe('""');
+        expect(buildDefines({ PWA_DISABLED: 'true' }, false, true)['process.env.PWA_ENABLED']).toBe(
+            '""'
+        );
+        expect(buildDefines({}, true, true)).toEqual({});
+    });
+
     it('leaves process.env untouched during tests so dynamic env stubs work', () => {
         expect(buildDefines({ GEMINI_API_KEY: 'x' }, true)).toEqual({});
     });

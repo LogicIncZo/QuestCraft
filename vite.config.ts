@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { pwaPlugin } from './pwa/pwaPlugin';
 
 /**
  * Provider keys must never reach the browser bundle. Only non-secret build
@@ -12,7 +13,8 @@ import react from '@vitejs/plugin-react';
  */
 export const buildDefines = (
     env: Record<string, string>,
-    isTest = false
+    isTest = false,
+    enablePwa = false
 ): Record<string, string> => {
     if (isTest) return {};
 
@@ -38,6 +40,9 @@ export const buildDefines = (
         'process.env.ERROR_REPORT_ENDPOINT': JSON.stringify(
             env.VITE_ERROR_REPORT_ENDPOINT || '/api/telemetry'
         ),
+        'process.env.PWA_ENABLED': JSON.stringify(
+            enablePwa && env.PWA_DISABLED !== 'true' ? 'true' : ''
+        ),
     };
 
     for (const key of serverOnlyKeys) {
@@ -51,8 +56,8 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     const isTest = Boolean(process.env.VITEST);
     return {
-        plugins: [react()],
-        define: buildDefines(env, isTest),
+        plugins: [react(), pwaPlugin()],
+        define: buildDefines(env, isTest, mode === 'production' && !isTest),
         resolve: {
             alias: {
                 '@': path.resolve(__dirname, '.'),
