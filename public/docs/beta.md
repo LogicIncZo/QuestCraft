@@ -35,8 +35,10 @@ See the **Privacy & Data Safety** page for the full storage list.
 ## Known limitations in the beta
 
 - No accounts, cloud sync, or real-time multiplayer yet; hot-seat players share one device.
-- In-app help docs are English-only for now; interface chrome and Quest Maker copy
-  are translated into Spanish, Hindi, and Tamil.
+- Core help docs (introduction, beta guide, privacy, quest schema, Quest Maker guide,
+  and facilitator guide) are translated into Spanish, Hindi, and Tamil. Technical
+  architecture and model-evals pages stay in English, with automatic English fallback
+  whenever a translation is missing.
 - First-run onboarding introduces the table, language, and AI provider; replay it from
   Settings → Data & privacy.
 - Analytics and crash reporting are not enabled; please report bugs through the GitHub

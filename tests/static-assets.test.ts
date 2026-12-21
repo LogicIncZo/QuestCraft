@@ -2,7 +2,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import path from 'path';
 import { DEFAULT_QUEST_PATHS, DOC_LINKS } from '../constants';
-import { fetchJsonAsset, fetchTextAsset, StaticAssetError } from '../utils/staticAssets';
+import {
+    CORE_LOCALIZED_DOC_IDS,
+    docAssetPath,
+    fetchDocAsset,
+    fetchJsonAsset,
+    fetchTextAsset,
+    StaticAssetError,
+} from '../utils/staticAssets';
 
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 
@@ -61,6 +68,32 @@ describe('static assets ship in public/', () => {
             expect(content.startsWith('<!doctype'), `doc is HTML fallback: ${link.id}`).toBe(
                 false
             );
+        }
+    });
+
+    it('ships translated markdown for core learner docs in es, hi, and ta', () => {
+        const declaredIds = new Set(DOC_LINKS.map((link) => link.id));
+        for (const docId of CORE_LOCALIZED_DOC_IDS) {
+            expect(declaredIds.has(docId), `core doc is not registered: ${docId}`).toBe(true);
+            const english = readFileSync(path.join(PUBLIC_DIR, 'docs', `${docId}.md`), 'utf-8');
+            for (const lang of ['es', 'hi', 'ta'] as const) {
+                const localizedPath = path.join(PUBLIC_DIR, 'docs', lang, `${docId}.md`);
+                expect(
+                    existsSync(localizedPath),
+                    `missing localized doc: docs/${lang}/${docId}.md`
+                ).toBe(true);
+                const content = readFileSync(localizedPath, 'utf-8');
+                expect(content.trim().length, `empty localized doc: ${lang}/${docId}`).toBeGreaterThan(
+                    10
+                );
+                expect(content.trim(), `untranslated doc: ${lang}/${docId}`).not.toBe(
+                    english.trim()
+                );
+                expect(
+                    /^\s*(<!doctype\s+html|<html[\s>])/i.test(content),
+                    `localized doc is HTML fallback: ${lang}/${docId}`
+                ).toBe(false);
+            }
         }
     });
 });
@@ -147,5 +180,94 @@ describe('fetchTextAsset', () => {
         );
 
         await expect(fetchTextAsset('/docs/gone.md')).rejects.toThrow(StaticAssetError);
+    });
+});
+
+
+describe('fetchDocAsset (issue #113)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('builds language-specific paths with English at the root', () => {
+        expect(docAssetPath('introduction', 'en')).toBe('/docs/introduction.md');
+        expect(docAssetPath('introduction', 'es')).toBe('/docs/es/introduction.md');
+        expect(docAssetPath('introduction')).toBe('/docs/introduction.md');
+    });
+
+    it('loads localized markdown and reports it as non-fallback', async () => {
+        const fetchMock = vi.fn(async (url: string) => {
+            expect(url).toBe('/docs/es/privacy.md');
+            return new Response('# Privacidad', { status: 200 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(fetchDocAsset('privacy', 'es')).resolves.toEqual({
+            text: '# Privacidad',
+            language: 'es',
+            fellBack: false,
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to English on a missing localized file and on HTML SPA fallback', async () => {
+        const fetchMock = vi.fn(async (url: string) => {
+            if (url === '/docs/hi/beta.md') {
+                return new Response('not found', { status: 404, statusText: 'Not Found' });
+            }
+            if (url === '/docs/beta.md') {
+                return new Response('# Private Beta Guide', { status: 200 });
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(fetchDocAsset('beta', 'hi')).resolves.toEqual({
+            text: '# Private Beta Guide',
+            language: 'en',
+            fellBack: true,
+        });
+        expect(fetchMock).toHaveBeenNthCalledWith(1, '/docs/hi/beta.md');
+        expect(fetchMock).toHaveBeenNthCalledWith(2, '/docs/beta.md');
+
+        const htmlFetch = vi.fn(async (url: string) => {
+            if (url === '/docs/ta/beta.md') {
+                return new Response('<!doctype html><html><body>app</body></html>', {
+                    status: 200,
+                });
+            }
+            if (url === '/docs/beta.md') {
+                return new Response('# Private Beta Guide', { status: 200 });
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', htmlFetch);
+
+        const result = await fetchDocAsset('beta', 'ta');
+        expect(result.text).toBe('# Private Beta Guide');
+        expect(result.text).not.toContain('<!doctype');
+        expect(result.language).toBe('en');
+        expect(result.fellBack).toBe(true);
+    });
+
+    it('rejects an HTML fallback for English instead of returning it as markdown', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () =>
+                new Response('<!doctype html><html></html>', {
+                    status: 200,
+                })
+            )
+        );
+        await expect(fetchDocAsset('introduction', 'en')).rejects.toThrow(StaticAssetError);
+        await expect(fetchDocAsset('introduction', 'es')).rejects.toThrow(StaticAssetError);
+    });
+
+    it('fails when both localized and English files are missing', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('gone', { status: 404, statusText: 'Not Found' }))
+        );
+        await expect(fetchDocAsset('maker-guide', 'ta')).rejects.toThrow(StaticAssetError);
     });
 });

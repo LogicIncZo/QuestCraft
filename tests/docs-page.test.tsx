@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import DocsPage from '../components/DocsPage';
 import DocContent from '../components/DocContent';
-import { LanguageProvider } from '../services/i18n';
+import { LanguageProvider, useTranslation } from '../services/i18n';
+import { settingsService } from '../services/settingsService';
 
 const markdownFor = (docId: string) =>
     [
@@ -66,13 +67,16 @@ beforeEach(() => {
             if (String(url).startsWith('/locales/')) {
                 return { ok: true, json: async () => ({}) } as Response;
             }
-            const docId = String(url).replace('/docs/', '').replace('.md', '');
-            return { ok: true, text: async () => markdownFor(docId) } as Response;
+            const match = String(url).match(/^\/docs\/(?:(es|hi|ta)\/)?([^/]+)\.md$/);
+            if (!match) throw new Error(`Unhandled fetch in docs test: ${url}`);
+            const [, lang, docId] = match;
+            return { ok: true, text: async () => markdownFor(lang ? `${lang}-${docId}` : docId) } as Response;
         })
     );
 });
 
 afterEach(() => {
+    settingsService.saveLanguage('en');
     window.matchMedia = originalMatchMedia;
     globalThis.IntersectionObserver = originalIntersectionObserver;
     window.requestAnimationFrame = originalRaf;
@@ -272,3 +276,174 @@ function within(element: HTMLElement) {
             }) as HTMLElement,
     };
 }
+
+
+describe('localized docs (issue #113)', () => {
+    it('loads translated markdown and sets document language metadata for Spanish', async () => {
+        settingsService.saveLanguage('es');
+        const fetchMock = vi.fn(async (url: string) => {
+            if (String(url).startsWith('/locales/')) {
+                return { ok: true, json: async () => ({}) } as Response;
+            }
+            if (url === '/docs/es/introduction.md') {
+                return { ok: true, text: async () => markdownFor('es-introduction') } as Response;
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        render(
+            <LanguageProvider>
+                <DocsPage />
+            </LanguageProvider>
+        );
+
+        expect(
+            await screen.findByRole('heading', { level: 1, name: /es-introduction title/i })
+        ).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith('/docs/es/introduction.md');
+        expect(fetchMock).not.toHaveBeenCalledWith('/docs/introduction.md');
+        const body = document.querySelector('.doc-body') as HTMLElement;
+        expect(body).toHaveAttribute('lang', 'es');
+        expect(body).toHaveAttribute('data-doc-lang', 'es');
+        expect(body).toHaveAttribute('data-doc-fallback', 'false');
+    });
+
+    it('falls back to English when a localized doc is missing', async () => {
+        settingsService.saveLanguage('hi');
+        const fetchMock = vi.fn(async (url: string) => {
+            if (String(url).startsWith('/locales/')) {
+                return { ok: true, json: async () => ({}) } as Response;
+            }
+            if (url === '/docs/hi/introduction.md') {
+                return { ok: false, status: 404, statusText: 'Not Found' } as Response;
+            }
+            if (url === '/docs/introduction.md') {
+                return { ok: true, text: async () => markdownFor('introduction') } as Response;
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        render(
+            <LanguageProvider>
+                <DocsPage />
+            </LanguageProvider>
+        );
+
+        expect(
+            await screen.findByRole('heading', { level: 1, name: /^introduction title$/i })
+        ).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith('/docs/hi/introduction.md');
+        expect(fetchMock).toHaveBeenCalledWith('/docs/introduction.md');
+        const body = document.querySelector('.doc-body') as HTMLElement;
+        expect(body).toHaveAttribute('lang', 'en');
+        expect(body).toHaveAttribute('data-doc-lang', 'en');
+        expect(body).toHaveAttribute('data-doc-fallback', 'true');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('does not accept an HTML SPA fallback as markdown and retries English', async () => {
+        settingsService.saveLanguage('ta');
+        const fetchMock = vi.fn(async (url: string) => {
+            if (String(url).startsWith('/locales/')) {
+                return { ok: true, json: async () => ({}) } as Response;
+            }
+            if (url === '/docs/ta/introduction.md') {
+                return {
+                    ok: true,
+                    text: async () => '<!doctype html><html><body>SPA fallback</body></html>',
+                } as Response;
+            }
+            if (url === '/docs/introduction.md') {
+                return { ok: true, text: async () => markdownFor('introduction') } as Response;
+            }
+            throw new Error(`Unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        render(
+            <LanguageProvider>
+                <DocsPage />
+            </LanguageProvider>
+        );
+
+        expect(
+            await screen.findByRole('heading', { level: 1, name: /^introduction title$/i })
+        ).toBeInTheDocument();
+        expect(document.querySelector('.doc-body')?.innerHTML).not.toContain('SPA fallback');
+        expect(document.querySelector('.doc-body')).toHaveAttribute('data-doc-lang', 'en');
+        expect(document.querySelector('.doc-body')).toHaveAttribute('data-doc-fallback', 'true');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('shows the error state when both localized and English docs are missing or HTML', async () => {
+        settingsService.saveLanguage('es');
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                if (String(url).startsWith('/locales/')) {
+                    return { ok: true, json: async () => ({}) } as Response;
+                }
+                if (String(url).startsWith('/docs/')) {
+                    return {
+                        ok: true,
+                        text: async () => '<html><body>not markdown</body></html>',
+                    } as Response;
+                }
+                throw new Error(`Unexpected fetch: ${url}`);
+            })
+        );
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(
+            <LanguageProvider>
+                <DocsPage />
+            </LanguageProvider>
+        );
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Could not load this documentation page.'
+        );
+        error.mockRestore();
+    });
+
+    it('reloads translated content when the language changes on a mounted docs page', async () => {
+        let setLang: ((lang: 'en' | 'es' | 'hi' | 'ta') => void) | null = null;
+        const Switcher: React.FC = () => {
+            const { setLanguage } = useTranslation();
+            setLang = setLanguage;
+            return null;
+        };
+        const fetchMock = vi.fn(async (url: string) => {
+            if (String(url).startsWith('/locales/')) {
+                return { ok: true, json: async () => ({}) } as Response;
+            }
+            const match = String(url).match(/^\/docs\/(?:(es|hi|ta)\/)?([^/]+)\.md$/);
+            if (!match) throw new Error(`Unexpected fetch: ${url}`);
+            const [, lang, docId] = match;
+            return {
+                ok: true,
+                text: async () => markdownFor(lang ? `${lang}-${docId}` : docId),
+            } as Response;
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        render(
+            <LanguageProvider>
+                <Switcher />
+                <DocsPage />
+            </LanguageProvider>
+        );
+        await screen.findByRole('heading', { level: 1, name: /introduction title/i });
+        expect(document.querySelector('.doc-body')).toHaveAttribute('data-doc-lang', 'en');
+
+        act(() => {
+            setLang?.('ta');
+        });
+
+        expect(
+            await screen.findByRole('heading', { level: 1, name: /ta-introduction title/i })
+        ).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith('/docs/ta/introduction.md');
+        const body = document.querySelector('.doc-body') as HTMLElement;
+        expect(body).toHaveAttribute('lang', 'ta');
+        expect(body).toHaveAttribute('data-doc-lang', 'ta');
+        expect(body).toHaveAttribute('data-doc-fallback', 'false');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+});

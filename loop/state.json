@@ -1,7 +1,7 @@
 {
     "version": 1,
     "repo": "srikanthlogic/QuestCraft",
-    "branch": "loop/wave-3",
+    "branch": "loop/wave-4",
     "gate": [
         "typecheck",
         "lint",
@@ -343,9 +343,12 @@
             "id": 113,
             "title": "Localize in-app documentation content for Spanish, Hindi, and Tamil",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Localized docs asset layout with English fallback; translated core docs; tests.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T22:16:46.849Z",
+            "verifiedHead": "346b0b0",
+            "verifiedDirty": true
         },
         {
             "id": 114,

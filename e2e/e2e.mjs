@@ -12,7 +12,7 @@
  *      (including Rules/About dialogs and the End game confirm)
  *   5. AI drawer entry point (chat/audit/usage/model)
  *   6. Settings: five sections + language switch
- *   7. Docs: three-column article with headings + TOC
+ *   7. Docs: three-column article with headings + TOC and localized content
  *   8. Phone 390px playable flow, and no horizontal overflow at 360px
  *   9. Console error scan
  *
@@ -358,11 +358,19 @@ const ctQuest = evalJs(
 const ctDoc = evalJs(
     `fetch('/docs/introduction.md').then((r) => r.headers.get('content-type') || 'none')`
 );
+const ctLocalizedDoc = evalJs(
+    `fetch('/docs/es/introduction.md').then((r) => r.headers.get('content-type') || 'none')`
+);
 assert('quests/*.json served as JSON', /json/i.test(ctQuest), `got content-type: ${ctQuest}`);
 assert(
     'docs/*.md served as markdown/text',
     /markdown|text/i.test(ctDoc),
     `got content-type: ${ctDoc}`
+);
+assert(
+    'localized docs/{lang}/*.md served as markdown/text',
+    /markdown|text/i.test(ctLocalizedDoc),
+    `got content-type: ${ctLocalizedDoc}`
 );
 
 // -- 3. Every shipped quest renders the right board layout -------------------
@@ -967,6 +975,68 @@ if (docsReady) {
             /facilitator guide/i.test(facilitatorDoc.active),
         JSON.stringify({ heading: facilitatorDoc.heading, active: facilitatorDoc.active })
     );
+
+    // Spanish docs load translated markdown; English-only technical pages fall back cleanly.
+    clickButton('Settings');
+    ab(['wait', 600]);
+    ab(['select', '#language-selector', 'es']);
+    ab(['wait', 500]);
+    clickButton('Aprender');
+    const spanishDocsReady = waitForSelector('.doc-body h1', 5000);
+    ab(['wait', 900]);
+    const spanishDoc = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                screen: document.body.dataset.screen,
+                heading: document.querySelector('.doc-body h1')?.innerText || '',
+                lang: document.querySelector('.doc-body')?.getAttribute('data-doc-lang') || '',
+                fallback: document.querySelector('.doc-body')?.getAttribute('data-doc-fallback') || '',
+                text: document.querySelector('.doc-body')?.innerText || '',
+                error: !!document.querySelector('.doc-body [role="alert"]')
+            })`
+        )
+    );
+    assert(
+        'Spanish docs load translated markdown with es language metadata',
+        spanishDocsReady &&
+            spanishDoc.screen === 'docs' &&
+            /Bienvenido a QuestCraft/i.test(spanishDoc.heading) &&
+            /El problema que resolvemos/i.test(spanishDoc.text) &&
+            spanishDoc.lang === 'es' &&
+            spanishDoc.fallback === 'false' &&
+            !spanishDoc.error,
+        JSON.stringify(spanishDoc).slice(0, 260)
+    );
+
+    ab(['click', '.docs-nav nav button:nth-child(6)']);
+    ab(['wait', 900]);
+    const fallbackDoc = JSON.parse(
+        evalJs(
+            `JSON.stringify({
+                heading: document.querySelector('.doc-body h1')?.innerText || '',
+                lang: document.querySelector('.doc-body')?.getAttribute('data-doc-lang') || '',
+                fallback: document.querySelector('.doc-body')?.getAttribute('data-doc-fallback') || '',
+                text: document.querySelector('.doc-body')?.innerText || '',
+                hasHtmlFallback: /<!doctype|<html/i.test(document.querySelector('.doc-body')?.innerHTML || '')
+            })`
+        )
+    );
+    assert(
+        'English-only technical docs fall back to English without rendering HTML',
+        /architecture & design/i.test(fallbackDoc.heading) &&
+            fallbackDoc.lang === 'en' &&
+            fallbackDoc.fallback === 'true' &&
+            !fallbackDoc.hasHtmlFallback,
+        JSON.stringify(fallbackDoc).slice(0, 260)
+    );
+
+    // Restore English for the remaining checks.
+    clickButton('Configuración');
+    ab(['wait', 600]);
+    ab(['select', '#language-selector', 'en']);
+    ab(['wait', 500]);
+    clickButton('Learn');
+    ab(['wait', 700]);
 }
 noOverflow('Docs 1440');
 

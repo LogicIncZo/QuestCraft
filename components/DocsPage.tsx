@@ -34,7 +34,7 @@ const DocsPage: React.FC = () => {
     const [activeDocId, setActiveDocId] = useState(DOC_LINKS[0].id);
     const [headings, setHeadings] = useState<Heading[]>([]);
     const [activeHeading, setActiveHeading] = useState<string>('');
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const contentRef = useRef<HTMLDivElement>(null);
 
     const tocHeadings = useMemo(() => headings.filter((h) => h.level === 2), [headings]);
@@ -44,6 +44,11 @@ const DocsPage: React.FC = () => {
         const first = next.find((h) => h.level === 2);
         setActiveHeading(first?.id || '');
     }, []);
+
+    useEffect(() => {
+        setHeadings([]);
+        setActiveHeading('');
+    }, [language]);
 
     useEffect(() => {
         if (typeof IntersectionObserver === 'undefined') return;
@@ -116,6 +121,7 @@ const DocsPage: React.FC = () => {
                     <div className="paper-band accent-brass" />
                     <DocContent
                         docId={activeDocId}
+                        language={language}
                         kicker={t(DOC_KICKERS[activeDocId] || 'docs')}
                         loadingLabel={t('docsLoading')}
                         errorLabel={t('docsLoadError')}
