@@ -6,6 +6,10 @@ import HomePage from '../components/HomePage';
 import SetupScreen from '../components/SetupScreen';
 import GamePage from '../components/GamePage';
 import ActionPanel from '../components/ActionPanel';
+import SettingsScreen from '../components/SettingsScreen';
+import DocsPage from '../components/DocsPage';
+import QuestMakerWizard from '../components/QuestMakerWizard';
+import { ConfirmDialogProvider } from '../components/ConfirmDialog';
 import { LanguageProvider, useTranslation } from '../services/i18n';
 import { settingsService } from '../services/settingsService';
 import { createTableGame } from '../utils/tableGame';
@@ -25,10 +29,7 @@ const locales: Record<LanguageCode, Record<string, string>> = {
 const questFixtureRaw = readFileSync('public/quests/aadhaar-quest.json', 'utf8');
 const questFixture = JSON.parse(questFixtureRaw) as QuestConfig;
 
-const format = (
-    template: string,
-    replacements: Record<string, string | number> = {}
-): string =>
+const format = (template: string, replacements: Record<string, string | number> = {}): string =>
     Object.entries(replacements).reduce(
         (text, [key, value]) => text.replace(`{${key}}`, String(value)),
         template
@@ -54,6 +55,9 @@ const stubFetch = () => {
             }
             if (target.startsWith('/prompts/')) {
                 return new Response('Prompt context', { status: 200 });
+            }
+            if (target.startsWith('/docs/')) {
+                return new Response('# Doc', { status: 200 });
             }
             if (target === '/api/generate') {
                 return new Response('unavailable', { status: 503 });
@@ -99,13 +103,11 @@ describe('localization (issue #8)', () => {
         fireEvent.change(selector, { target: { value: 'es' } });
 
         await waitFor(() => {
-            expect(
-                screen.getAllByRole('button', { name: es.navSettings }).length
-            ).toBeGreaterThan(0);
+            expect(screen.getAllByRole('button', { name: es.navSettings }).length).toBeGreaterThan(
+                0
+            );
         });
-        expect(
-            screen.getAllByRole('button', { name: es.navPlay }).length
-        ).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: es.navPlay }).length).toBeGreaterThan(0);
 
         fireEvent.click(screen.getAllByRole('button', { name: es.navPlay })[0]);
         await waitFor(() => {
@@ -118,9 +120,7 @@ describe('localization (issue #8)', () => {
         expect(screen.getAllByText(es.openQuest).length).toBeGreaterThan(0);
 
         const card = await waitFor(() => {
-            const el = document.querySelector(
-                'button[data-quest="/quests/aadhaar-quest.json"]'
-            );
+            const el = document.querySelector('button[data-quest="/quests/aadhaar-quest.json"]');
             expect(el).toBeTruthy();
             return el as HTMLButtonElement;
         });
@@ -137,7 +137,9 @@ describe('localization (issue #8)', () => {
         expect(gameScreen).toHaveAttribute('aria-label', es.gameTableAria);
         expect(screen.getByText(es.gameAtTable)).toBeInTheDocument();
         expect(screen.getByText(es.idleRollTitle)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: new RegExp(es.boardRollDice) })).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: new RegExp(es.boardRollDice) })
+        ).toBeInTheDocument();
 
         fireEvent.click(screen.getAllByRole('button', { name: es.navSettings })[0]);
         expect(
@@ -153,9 +155,7 @@ describe('localization (issue #8)', () => {
             expect(document.body.dataset.screen).toBe('library');
         });
         expect(await screen.findByText(es.sessionKicker)).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: new RegExp(es.resumeGame) })
-        ).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: new RegExp(es.resumeGame) })).toBeInTheDocument();
     });
 
     it('renders library, setup, game HUD/cards and saved-session copy in Hindi and Tamil', async () => {
@@ -169,7 +169,9 @@ describe('localization (issue #8)', () => {
 
             const home = renderWithLanguage(
                 <HomePage
-                    defaultQuests={[{ filePath: '/quests/aadhaar-quest.json', config: questFixture }]}
+                    defaultQuests={[
+                        { filePath: '/quests/aadhaar-quest.json', config: questFixture },
+                    ]}
                     customQuests={[]}
                     savedGame={savedGame}
                     onOpenQuest={() => {}}
@@ -205,9 +207,7 @@ describe('localization (issue #8)', () => {
             ).toBeInTheDocument();
             setup.unmount();
 
-            const game = renderWithLanguage(
-                <GamePage initialData={savedGame} onExit={() => {}} />
-            );
+            const game = renderWithLanguage(<GamePage initialData={savedGame} onExit={() => {}} />);
             await waitFor(() => {
                 expect(document.getElementById('screen-game')).toHaveAttribute(
                     'aria-label',
@@ -215,9 +215,7 @@ describe('localization (issue #8)', () => {
                 );
             });
             expect(screen.getByText(dict.gameAtTable)).toBeInTheDocument();
-            expect(
-                screen.getByRole('heading', { name: dict.idleRollTitle })
-            ).toBeInTheDocument();
+            expect(screen.getByRole('heading', { name: dict.idleRollTitle })).toBeInTheDocument();
             expect(
                 screen.getByRole('button', { name: new RegExp(dict.boardRollDice) })
             ).toBeInTheDocument();
@@ -256,6 +254,63 @@ describe('localization (issue #8)', () => {
         }
     });
 
+    it('localizes settings, docs chrome and quest maker shell', async () => {
+        settingsService.saveLanguage('es');
+        const settings = renderWithLanguage(
+            <ConfirmDialogProvider>
+                <SettingsScreen
+                    customQuests={[]}
+                    defaultQuests={[]}
+                    onDeleteQuest={() => {}}
+                    onEditQuest={() => {}}
+                    onNavigateHome={() => {}}
+                    onToast={() => {}}
+                    isMakerModeEnabled={true}
+                />
+            </ConfirmDialogProvider>
+        );
+        await waitFor(() => {
+            expect(
+                screen.getByRole('heading', { level: 1, name: locales.es.settingsTitle })
+            ).toBeInTheDocument();
+        });
+        expect(
+            screen.getByRole('link', { name: locales.es.settingsNavLanguage })
+        ).toBeInTheDocument();
+        settings.unmount();
+
+        settingsService.saveLanguage('hi');
+        const docs = renderWithLanguage(<DocsPage />);
+        await waitFor(() => {
+            expect(
+                screen.getByRole('navigation', { name: locales.hi.docsNavAria })
+            ).toBeInTheDocument();
+        });
+        expect(
+            screen.getByRole('button', { name: locales.hi.docTitleIntroduction })
+        ).toBeInTheDocument();
+        docs.unmount();
+
+        settingsService.saveLanguage('ta');
+        const maker = renderWithLanguage(
+            <QuestMakerWizard
+                draftQuest={questFixture}
+                onDraftUpdate={() => {}}
+                onLoadQuest={() => {}}
+            />
+        );
+        await waitFor(() => {
+            expect(
+                screen.getByRole('heading', { level: 1, name: locales.ta.makerTitle })
+            ).toBeInTheDocument();
+        });
+        expect(screen.getByRole('tab', { name: locales.ta.makerTabBoard })).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: new RegExp(locales.ta.makerContinuePlaytest) })
+        ).toBeInTheDocument();
+        maker.unmount();
+    });
+
     it('translates live when the language changes inside a mounted game screen', async () => {
         let setLang: ((lang: LanguageCode) => void) | null = null;
         const Switcher: React.FC = () => {
@@ -279,16 +334,14 @@ describe('localization (issue #8)', () => {
                 />
             </>
         );
-        expect(
-            await screen.findByRole('heading', { name: /Pick a quest/i })
-        ).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: /Pick a quest/i })).toBeInTheDocument();
         await act(async () => {
             setLang?.('ta');
         });
         await waitFor(() => {
-            expect(
-                screen.getByRole('heading', { level: 1 }).textContent
-            ).toContain(locales.ta.homeHeroTitle1);
+            expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+                locales.ta.homeHeroTitle1
+            );
         });
         expect(screen.getByRole('heading', { name: locales.ta.shelfTitle })).toBeInTheDocument();
     });

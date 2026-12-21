@@ -630,6 +630,16 @@
         }
     ],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "introductory",
+        "tags": [
+            "Community",
+            "Animal welfare"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 25
+    },
     "positivity": 0.5,
     "pregeneratedScenarios": {
         "Old City Bazaar": [

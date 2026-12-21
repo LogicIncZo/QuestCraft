@@ -315,7 +315,11 @@ textarea:focus-visible,
 .paper {
     position: relative;
     background-color: var(--paper);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 110px);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.32),
+        rgba(255, 255, 255, 0) 110px
+    );
     color: var(--ink);
     border: 1px solid rgba(35, 48, 42, 0.16);
     border-radius: 12px;
@@ -3377,7 +3381,11 @@ body[data-screen='game'] .btn-endgame {
     flex-direction: column;
     width: min(400px, 100vw);
     background-color: var(--paper);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 110px);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.32),
+        rgba(255, 255, 255, 0) 110px
+    );
     color: var(--ink);
     border-left: 1px solid rgba(35, 48, 42, 0.2);
     box-shadow: -30px 0 70px -30px rgba(0, 0, 0, 0.7);
@@ -4365,5 +4373,286 @@ textarea.text-input {
         animation-iteration-count: 1 !important;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
+    }
+}
+
+.space-move-group {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 1px;
+    flex-shrink: 0;
+}
+
+.space-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 16px;
+    padding: 0;
+    border: 1px solid rgba(35, 48, 42, 0.12);
+    border-radius: 4px;
+    background: var(--paper-bright);
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+
+.space-move .icon {
+    width: 12px;
+    height: 12px;
+    transform: rotate(180deg);
+}
+
+.space-move-down .icon {
+    transform: none;
+}
+
+.space-move:hover:not(:disabled) {
+    border-color: var(--brass-deep);
+    color: var(--ink);
+}
+
+.space-move:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.maker-share-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-right: auto;
+}
+
+.maker-share-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+}
+
+.session-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 360px;
+    justify-self: end;
+}
+
+.session-stack .session-card {
+    max-width: none;
+    justify-self: stretch;
+}
+
+.recent-games {
+    margin-top: 22px;
+}
+
+.recent-games h2 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 10px;
+}
+
+.recent-games-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.recent-game {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 14px;
+    border-radius: 8px;
+}
+
+.recent-game-quest {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+
+.recent-game-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+    .session-stack {
+        max-width: none;
+        justify-self: stretch;
+    }
+}
+
+.shelf-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 12px;
+    margin: -4px 0 18px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 132px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--felt-faint);
+}
+
+.filter-field select {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--felt-line-strong);
+    background: rgba(8, 27, 21, 0.55);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.filter-field select:focus-visible {
+    border-color: var(--brass);
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+.filter-clear {
+    margin-left: auto;
+}
+
+.quest-kicker {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.quest-difficulty {
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(35, 48, 42, 0.08);
+    color: var(--ink-soft);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+}
+
+.quest-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.quest-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--brass-ink);
+    padding: 2px 6px;
+    border: 1px solid rgba(166, 122, 32, 0.28);
+    border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+    .shelf-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-field {
+        min-width: 0;
+    }
+
+    .filter-clear {
+        margin-left: 0;
+    }
+}
+
+.onboarding-modal {
+    position: relative;
+    width: min(520px, calc(100vw - 32px));
+    max-width: 520px;
+}
+
+.onboarding-body {
+    padding: 28px 30px 26px;
+}
+
+.onboarding-body h2 {
+    font-family: var(--font-display);
+    font-size: 30px;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    color: var(--ink-strong);
+    margin-bottom: 8px;
+}
+
+.onboarding-skip {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+}
+
+.onboarding-tips {
+    margin: 16px 0 4px;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #36443d;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.onboarding-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 16px 0 4px;
+}
+
+.onboarding-fields select {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--paper-line);
+    background: var(--paper-bright);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 14px;
+}
+
+.onboarding-fields select:focus-visible {
+    border-color: var(--brass-deep);
+    outline: 3px solid var(--brass-bright);
+    outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+    .onboarding-body {
+        padding: 24px 20px 20px;
+    }
+
+    .onboarding-skip {
+        top: 10px;
+        right: 12px;
     }
 }

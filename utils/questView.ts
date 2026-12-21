@@ -6,6 +6,8 @@ import type {
     LocalizedString,
     ManagedScenario,
     QuestConfig,
+    QuestDifficulty,
+    QuestMetadata,
     ResourceChange,
     ResourceDefinition,
 } from '../types';
@@ -101,12 +103,79 @@ const normalizeFooter = (raw: unknown): FooterSection => {
 
 const RESOURCE_ICONS: ResourceDefinition['icon'][] = ['MoneyIcon', 'TimeIcon', 'InfoIcon'];
 const RESOURCE_COLORS = ['bg-green-500', 'bg-blue-500', 'bg-purple-500', 'bg-amber-600'];
-const PLAYER_COLORS = [
-    'text-orange-500',
-    'text-cyan-500',
-    'text-lime-500',
-    'text-fuchsia-500',
-];
+const PLAYER_COLORS = ['text-orange-500', 'text-cyan-500', 'text-lime-500', 'text-fuchsia-500'];
+
+const DIFFICULTY_ALIASES: Record<string, QuestDifficulty> = {
+    introductory: 'introductory',
+    beginner: 'introductory',
+    easy: 'introductory',
+    intermediate: 'intermediate',
+    medium: 'intermediate',
+    moderate: 'intermediate',
+    advanced: 'advanced',
+    hard: 'advanced',
+    expert: 'advanced',
+};
+
+const normalizeDifficulty = (value: unknown): QuestDifficulty | undefined => {
+    if (typeof value !== 'string') return undefined;
+    return DIFFICULTY_ALIASES[value.trim().toLowerCase()];
+};
+
+const clampPlayers = (value: unknown): number | undefined => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return undefined;
+    return Math.min(8, Math.max(1, Math.round(number)));
+};
+
+const normalizeMetadata = (input: Record<string, any>): QuestMetadata | undefined => {
+    const raw =
+        input.metadata && typeof input.metadata === 'object'
+            ? (input.metadata as Record<string, unknown>)
+            : input;
+    const metadata: QuestMetadata = {};
+
+    const rawCategory = raw.category ?? input.category;
+    if (rawCategory !== undefined && rawCategory !== null) {
+        const category = toLocalized(rawCategory);
+        if (getLocalizedString(category, 'en').trim()) metadata.category = category;
+    }
+
+    const difficulty = normalizeDifficulty(raw.difficulty ?? input.difficulty);
+    if (difficulty) metadata.difficulty = difficulty;
+
+    const rawTags = raw.tags ?? input.tags;
+    if (Array.isArray(rawTags)) {
+        const seen = new Set<string>();
+        const tags: string[] = [];
+        for (const entry of rawTags) {
+            if (typeof entry !== 'string') continue;
+            const tag = entry.trim();
+            if (!tag) continue;
+            const key = tag.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            tags.push(tag);
+        }
+        if (tags.length) metadata.tags = tags;
+    }
+
+    const minPlayers = clampPlayers(raw.minPlayers);
+    const maxPlayers = clampPlayers(raw.maxPlayers);
+    if (minPlayers !== undefined || maxPlayers !== undefined) {
+        const low = minPlayers ?? maxPlayers ?? 2;
+        const high = maxPlayers ?? minPlayers ?? 4;
+        metadata.minPlayers = Math.min(low, high);
+        metadata.maxPlayers = Math.max(low, high);
+    }
+
+    const duration = Number(raw.durationMinutes);
+    if (Number.isFinite(duration) && duration > 0) {
+        metadata.durationMinutes = Math.round(duration);
+    }
+
+    return Object.keys(metadata).length ? metadata : undefined;
+};
 
 /**
  * Validates and normalises a raw quest JSON document (import, custom storage,
@@ -190,6 +259,7 @@ export const normalizeQuestConfig = (raw: unknown): QuestConfig => {
         supportedLanguages: Array.isArray(input.supportedLanguages)
             ? (input.supportedLanguages as LanguageCode[])
             : undefined,
+        metadata: normalizeMetadata(input),
         resources,
         playerColors:
             Array.isArray(input.playerColors) && input.playerColors.length
@@ -245,12 +315,22 @@ export interface QuestScenarioView {
     sourceTitle?: string;
 }
 
+export interface QuestMetadataView {
+    category: string;
+    difficulty: QuestDifficulty;
+    tags: string[];
+    minPlayers: number;
+    maxPlayers: number;
+    durationMinutes?: number;
+}
+
 export interface QuestView {
     key: string;
     raw: QuestConfig;
     name: string;
     description: string;
     category: string;
+    metadata: QuestMetadataView;
     accent: string;
     resources: QuestResourceView[];
     locations: QuestLocationView[];
@@ -338,12 +418,37 @@ export const buildQuestView = (
             }));
     };
 
+    const fallbackCategory = categoryForQuest(config);
+    const category = config.metadata?.category
+        ? getLocalizedString(config.metadata.category, language) || fallbackCategory
+        : fallbackCategory;
+    const boardSize = config.board.locations.length;
+    const difficulty: QuestDifficulty =
+        config.metadata?.difficulty ||
+        (boardSize <= 16 ? 'introductory' : boardSize <= 24 ? 'intermediate' : 'advanced');
+    const tags = config.metadata?.tags?.length
+        ? [...config.metadata.tags]
+        : category
+              .split('·')
+              .map((part) => part.trim())
+              .filter(Boolean);
+    const minPlayers = config.metadata?.minPlayers ?? 2;
+    const maxPlayers = config.metadata?.maxPlayers ?? 4;
+
     return {
         key,
         raw: config,
         name: getLocalizedString(config.name, language),
         description: getLocalizedString(config.description, language),
-        category: categoryForQuest(config),
+        category,
+        metadata: {
+            category,
+            difficulty,
+            tags,
+            minPlayers,
+            maxPlayers,
+            durationMinutes: config.metadata?.durationMinutes,
+        },
         accent: accentForQuest(config),
         resources,
         locations,

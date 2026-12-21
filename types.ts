@@ -71,12 +71,24 @@ export interface ManagedScenario {
 
 export type ScenariosByLocation = Record<string, ManagedScenario[]>;
 
+export type QuestDifficulty = 'introductory' | 'intermediate' | 'advanced';
+
+export interface QuestMetadata {
+    category?: LocalizedString;
+    difficulty?: QuestDifficulty;
+    tags?: string[];
+    minPlayers?: number;
+    maxPlayers?: number;
+    durationMinutes?: number;
+}
+
 export interface QuestConfig {
     name: LocalizedString;
     description: LocalizedString;
     positivity?: number;
     groundingInReality?: boolean;
     supportedLanguages?: LanguageCode[];
+    metadata?: QuestMetadata;
     resources: ResourceDefinition[];
     playerColors: string[];
     board: Board;
@@ -194,14 +206,7 @@ export interface TableDelta {
 }
 
 export type TableCardKind =
-    | 'scenario'
-    | 'chance'
-    | 'chest'
-    | 'fee'
-    | 'rest'
-    | 'info'
-    | 'jail'
-    | 'over';
+    'scenario' | 'chance' | 'chest' | 'fee' | 'rest' | 'info' | 'jail' | 'over';
 
 export interface TableCard {
     kind: TableCardKind;

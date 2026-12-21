@@ -89,10 +89,12 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     onSaveDraft,
     onToast,
 }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
+    const tabLabel = (name: StudioTab) => t(`makerTab${name}`);
     const [step, setStep] = useState<MakerStep>(draftQuest ? 'studio' : 'brief');
     const [tab, setTab] = useState<StudioTab>('Board');
     const [jsonOpen, setJsonOpen] = useState(false);
+    const [dragIndex, setDragIndex] = useState<number | null>(null);
 
     // Brief fields
     const [idea, setIdea] = useState('');
@@ -344,6 +346,18 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         void runScenarioGeneration([location]);
     };
 
+    const moveSpace = (from: number, to: number) => {
+        if (!draftQuest) return;
+        const current = draftQuest.board.locations;
+        if (from === to || to < 0 || to >= current.length || from < 0 || from >= current.length) {
+            return;
+        }
+        const next = [...current];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        handleDraftChange('board', { ...draftQuest.board, locations: next });
+    };
+
     const handleAddFourSpaces = () => {
         if (!draftQuest) return;
         const current = draftQuest.board.locations;
@@ -449,23 +463,20 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
             <article className="paper studio-paper">
                 <div className="paper-band accent-brass" />
                 <div className="studio-body">
-                    <p className="kicker">Quest brief</p>
-                    <h2>What should the table teach?</h2>
-                    <p className="settings-desc">
-                        Describe the idea in a sentence or two. The AI outlines the board, resources,
-                        and decks; you shape it in the studio next.
-                    </p>
+                    <p className="kicker">{t('makerBriefKicker')}</p>
+                    <h2>{t('makerBriefTitle')}</h2>
+                    <p className="settings-desc">{t('makerBriefDesc')}</p>
 
                     <div className="field">
                         <label className="field-label" htmlFor="maker-idea">
-                            Quest idea
+                            {t('makerIdeaLabel')}
                         </label>
                         <textarea
                             id="maker-idea"
                             className="maker-textarea"
                             value={idea}
                             onChange={(event) => setIdea(event.target.value)}
-                            placeholder="A quest about a city preparing for monsoon floods…"
+                            placeholder={t('makerIdeaPlaceholder')}
                         />
                         {ideaNote && <p className="maker-brief-note">{ideaNote}</p>}
                     </div>
@@ -478,7 +489,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             disabled={isLoading || isSubmittingIdea}
                         >
                             <Icon name="spark" />
-                            Surprise me
+                            {t('makerSurpriseMe')}
                         </button>
                         <button
                             className="btn btn-secondary btn-sm"
@@ -486,7 +497,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             onClick={handleEnhanceIdea}
                             disabled={!idea.trim() || isLoading || isSubmittingIdea}
                         >
-                            Enhance idea
+                            {t('makerEnhanceIdea')}
                         </button>
                     </div>
 
@@ -494,7 +505,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
 
                     <div className="maker-brief-grid">
                         <label className="field">
-                            <span className="field-label">Board locations</span>
+                            <span className="field-label">{t('makerBoardLocations')}</span>
                             <input
                                 id="num-locations"
                                 className="text-input"
@@ -502,20 +513,21 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                 value={numLocations}
                                 onChange={(event) =>
                                     setNumLocations(
-                                        Math.max(12, Math.min(40, parseInt(event.target.value, 10) || 20))
+                                        Math.max(
+                                            12,
+                                            Math.min(40, parseInt(event.target.value, 10) || 20)
+                                        )
                                     )
                                 }
                                 step={4}
                                 min={12}
                                 max={40}
                             />
-                            <span className="maker-hint">
-                                12–40 spaces, in groups of four. The ring needs 20, 24, or 32.
-                            </span>
+                            <span className="maker-hint">{t('makerBoardLocationsHint')}</span>
                         </label>
 
                         <label className="field">
-                            <span className="field-label">Target age group</span>
+                            <span className="field-label">{t('makerAgeGroup')}</span>
                             <span className="select-wrap">
                                 <select
                                     id="age-group"
@@ -535,7 +547,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                         </label>
 
                         <label className="field">
-                            <span className="field-label">Scenarios per space</span>
+                            <span className="field-label">{t('makerScenariosPerSpace')}</span>
                             <input
                                 id="num-scenarios"
                                 className="text-input"
@@ -543,24 +555,33 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                 value={numScenarios}
                                 onChange={(event) =>
                                     setNumScenarios(
-                                        Math.max(0, Math.min(3, parseInt(event.target.value, 10) || 0))
+                                        Math.max(
+                                            0,
+                                            Math.min(3, parseInt(event.target.value, 10) || 0)
+                                        )
                                     )
                                 }
                                 min={0}
                                 max={3}
                             />
-                            <span className="maker-hint">0 keeps the quick on-the-spot dilemma.</span>
+                            <span className="maker-hint">{t('makerScenariosPerSpaceHint')}</span>
                         </label>
 
                         <label className="field">
-                            <span className="field-label">Tone</span>
+                            <span className="field-label">{t('makerTone')}</span>
                             <input
                                 type="range"
                                 value={positivity}
                                 onChange={(event) => {
                                     const next = parseFloat(event.target.value);
                                     setPositivity(next);
-                                    setTone(next < 0.34 ? 'Gritty' : next > 0.66 ? 'Optimistic' : 'Balanced');
+                                    setTone(
+                                        next < 0.34
+                                            ? 'Gritty'
+                                            : next > 0.66
+                                              ? 'Optimistic'
+                                              : 'Balanced'
+                                    );
                                 }}
                                 min={0}
                                 max={1}
@@ -573,8 +594,11 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                         </label>
 
                         <div className="field span-2">
-                            <span className="field-label">Supported languages</span>
-                            <div className="maker-brief-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+                            <span className="field-label">{t('makerSupportedLanguages')}</span>
+                            <div
+                                className="maker-brief-grid"
+                                style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+                            >
                                 {LANGUAGES.map((lang) => (
                                     <label className="settings-checkbox-row" key={lang.code}>
                                         <input
@@ -594,10 +618,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                 checked={groundingInReality}
                                 onChange={(event) => setGroundingInReality(event.target.checked)}
                             />
-                            <span>
-                                Ground the quest in current events. Each landed property asks the AI
-                                for a fresh scenario at play time.
-                            </span>
+                            <span>{t('makerGroundingLabel')}</span>
                         </label>
                     </div>
 
@@ -619,12 +640,14 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             onClick={handleGenerateOutline}
                             disabled={isLoading || isSubmittingIdea || !idea.trim()}
                         >
-                            {isLoading ? 'Generating outline…' : 'Generate outline'}
+                            {isLoading ? t('makerGeneratingOutline') : t('makerGenerateOutline')}
                             {!isLoading && <Icon name="arrow" />}
                         </button>
                     </div>
                     <p className="maker-hint">
-                        {draftQuest ? 'Generating again replaces the current draft.' : 'Nothing is generated until you ask for an outline.'}
+                        {draftQuest
+                            ? t('makerGeneratingAgainHint')
+                            : t('makerNothingGeneratedHint')}
                     </p>
                 </div>
             </article>
@@ -671,8 +694,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <strong>Reading level &amp; length</strong>
                     <span>
                         General audience · {locations.length <= 20 ? 'Standard' : 'Long'} game (
-                        {locations.length} spaces) · about {locations.length <= 20 ? '20–30' : '25–35'}{' '}
-                        minutes.
+                        {locations.length} spaces) · about{' '}
+                        {locations.length <= 20 ? '20–30' : '25–35'} minutes.
                     </span>
                 </div>
                 <div className="editor-row">
@@ -735,7 +758,10 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                     const next = [...draftQuest.resources];
                                     next[index] = {
                                         ...next[index],
-                                        name: { ...next[index].name, [language]: event.target.value },
+                                        name: {
+                                            ...next[index].name,
+                                            [language]: event.target.value,
+                                        },
                                     };
                                     handleDraftChange('resources', next);
                                 }}
@@ -780,8 +806,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 <div className="editor-card">
                     <strong>Bankruptcy floor</strong>
                     <span>
-                        A seat leaves the table when any resource reaches its floor (zero by default).
-                        Bars range from the floor to 2× the starting value.
+                        A seat leaves the table when any resource reaches its floor (zero by
+                        default). Bars range from the floor to 2× the starting value.
                     </span>
                 </div>
             </>
@@ -869,7 +895,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         );
         const withoutScenarios = locations.filter(
             (loc) =>
-                (loc.type === BoardLocationType.PROPERTY || loc.type === BoardLocationType.UTILITY) &&
+                (loc.type === BoardLocationType.PROPERTY ||
+                    loc.type === BoardLocationType.UTILITY) &&
                 !(scenariosByLocation[getLocalizedString(loc.name, 'en')] || []).length
         );
         return (
@@ -923,9 +950,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <strong>
                         {withScenarios.length} spaces have story scenarios · {scenarioCount} total
                     </strong>
-                    <span>
-                        {withoutScenarios.length} spaces use an on-the-spot dilemma.
-                    </span>
+                    <span>{withoutScenarios.length} spaces use an on-the-spot dilemma.</span>
                 </div>
 
                 {withScenarios.map((loc) => {
@@ -982,10 +1007,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                         />
                                     </label>
                                     {(scenario.choices || []).map((choice, cIndex) => (
-                                        <div
-                                            key={cIndex}
-                                            style={{ display: 'grid', gap: 6 }}
-                                        >
+                                        <div key={cIndex} style={{ display: 'grid', gap: 6 }}>
                                             <label className="field">
                                                 <span className="field-label">
                                                     Choice {cIndex + 1}
@@ -1109,18 +1131,18 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         const { n, ring, cols, title, cardTitle, cardStory, choices } = previewData;
         const accent = accentForQuest(draftQuest);
         return (
-            <section className="preview-felt" aria-label="Live preview">
+            <section className="preview-felt" aria-label={t('makerLivePreview')}>
                 <div className="preview-head">
                     <div>
-                        <p className="kicker kicker-light">Live preview</p>
-                        <h2>Your table, as players see it</h2>
+                        <p className="kicker kicker-light">{t('makerLivePreview')}</p>
+                        <h2>{t('makerPreviewTitle')}</h2>
                     </div>
                     <button
                         className="btn btn-primary btn-sm"
                         type="button"
                         onClick={() => onLoadQuest(draftQuest)}
                     >
-                        Playtest
+                        {t('makerPlaytest')}
                     </button>
                 </div>
 
@@ -1158,9 +1180,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             .join(' ');
                         const deed = isProperty
                             ? deedColor(
-                                  loc.type === BoardLocationType.UTILITY
-                                      ? 'bg-blue-500'
-                                      : loc.color
+                                  loc.type === BoardLocationType.UTILITY ? 'bg-blue-500' : loc.color
                               )
                             : undefined;
                         return (
@@ -1199,9 +1219,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 <article className="mini-card paper">
                     <div className="paper-band" style={{ background: accent }} />
                     <div className="mini-card-body">
-                        <p className="card-kicker">
-                            Scenario · {previewData.locName || 'Preview'}
-                        </p>
+                        <p className="card-kicker">Scenario · {previewData.locName || 'Preview'}</p>
                         <h3>{cardTitle}</h3>
                         <p className="mini-story">{cardStory}</p>
                         <div className="mini-choice-grid">
@@ -1240,15 +1258,15 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         if (!draftQuest) {
             return (
                 <div className="empty-state">
-                    <strong>No draft yet</strong>
-                    Start from the brief to generate a quest outline.
+                    <strong>{t('makerEmptyTitle')}</strong>
+                    {t('makerEmptyBody')}
                     <div style={{ marginTop: 12 }}>
                         <button
                             className="btn btn-primary"
                             type="button"
                             onClick={() => setStep('brief')}
                         >
-                            Back to brief
+                            {t('makerBackToBrief')}
                         </button>
                     </div>
                 </div>
@@ -1258,15 +1276,17 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         return (
             <>
                 <div className="maker-grid">
-                    <section className="paper studio-paper" aria-label="Quest editor">
+                    <section className="paper studio-paper" aria-label={t('makerEditorAria')}>
                         <div className="paper-band accent-felt" />
                         <div className="studio-body">
                             <div className="studio-title-row">
                                 <div>
                                     <p className="kicker">{title} · draft</p>
-                                    <h2>{tab}</h2>
+                                    <h2>{tabLabel(tab)}</h2>
                                 </div>
-                                <span className="spaces-pill">{locations.length} spaces</span>
+                                <span className="spaces-pill">
+                                    {t('makerSpacesPill', { count: locations.length })}
+                                </span>
                             </div>
 
                             {jsonOpen ? (
@@ -1290,17 +1310,14 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                             Download JSON
                                         </button>
                                     </div>
-                                    <p className="maker-hint">
-                                        Advanced JSON is read-only here. Switch back to the visual
-                                        editor to change the draft.
-                                    </p>
+                                    <p className="maker-hint">{t('makerJsonReadOnlyHint')}</p>
                                 </>
                             ) : (
                                 <>
                                     <div
                                         className="paper-tabs"
                                         role="tablist"
-                                        aria-label="Quest sections"
+                                        aria-label={t('makerQuestSectionsAria')}
                                     >
                                         {STUDIO_TABS.map((tabName) => (
                                             <button
@@ -1311,7 +1328,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                 className={tab === tabName ? 'active' : undefined}
                                                 onClick={() => setTab(tabName)}
                                             >
-                                                {tabName}
+                                                {tabLabel(tabName)}
                                             </button>
                                         ))}
                                     </div>
@@ -1323,9 +1340,68 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                                     loc.type === BoardLocationType.PROPERTY ||
                                                     loc.type === BoardLocationType.UTILITY;
                                                 return (
-                                                    <div className="space-row" key={index}>
+                                                    <div
+                                                        className="space-row"
+                                                        key={index}
+                                                        draggable
+                                                        onDragStart={(event) => {
+                                                            setDragIndex(index);
+                                                            event.dataTransfer?.setData(
+                                                                'text/plain',
+                                                                String(index)
+                                                            );
+                                                        }}
+                                                        onDragOver={(event) =>
+                                                            event.preventDefault()
+                                                        }
+                                                        onDragEnd={() => setDragIndex(null)}
+                                                        onDrop={(event) => {
+                                                            event.preventDefault();
+                                                            const from =
+                                                                dragIndex ??
+                                                                Number(
+                                                                    event.dataTransfer?.getData(
+                                                                        'text/plain'
+                                                                    )
+                                                                );
+                                                            if (Number.isInteger(from)) {
+                                                                moveSpace(from, index);
+                                                            }
+                                                            setDragIndex(null);
+                                                        }}
+                                                    >
                                                         <span className="drag" aria-hidden="true">
                                                             <Icon name="drag" />
+                                                        </span>
+                                                        <span className="space-move-group">
+                                                            <button
+                                                                className="space-move"
+                                                                type="button"
+                                                                aria-label={t('makerMoveUp', {
+                                                                    number: index + 1,
+                                                                })}
+                                                                disabled={index === 0}
+                                                                onClick={() =>
+                                                                    moveSpace(index, index - 1)
+                                                                }
+                                                            >
+                                                                <Icon name="chevron" />
+                                                            </button>
+                                                            <button
+                                                                className="space-move space-move-down"
+                                                                type="button"
+                                                                aria-label={t('makerMoveDown', {
+                                                                    number: index + 1,
+                                                                })}
+                                                                disabled={
+                                                                    index === locations.length - 1
+                                                                }
+                                                                onClick={() =>
+                                                                    moveSpace(index, index + 1)
+                                                                }
+                                                            >
+                                                                <Icon name="chevron" />
+                                                            </button>
                                                         </span>
                                                         <span className="space-no">
                                                             {String(index + 1).padStart(2, '0')}
@@ -1461,7 +1537,10 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                     )}
 
                                     {tab === 'Scenarios' && (
-                                        <div className="space-footer" style={{ justifyContent: 'flex-start' }}>
+                                        <div
+                                            className="space-footer"
+                                            style={{ justifyContent: 'flex-start' }}
+                                        >
                                             <button
                                                 className="btn btn-paper btn-sm"
                                                 type="button"
@@ -1484,26 +1563,40 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                 </div>
 
                 <div className="maker-footer">
-                    <button
-                        className="btn btn-secondary"
-                        type="button"
-                        onClick={handleSaveDraft}
-                    >
-                        Save draft
+                    {!jsonOpen && (
+                        <div className="maker-share-group" aria-label={t('makerShareTitle')}>
+                            <div className="maker-share-copy">
+                                <strong>{t('makerShareTitle')}</strong>
+                                <span className="tiny">{t('makerShareHint')}</span>
+                            </div>
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                type="button"
+                                onClick={handleCopyJson}
+                            >
+                                {t('makerCopyJson')}
+                            </button>
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                type="button"
+                                onClick={handleDownloadJson}
+                            >
+                                {t('makerDownloadJson')}
+                            </button>
+                        </div>
+                    )}
+                    <button className="btn btn-secondary" type="button" onClick={handleSaveDraft}>
+                        {t('makerSaveDraft')}
                     </button>
-                    <button
-                        className="btn btn-secondary"
-                        type="button"
-                        onClick={handleStartOver}
-                    >
-                        Start new brief
+                    <button className="btn btn-secondary" type="button" onClick={handleStartOver}>
+                        {t('makerStartNewBrief')}
                     </button>
                     <button
                         className="btn btn-primary"
                         type="button"
                         onClick={() => onLoadQuest(draftQuest)}
                     >
-                        Continue to Playtest
+                        {t('makerContinuePlaytest')}
                         <Icon name="arrow" />
                     </button>
                 </div>
@@ -1512,20 +1605,24 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
     };
 
     const renderMakerSteps = () => (
-        <ol className="maker-steps" aria-label="Quest creation steps">
-            <li className={step === 'studio' ? 'done' : 'active'} aria-current={step === 'brief' ? 'step' : undefined}>
-                <span className="step-dot">
-                    {step === 'studio' ? <Icon name="check" /> : '1'}
-                </span>
-                Brief
+        <ol className="maker-steps" aria-label={t('makerStepsAria')}>
+            <li
+                className={step === 'studio' ? 'done' : 'active'}
+                aria-current={step === 'brief' ? 'step' : undefined}
+            >
+                <span className="step-dot">{step === 'studio' ? <Icon name="check" /> : '1'}</span>
+                {t('makerStepBrief')}
             </li>
-            <li className={step === 'studio' ? 'active' : undefined} aria-current={step === 'studio' ? 'step' : undefined}>
+            <li
+                className={step === 'studio' ? 'active' : undefined}
+                aria-current={step === 'studio' ? 'step' : undefined}
+            >
                 <span className="step-dot">{step === 'studio' ? '2' : '2'}</span>
-                Studio
+                {t('makerStepStudio')}
             </li>
             <li>
                 <span className="step-dot">3</span>
-                Playtest &amp; share
+                {t('makerStepPlaytest')}
             </li>
         </ol>
     );
@@ -1534,10 +1631,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         <div className="maker">
             <div className="maker-head">
                 <div>
-                    <h1 id="maker-title">Quest Maker</h1>
-                    <p className="page-lede">
-                        Turn an idea into a playable table, one step at a time.
-                    </p>
+                    <h1 id="maker-title">{t('makerTitle')}</h1>
+                    <p className="page-lede">{t('makerLede')}</p>
                 </div>
                 {step === 'studio' && draftQuest && (
                     <button
@@ -1547,7 +1642,7 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                         aria-expanded={jsonOpen}
                         onClick={() => setJsonOpen((open) => !open)}
                     >
-                        {jsonOpen ? 'Back to visual editor' : 'Advanced JSON'}
+                        {jsonOpen ? t('makerBackToVisual') : t('makerAdvancedJson')}
                     </button>
                 )}
             </div>

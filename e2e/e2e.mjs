@@ -28,9 +28,7 @@ import { execFileSync } from 'node:child_process';
 const args = process.argv.slice(2);
 const baseUrlArgIdx = args.indexOf('--base-url');
 const BASE_URL =
-    baseUrlArgIdx >= 0
-        ? args[baseUrlArgIdx + 1]
-        : process.env.BASE_URL || 'http://localhost:4173';
+    baseUrlArgIdx >= 0 ? args[baseUrlArgIdx + 1] : process.env.BASE_URL || 'http://localhost:4173';
 
 const CMD_TIMEOUT_MS = 45_000;
 let passed = 0;
@@ -102,11 +100,19 @@ const goto = (path = '/') => {
     ab(['wait', 1600]);
 };
 
-const reloadHomeClean = () => {
+const dismissOnboarding = () => {
+    if (!waitForSelector('#onboardingDialog', 1200)) return false;
+    clickSelector('#onboardingSkip');
+    ab(['wait', 350]);
+    return true;
+};
+
+const reloadHomeClean = (keepOnboarding = false) => {
     goto('/');
     ab(['eval', 'localStorage.clear()']);
     ab(['eval', 'location.reload()']);
     ab(['wait', 1800]);
+    if (!keepOnboarding) dismissOnboarding();
 };
 
 const overflowScript =
@@ -197,7 +203,7 @@ ab(['set', 'media', 'light', 'reduced-motion']);
 
 // -- 1. Home page -----------------------------------------------------------
 console.log('[1] Play library');
-reloadHomeClean();
+reloadHomeClean(true);
 const title = ab(['get', 'title']);
 const homeText = evalJs('document.body.innerText');
 const questCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
@@ -214,9 +220,71 @@ assert(
 assert(
     'all shipped quests are on the shelf',
     questCount >= SHIPPED_QUESTS.length &&
-        SHIPPED_QUESTS.every((q) => evalJs(`!!document.querySelector('button[data-quest="${q.path}"]')`) === 'true'),
+        SHIPPED_QUESTS.every(
+            (q) => evalJs(`!!document.querySelector('button[data-quest="${q.path}"]')`) === 'true'
+        ),
     `quest card count = ${questCount}`
 );
+console.log('[1b] First-run onboarding');
+const onboardingShown = waitForSelector('#onboardingDialog', 2500);
+assert('first visit shows onboarding dialog', onboardingShown, 'onboarding dialog missing');
+if (onboardingShown) {
+    const onboardingText = evalJs('document.querySelector("#onboardingDialog")?.innerText || ""');
+    assert(
+        'onboarding explains the table and offers skip',
+        /Welcome to QuestCraft/i.test(onboardingText) && /Skip for now/i.test(onboardingText),
+        onboardingText.slice(0, 140)
+    );
+    clickSelector('#onboardingSkip');
+    ab(['wait', 350]);
+    const onboardingGone = evalJs('!document.querySelector("#onboardingDialog")');
+    const onboardingSeen = evalJs(
+        'localStorage.getItem("questcraft-onboarding-complete") === "true"'
+    );
+    assert(
+        'skipping onboarding dismisses it and is remembered',
+        onboardingGone === 'true' && onboardingSeen === 'true',
+        `gone=${onboardingGone} seen=${onboardingSeen}`
+    );
+}
+
+console.log('[1c] Shelf filters');
+const totalCards = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
+ab(['select', '#questDifficultyFilter', 'advanced']);
+ab(['wait', 300]);
+const advancedCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
+const advancedTexts = JSON.parse(
+    evalJs(
+        `JSON.stringify([...document.querySelectorAll('#questGrid .quest-card')].map((c) => c.innerText))`
+    )
+);
+assert(
+    'difficulty filter narrows shelf to advanced quests',
+    advancedCount > 0 &&
+        advancedCount < totalCards &&
+        advancedTexts.every((text) => /Advanced/i.test(text)),
+    `advanced=${advancedCount} total=${totalCards}`
+);
+clickButton('Clear filters');
+ab(['wait', 300]);
+const clearedCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
+assert(
+    'clear filters restores the full shelf',
+    clearedCount === totalCards,
+    `cleared=${clearedCount} total=${totalCards}`
+);
+ab(['select', '#questTagFilter', 'Climate']);
+ab(['wait', 300]);
+const climateCount = Number(evalJs("document.querySelectorAll('#questGrid .quest-card').length"));
+const climateText = evalJs("document.querySelector('#questGrid')?.innerText || ''");
+assert(
+    'tag filter matches quest metadata',
+    climateCount === 1 && /Carbon Crawl/.test(climateText),
+    `climate=${climateCount}`
+);
+clickButton('Clear filters');
+ab(['wait', 300]);
+
 noOverflow('Home 1440');
 const homeA11y = JSON.parse(
     evalJs(
@@ -244,7 +312,11 @@ const ctDoc = evalJs(
     `fetch('/docs/introduction.md').then((r) => r.headers.get('content-type') || 'none')`
 );
 assert('quests/*.json served as JSON', /json/i.test(ctQuest), `got content-type: ${ctQuest}`);
-assert('docs/*.md served as markdown/text', /markdown|text/i.test(ctDoc), `got content-type: ${ctDoc}`);
+assert(
+    'docs/*.md served as markdown/text',
+    /markdown|text/i.test(ctDoc),
+    `got content-type: ${ctDoc}`
+);
 
 // -- 3. Every shipped quest renders the right board layout -------------------
 console.log('[3] Shipped quests render ring/track boards');
@@ -286,15 +358,27 @@ console.log('[4] Full game flow: setup -> roll -> resolve -> pass -> reload -> r
 reloadHomeClean();
 clickSelector('button[data-quest="/quests/paws-&-progress_-city-strays-quest.json"]');
 const setupReady = waitForSelector('#startGameBtn', 5000);
-assert('setup screen appears for a quest', setupReady && /Who's playing/.test(evalJs('document.body.innerText')), 'setup did not render');
+assert(
+    'setup screen appears for a quest',
+    setupReady && /Who's playing/.test(evalJs('document.body.innerText')),
+    'setup did not render'
+);
 if (setupReady) {
     ab(['fill', 'input[aria-label="Seat 1 name"]', 'Asha Rao']);
     const initials = evalJs("document.querySelector('.name-row .name-token')?.textContent.trim()");
-    assert('seat name updates its token initials live', initials === 'AR', `initials="${initials}"`);
+    assert(
+        'seat name updates its token initials live',
+        initials === 'AR',
+        `initials="${initials}"`
+    );
 
     clickSelector('#startGameBtn');
     const gameReady = waitForSelector('.board', 6000);
-    assert('game table renders with Roll button', gameReady && evalJs('!!document.querySelector("#rollBtn")') === 'true', 'roll button missing');
+    assert(
+        'game table renders with Roll button',
+        gameReady && evalJs('!!document.querySelector("#rollBtn")') === 'true',
+        'roll button missing'
+    );
     const gameA11y = JSON.parse(
         evalJs(
             `JSON.stringify({
@@ -312,22 +396,26 @@ if (setupReady) {
         /Paws & Progress/.test(gameA11y.heading) &&
             gameA11y.boardRole === 'group' &&
             gameA11y.dice.length === 2 &&
-            gameA11y.dice.every(
-                (d) => d.role === 'img' && /^Die showing/.test(d.label || '')
-            ),
+            gameA11y.dice.every((d) => d.role === 'img' && /^Die showing/.test(d.label || '')),
         JSON.stringify(gameA11y)
     );
 
     // Seed the two dice to 1 + 2 = 3 so Paws & Progress lands on a property
     // with a pre-written scenario. Grounded quests ask the AI first; we take
     // the pre-written story via Cancel so the flow stays offline-safe.
-    evalJs('(() => { const seq = [0.05, 0.25]; let i = 0; Math.random = () => seq[i++ % seq.length]; return "seeded"; })()');
+    evalJs(
+        '(() => { const seq = [0.05, 0.25]; let i = 0; Math.random = () => seq[i++ % seq.length]; return "seeded"; })()'
+    );
     ab(['click', '#rollBtn']);
     const cardReady = waitForSelector(
         '[data-action="cancel-generation"], [data-action="pregen"], [data-action="choose"], [data-action="continue"]',
         6000
     );
-    assert('rolling the dice lands on and resolves a space card', cardReady, 'no space card appeared');
+    assert(
+        'rolling the dice lands on and resolves a space card',
+        cardReady,
+        'no space card appeared'
+    );
     if (cardReady) {
         if (evalJs('!!document.querySelector(\'[data-action="cancel-generation"]\')') === 'true') {
             ab(['click', '[data-action="cancel-generation"]']);
@@ -341,7 +429,8 @@ if (setupReady) {
             ab(['click', '[data-action="pregen"]']);
             waitForSelector('[data-action="choose"]', 4000);
         }
-        const chooseReady = evalJs('!!document.querySelector(\'[data-action="choose"]\')') === 'true';
+        const chooseReady =
+            evalJs('!!document.querySelector(\'[data-action="choose"]\')') === 'true';
         assert('scenario card offers choices', chooseReady, 'choice buttons did not appear');
         if (chooseReady) {
             ab(['click', '[data-action="choose"]']);
@@ -363,9 +452,17 @@ if (setupReady) {
     }
 
     const turnText = evalJs('document.querySelector(".subbar-turn")?.innerText || ""');
-    assert('turn passes clockwise to Player 2', /Player 2/.test(turnText), `turn text: ${turnText}`);
+    assert(
+        'turn passes clockwise to Player 2',
+        /Player 2/.test(turnText),
+        `turn text: ${turnText}`
+    );
     const savedRaw = evalJs('localStorage.getItem("questcraft-game-state") || ""');
-    assert('game state saves the table snapshot', /"table"/.test(savedRaw), 'saved state missing table');
+    assert(
+        'game state saves the table snapshot',
+        /"table"/.test(savedRaw),
+        'saved state missing table'
+    );
 }
 noOverflow('Game 1440');
 
@@ -393,9 +490,14 @@ if (sessionShown) {
 
     if (resumed) {
         const rulesClicked = clickButton('Rules');
-        const rulesOpen = rulesClicked === 'ok' && waitForSelector('[aria-labelledby="info-dialog-title"]', 2500);
+        const rulesOpen =
+            rulesClicked === 'ok' && waitForSelector('[aria-labelledby="info-dialog-title"]', 2500);
         const rulesText = evalJs('document.querySelector("#info-dialog-title")?.innerText || ""');
-        assert('Rules dialog opens from the in-game top bar', rulesOpen && /Paws & Progress/.test(rulesText), rulesText);
+        assert(
+            'Rules dialog opens from the in-game top bar',
+            rulesOpen && /Paws & Progress/.test(rulesText),
+            rulesText
+        );
         if (rulesOpen) {
             ab(['click', 'button[aria-label="Close dialog"]']);
             ab(['wait', 250]);
@@ -488,7 +590,11 @@ const settingsInfo = JSON.parse(
         `JSON.stringify({ screen: document.body.dataset.screen, sections: [...document.querySelectorAll('.settings-nav a')].map((a) => a.textContent.trim()), heading: document.querySelector('#settings-title')?.textContent || '' })`
     )
 );
-assert('Settings screen renders', settingsClicked === 'ok' && settingsInfo.screen === 'settings', `screen=${settingsInfo.screen}`);
+assert(
+    'Settings screen renders',
+    settingsClicked === 'ok' && settingsInfo.screen === 'settings',
+    `screen=${settingsInfo.screen}`
+);
 assert(
     'Settings exposes four reachable sections',
     settingsInfo.sections.length === 4 &&
@@ -534,7 +640,11 @@ const docsInfo = JSON.parse(
 );
 assert(
     'docs article renders with nav and table of contents',
-    docsReady && docsInfo.screen === 'docs' && docsInfo.len > 300 && docsInfo.nav >= 5 && docsInfo.toc > 0,
+    docsReady &&
+        docsInfo.screen === 'docs' &&
+        docsInfo.len > 300 &&
+        docsInfo.nav >= 5 &&
+        docsInfo.toc > 0,
     JSON.stringify(docsInfo)
 );
 if (docsReady) {
@@ -721,7 +831,12 @@ try {
 }
 const unexpectedPageErrors = pageErrors
     .split('\n')
-    .filter((line) => line.trim() && !/no page errors/i.test(line) && /Error|TypeError|ReferenceError/i.test(line));
+    .filter(
+        (line) =>
+            line.trim() &&
+            !/no page errors/i.test(line) &&
+            /Error|TypeError|ReferenceError/i.test(line)
+    );
 assert(
     'no uncaught page errors during the run',
     unexpectedPageErrors.length === 0,

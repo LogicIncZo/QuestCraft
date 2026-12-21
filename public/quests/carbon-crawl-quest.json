@@ -13,6 +13,16 @@
     },
     "positivity": 0.5,
     "groundingInReality": false,
+    "metadata": {
+        "difficulty": "advanced",
+        "tags": [
+            "Climate",
+            "Sustainability"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 35
+    },
     "resources": [
         {
             "name": { "en": "Cost", "es": "Costo", "hi": "लागत", "ta": "செலவு" },

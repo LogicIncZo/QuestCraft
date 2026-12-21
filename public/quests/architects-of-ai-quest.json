@@ -574,6 +574,17 @@
         }
     ],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "advanced",
+        "tags": [
+            "AI",
+            "Ethics",
+            "Technology"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 40
+    },
     "positivity": 0.5,
     "pregeneratedScenarios": {
         "Data Acquisition": [

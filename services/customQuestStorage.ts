@@ -1,6 +1,7 @@
 import type { QuestConfig } from '../types';
 import { safeGetItem, safeSetItem } from './storageService';
 import { logger } from './logger';
+import { mirrorToIndexedDb } from './persistenceAdapter';
 
 export const CUSTOM_QUESTS_STORAGE_KEY = 'questcraft-custom-quests';
 
@@ -17,5 +18,7 @@ export function loadCustomQuests(): QuestConfig[] {
 }
 
 export function saveCustomQuests(quests: QuestConfig[]): boolean {
-    return safeSetItem(localStorage, CUSTOM_QUESTS_STORAGE_KEY, JSON.stringify(quests));
+    const persisted = safeSetItem(localStorage, CUSTOM_QUESTS_STORAGE_KEY, JSON.stringify(quests));
+    void mirrorToIndexedDb(CUSTOM_QUESTS_STORAGE_KEY, quests);
+    return persisted;
 }

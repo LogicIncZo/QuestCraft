@@ -534,6 +534,63 @@ describe('QuestMakerWizard studio step', () => {
         expect(await screen.findByText('Scenario quota')).toBeInTheDocument();
     });
 
+    it('reorders board spaces with move buttons and drag/drop', () => {
+        renderWizard({ initialDraft: makeQuest() });
+
+        expect((screen.getByLabelText('Space 1 name') as HTMLInputElement).value).toBe('Space 0');
+        expect(screen.getByRole('button', { name: 'Move space 1 up' })).toBeDisabled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Move space 1 down' }));
+        expect((screen.getByLabelText('Space 1 name') as HTMLInputElement).value).toBe('Space 1');
+        expect((screen.getByLabelText('Space 2 name') as HTMLInputElement).value).toBe('Space 0');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Move space 2 up' }));
+        expect((screen.getByLabelText('Space 1 name') as HTMLInputElement).value).toBe('Space 0');
+
+        const rows = Array.from(document.querySelectorAll('.space-row'));
+        const dataTransfer = {
+            data: {} as Record<string, string>,
+            setData(key: string, value: string) {
+                this.data[key] = value;
+            },
+            getData(key: string) {
+                return this.data[key] || '';
+            },
+            effectAllowed: 'move',
+            dropEffect: 'move',
+        };
+        fireEvent.dragStart(rows[0], { dataTransfer });
+        fireEvent.dragOver(rows[2], { dataTransfer });
+        fireEvent.drop(rows[2], { dataTransfer });
+        expect((screen.getByLabelText('Space 3 name') as HTMLInputElement).value).toBe('Space 0');
+        expect((screen.getByLabelText('Space 1 name') as HTMLInputElement).value).toBe('Space 1');
+    });
+
+    it('exposes share actions in the studio footer without opening Advanced JSON', async () => {
+        const onToast = vi.fn();
+        renderWizard({ initialDraft: makeQuest(), onToast });
+
+        expect(document.querySelector('.maker-share-group')).toBeTruthy();
+        expect(screen.getAllByText('Playtest & share').length).toBeGreaterThan(0);
+        const writeText = vi.fn(async () => {});
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText },
+            configurable: true,
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
+        await waitFor(() => expect(onToast).toHaveBeenCalledWith('Quest JSON copied'));
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"Wizard Quest"'));
+
+        const clickSpy = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => {});
+        fireEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
+        expect(clickSpy).toHaveBeenCalled();
+
+        fireEvent.click(document.getElementById('jsonToggle') as HTMLButtonElement);
+        expect(screen.getAllByRole('button', { name: 'Copy JSON' })).toHaveLength(1);
+    });
+
     it('toggles the JSON panel, copies and downloads the draft', async () => {
         const onToast = vi.fn();
         renderWizard({ initialDraft: makeQuest(), onToast });

@@ -18,10 +18,18 @@ export interface Heading {
 interface DocContentProps {
     docId: string;
     kicker?: string;
+    loadingLabel?: string;
+    errorLabel?: string;
     onHeadingsExtracted: (headings: Heading[]) => void;
 }
 
-const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtracted }) => {
+const DocContent: React.FC<DocContentProps> = ({
+    docId,
+    kicker,
+    loadingLabel = 'Loading documentation…',
+    errorLabel = 'Could not load this documentation page. Check your connection and try again.',
+    onHeadingsExtracted,
+}) => {
     const [content, setContent] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -51,9 +59,7 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
             .catch((err) => {
                 if (cancelled) return;
                 console.error(err);
-                setError(
-                    'Could not load this documentation page. Check your connection and try again.'
-                );
+                setError(errorLabel);
             })
             .finally(() => {
                 if (!cancelled) setIsLoading(false);
@@ -61,13 +67,13 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
         return () => {
             cancelled = true;
         };
-    }, [docId, onHeadingsExtracted]);
+    }, [docId, onHeadingsExtracted, errorLabel]);
 
     if (isLoading) {
         return (
             <div className="doc-body">
                 {kicker && <p className="kicker">{kicker}</p>}
-                <p role="status">Loading documentation…</p>
+                <p role="status">{loadingLabel}</p>
             </div>
         );
     }
