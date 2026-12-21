@@ -1510,6 +1510,204 @@ waitForSelector('button[data-template="blank-12"]', 4000);
 clickButton('Play');
 waitForSelector('#questGrid', 4000);
 
+// -- 7c. Classroom quest packs import/export --------------------------------
+console.log('[7c] Classroom quest packs');
+const packQuest = (name) => ({
+    name: { en: name },
+    description: { en: `${name} description` },
+    resources: [{ name: { en: 'Trust' }, icon: 'MoneyIcon', initialValue: 5 }],
+    board: {
+        locations: [
+            { name: { en: 'Start' }, description: { en: 'Begin' }, type: 'START' },
+            { name: { en: 'Finish' }, description: { en: 'End' }, type: 'PROPERTY' },
+        ],
+    },
+});
+const classroomPack = {
+    format: 'questcraft-quest-pack',
+    version: 1,
+    metadata: { name: 'Civics Unit', description: 'Two lessons', language: 'en' },
+    quests: [packQuest('Pack Lesson A'), packQuest('Pack Lesson B'), { name: { en: 'Broken' } }],
+};
+const openImport = () => {
+    clickButton('Import a quest file');
+    return waitForSelector('#import-title', 4000);
+};
+const importModalReady = openImport();
+if (importModalReady) {
+    setInputValue('textarea[aria-label="Quest JSON"]', JSON.stringify(classroomPack));
+    clickButton('Add to shelf');
+    ab(['wait', 300]);
+}
+const packSummary1 = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            ready: !!document.querySelector('[data-import-summary="true"]'),
+            text: document.querySelector('[data-import-summary="true"]')?.innerText || '',
+            stored: JSON.parse(localStorage.getItem('questcraft-custom-quests') || '[]').map((q) => q.name?.en || '')
+        })`
+    )
+);
+assert(
+    'Importing a quest pack adds valid quests and summarizes added, skipped and failed entries',
+    importModalReady &&
+        packSummary1.ready &&
+        /Civics Unit/.test(packSummary1.text) &&
+        /2 added/.test(packSummary1.text) &&
+        /0 skipped \(duplicate\)/.test(packSummary1.text) &&
+        /1 failed/.test(packSummary1.text) &&
+        /1 invalid quest entries were skipped/.test(packSummary1.text) &&
+        JSON.stringify(packSummary1.stored) === JSON.stringify(['Pack Lesson A', 'Pack Lesson B']),
+    JSON.stringify(packSummary1).slice(0, 260)
+);
+if (packSummary1.ready) {
+    clickSelector('[data-action="import-pack-done"]');
+    ab(['wait', 250]);
+}
+const reimportReady = openImport();
+if (reimportReady) {
+    setInputValue('textarea[aria-label="Quest JSON"]', JSON.stringify(classroomPack));
+    clickButton('Add to shelf');
+    ab(['wait', 300]);
+}
+const packSummary2 = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            text: document.querySelector('[data-import-summary="true"]')?.innerText || '',
+            stored: JSON.parse(localStorage.getItem('questcraft-custom-quests') || '[]').length
+        })`
+    )
+);
+assert(
+    'Re-importing the same pack skips duplicates without changing stored quests',
+    reimportReady &&
+        /0 added/.test(packSummary2.text) &&
+        /2 skipped \(duplicate\)/.test(packSummary2.text) &&
+        /Skipped duplicates: Pack Lesson A, Pack Lesson B/.test(packSummary2.text) &&
+        packSummary2.stored === 2,
+    JSON.stringify(packSummary2).slice(0, 260)
+);
+if (packSummary2.text) {
+    clickSelector('[data-action="import-pack-done"]');
+    ab(['wait', 250]);
+}
+const badVersionReady = openImport();
+if (badVersionReady) {
+    setInputValue(
+        'textarea[aria-label="Quest JSON"]',
+        JSON.stringify({ ...classroomPack, version: 2 })
+    );
+    clickButton('Add to shelf');
+    ab(['wait', 250]);
+}
+const badVersion = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            error: document.querySelector('#import-title')?.closest('.modal')?.querySelector('[role="alert"]')?.textContent || '',
+            summary: !!document.querySelector('[data-import-summary="true"]')
+        })`
+    )
+);
+assert(
+    'Unsupported quest pack versions show a localized error and do not import',
+    badVersionReady &&
+        /version is not supported/i.test(badVersion.error) &&
+        badVersion.summary === false,
+    JSON.stringify(badVersion)
+);
+clickButton('Cancel');
+ab(['wait', 250]);
+
+clickButton('Settings');
+waitForSelector('#export-quest-pack', 4000);
+const settingsPackReady = waitForSelector('input[data-pack-quest="Pack Lesson A"]', 4000);
+if (settingsPackReady) {
+    evalJs(
+        `(() => {
+            const a = document.querySelector('input[data-pack-quest="Pack Lesson A"]');
+            const b = document.querySelector('input[data-pack-quest="Pack Lesson B"]');
+            if (a) a.click();
+            if (b) b.click();
+            return 'ok';
+        })()`
+    );
+    ab(['wait', 200]);
+    setInputValue('#quest-pack-name', 'Civics Unit Export');
+    setInputValue('#quest-pack-description', 'For period 2');
+    ab(['wait', 200]);
+}
+const packSelection = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            selected: document.getElementById('quest-pack-selected')?.textContent || '',
+            disabled: document.getElementById('export-quest-pack')?.disabled
+        })`
+    )
+);
+assert(
+    'Settings lets facilitators select custom quests and name a pack for export',
+    settingsPackReady && /2 selected/.test(packSelection.selected) && packSelection.disabled === false,
+    JSON.stringify(packSelection)
+);
+noOverflow('Settings pack builder 1440');
+evalJs(`(() => {
+    window.__qcPackExports = [];
+    window.__qcPackDownloads = [];
+    window.__qcPackOriginalBlob = window.Blob;
+    window.Blob = function (parts, options) {
+        window.__qcPackExports.push({
+            content: Array.isArray(parts) ? parts.map(String).join('') : String(parts || ''),
+            type: (options && options.type) || ''
+        });
+        return new window.__qcPackOriginalBlob(parts, options);
+    };
+    window.Blob.prototype = window.__qcPackOriginalBlob.prototype;
+    window.__qcPackOriginalAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        window.__qcPackDownloads.push(this.download || '');
+    };
+    return 'hooked';
+})()`);
+clickSelector('#export-quest-pack');
+ab(['wait', 300]);
+const packExport = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            files: window.__qcPackDownloads,
+            exports: window.__qcPackExports,
+            toast: document.body.innerText.includes('Quest pack exported')
+        })`
+    )
+);
+evalJs(`(() => {
+    window.Blob = window.__qcPackOriginalBlob;
+    HTMLAnchorElement.prototype.click = window.__qcPackOriginalAnchorClick;
+    return 'restored';
+})()`);
+let exportedPack = null;
+try {
+    exportedPack = JSON.parse(packExport.exports?.[0]?.content || '{}');
+} catch {
+    exportedPack = null;
+}
+assert(
+    'Export downloads a versioned quest pack with metadata and selected quests',
+    packExport.files?.includes('civics-unit-export.questpack.json') &&
+        /application\/json/i.test(packExport.exports?.[0]?.type || '') &&
+        packExport.toast &&
+        exportedPack?.format === 'questcraft-quest-pack' &&
+        exportedPack?.version === 1 &&
+        exportedPack?.metadata?.name === 'Civics Unit Export' &&
+        exportedPack?.metadata?.description === 'For period 2' &&
+        exportedPack?.metadata?.language === 'en' &&
+        exportedPack?.quests?.length === 2 &&
+        exportedPack.quests[0].name.en === 'Pack Lesson A' &&
+        exportedPack.quests[1].name.en === 'Pack Lesson B',
+    JSON.stringify({ files: packExport.files, meta: exportedPack?.metadata, count: exportedPack?.quests?.length }).slice(0, 240)
+);
+clickButton('Play');
+waitForSelector('#questGrid', 4000);
+
 // -- 8. Phone 390 flow + 360 overflow sweep ----------------------------------
 console.log('[8] Phone 390px flow and 360px overflow');
 ab(['set', 'viewport', '390', '844']);

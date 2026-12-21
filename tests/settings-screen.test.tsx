@@ -357,3 +357,147 @@ describe('SettingsScreen navigation, language and quests', () => {
         }
     });
 });
+
+describe('SettingsScreen quest packs (issue #115)', () => {
+    const questA = normalizeQuestConfig({
+        name: { en: 'Pack Quest A' },
+        board: {
+            locations: [{ name: { en: 'Start' }, type: 'START' }],
+        },
+        resources: [{ name: 'Money' }],
+    });
+    const questB = normalizeQuestConfig({
+        name: { en: 'Pack Quest B' },
+        board: {
+            locations: [{ name: { en: 'Start' }, type: 'START' }],
+        },
+        resources: [{ name: 'Money' }],
+    });
+
+    it('selects custom quests and exports a versioned JSON pack', async () => {
+        const onToast = vi.fn();
+        renderSettings({ customQuests: [questA, questB], onToast });
+        const exportButton = document.getElementById('export-quest-pack') as HTMLButtonElement;
+        expect(exportButton).toBeDisabled();
+        expect(screen.getByText('0 selected')).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole('checkbox', { name: 'Select Pack Quest A for pack export' })
+        );
+        expect(
+            screen.getByRole('checkbox', { name: 'Select Pack Quest A for pack export' })
+        ).toBeChecked();
+        expect(
+            screen.getByRole('checkbox', { name: 'Select Pack Quest B for pack export' })
+        ).not.toBeChecked();
+        expect(exportButton).not.toBeDisabled();
+        expect(screen.getByText('1 selected')).toBeInTheDocument();
+
+        fireEvent.change(document.getElementById('quest-pack-name') as HTMLInputElement, {
+            target: { value: 'Unit A Pack' },
+        });
+        fireEvent.change(document.getElementById('quest-pack-description') as HTMLInputElement, {
+            target: { value: 'For period 2' },
+        });
+
+        const blobs: Blob[] = [];
+        const createObjectURL = vi.fn((blob: Blob) => {
+            blobs.push(blob);
+            return 'blob:pack-export';
+        });
+        const revokeObjectURL = vi.fn();
+        const originalCreate = URL.createObjectURL;
+        const originalRevoke = URL.revokeObjectURL;
+        URL.createObjectURL = createObjectURL;
+        URL.revokeObjectURL = revokeObjectURL;
+        let downloaded: { filename: string; href: string } | null = null;
+        const clickSpy = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(function (this: HTMLAnchorElement) {
+                downloaded = { filename: this.download, href: this.href };
+            });
+        try {
+            fireEvent.click(exportButton);
+            expect(onToast).toHaveBeenCalledWith('Quest pack exported');
+            expect(createObjectURL).toHaveBeenCalledTimes(1);
+            expect(revokeObjectURL).toHaveBeenCalledWith('blob:pack-export');
+            expect(downloaded).toEqual({
+                filename: 'unit-a-pack.questpack.json',
+                href: 'blob:pack-export',
+            });
+            expect(blobs[0].type).toContain('application/json');
+            const content = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.readAsText(blobs[0]);
+            });
+            const pack = JSON.parse(content);
+            expect(pack).toMatchObject({
+                format: 'questcraft-quest-pack',
+                version: 1,
+                metadata: {
+                    name: 'Unit A Pack',
+                    description: 'For period 2',
+                    language: 'en',
+                },
+            });
+            expect(pack.quests).toHaveLength(1);
+            expect(pack.quests[0].name).toEqual({ en: 'Pack Quest A' });
+            expect(pack.quests[0].board.locations).toHaveLength(1);
+        } finally {
+            clickSpy.mockRestore();
+            URL.createObjectURL = originalCreate;
+            URL.revokeObjectURL = originalRevoke;
+        }
+    });
+
+    it('uses the default pack name when the name field is empty', async () => {
+        const onToast = vi.fn();
+        renderSettings({ customQuests: [questA], onToast });
+        fireEvent.click(
+            screen.getByRole('checkbox', { name: 'Select Pack Quest A for pack export' })
+        );
+        const blobs: Blob[] = [];
+        const originalCreate = URL.createObjectURL;
+        URL.createObjectURL = vi.fn((blob: Blob) => {
+            blobs.push(blob);
+            return 'blob:default-pack';
+        });
+        const clickSpy = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => {});
+        try {
+            fireEvent.click(document.getElementById('export-quest-pack') as HTMLButtonElement);
+            const content = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.readAsText(blobs[0]);
+            });
+            expect(JSON.parse(content).metadata).toEqual({
+                name: 'Classroom quest pack',
+                description: '',
+                language: 'en',
+            });
+        } finally {
+            clickSpy.mockRestore();
+            URL.createObjectURL = originalCreate;
+        }
+    });
+
+    it('shows a localized error when a stored quest cannot be packed', () => {
+        const onToast = vi.fn();
+        renderSettings({
+            customQuests: [{ name: {} } as any],
+            onToast,
+        });
+        fireEvent.click(screen.getByRole('checkbox'));
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+        fireEvent.click(document.getElementById('export-quest-pack') as HTMLButtonElement);
+        expect(onToast).toHaveBeenCalledWith(
+            'Could not export that quest pack. Check the selected quests and try again.'
+        );
+        logSpy.mockRestore();
+        errorSpy.mockRestore();
+    });
+});

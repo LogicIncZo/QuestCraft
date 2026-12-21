@@ -23,6 +23,7 @@ import { getLocalizedString } from '../utils/localization';
 import { formatNumber } from '../utils/table';
 import { logger } from '../services/logger';
 import ProgressDashboard from './ProgressDashboard';
+import { createQuestPack, downloadQuestPack } from '../services/questPackService';
 
 interface SettingsScreenProps {
     customQuests: QuestConfig[];
@@ -59,6 +60,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const [riskAcknowledged, setRiskAcknowledged] = useState(false);
     const [usage, setUsage] = useState(statsService.getTokenUsage());
     const [activeSection, setActiveSection] = useState<SectionId>('ai');
+    const [selectedQuestNames, setSelectedQuestNames] = useState<string[]>([]);
+    const [packName, setPackName] = useState('');
+    const [packDescription, setPackDescription] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -76,6 +80,11 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         setTestStatus('idle');
         setTestMessage('');
     }, [aiSettings.providerId, aiSettings.model, aiSettings.baseUrl]);
+
+    useEffect(() => {
+        const names = new Set(customQuests.map((quest) => getLocalizedString(quest.name, 'en')));
+        setSelectedQuestNames((prev) => prev.filter((name) => names.has(name)));
+    }, [customQuests]);
 
     const usagePct = usage.limit > 0 ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
     const usageClass = usagePct > 90 ? ' danger' : usagePct > 75 ? ' warn' : '';
@@ -171,6 +180,33 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         void clearLargeRecords();
         onToast(t('settingsDataClearedToast'));
         window.setTimeout(() => window.location.reload(), 250);
+    };
+
+    const toggleQuestSelection = (enName: string, checked: boolean) => {
+        setSelectedQuestNames((prev) =>
+            checked
+                ? Array.from(new Set([...prev, enName]))
+                : prev.filter((name) => name !== enName)
+        );
+    };
+
+    const handleExportPack = () => {
+        const selected = customQuests.filter((quest) =>
+            selectedQuestNames.includes(getLocalizedString(quest.name, 'en'))
+        );
+        if (!selected.length) return;
+        try {
+            const pack = createQuestPack(selected, {
+                name: packName.trim() || t('questPackDefaultName'),
+                description: packDescription.trim(),
+                language,
+            });
+            downloadQuestPack(pack);
+            onToast(t('questPackExportSuccess'));
+        } catch (error) {
+            logger.error('Failed to export quest pack', error);
+            onToast(t('questPackExportError'));
+        }
     };
 
     const downloadQuestJson = (quest: QuestConfig) => {
@@ -512,13 +548,31 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     const enName = getLocalizedString(quest.name, 'en');
                                     return (
                                         <div className="quest-manage-row" key={enName}>
-                                            <div>
-                                                <strong>{name}</strong>
-                                                <span className="tiny">
-                                                    {t('settingsSpaceCustom', {
-                                                        count: quest.board?.locations?.length || 0,
+                                            <div className="quest-manage-main">
+                                                <input
+                                                    className="quest-pack-check"
+                                                    type="checkbox"
+                                                    data-pack-quest={enName}
+                                                    checked={selectedQuestNames.includes(enName)}
+                                                    onChange={(event) =>
+                                                        toggleQuestSelection(
+                                                            enName,
+                                                            event.target.checked
+                                                        )
+                                                    }
+                                                    aria-label={t('questPackSelectQuestAria', {
+                                                        name,
                                                     })}
-                                                </span>
+                                                />
+                                                <div>
+                                                    <strong>{name}</strong>
+                                                    <span className="tiny">
+                                                        {t('settingsSpaceCustom', {
+                                                            count:
+                                                                quest.board?.locations?.length || 0,
+                                                        })}
+                                                    </span>
+                                                </div>
                                             </div>
                                             <div
                                                 className="settings-save-row"
@@ -570,6 +624,61 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 })}
                             </div>
                         )}
+
+                        {customQuests.length > 0 ? (
+                            <div className="quest-pack-builder">
+                                <h3>{t('questPackTitle')}</h3>
+                                <p className="settings-desc">{t('questPackDesc')}</p>
+                                <div className="form-grid">
+                                    <label className="form-field">
+                                        <span className="field-label">
+                                            {t('questPackNameLabel')}
+                                        </span>
+                                        <input
+                                            id="quest-pack-name"
+                                            className="text-input"
+                                            type="text"
+                                            value={packName}
+                                            onChange={(event) => setPackName(event.target.value)}
+                                            placeholder={t('questPackNamePlaceholder')}
+                                        />
+                                    </label>
+                                    <label className="form-field">
+                                        <span className="field-label">
+                                            {t('questPackDescriptionLabel')}
+                                        </span>
+                                        <input
+                                            id="quest-pack-description"
+                                            className="text-input"
+                                            type="text"
+                                            value={packDescription}
+                                            onChange={(event) =>
+                                                setPackDescription(event.target.value)
+                                            }
+                                            placeholder={t('questPackDescriptionPlaceholder')}
+                                        />
+                                    </label>
+                                </div>
+                                <div className="quest-pack-actions">
+                                    <span className="tiny" id="quest-pack-selected">
+                                        {t('questPackSelected', {
+                                            count: selectedQuestNames.length,
+                                        })}
+                                    </span>
+                                    <button
+                                        className="btn btn-paper btn-sm"
+                                        id="export-quest-pack"
+                                        data-action="export-quest-pack"
+                                        type="button"
+                                        onClick={handleExportPack}
+                                        disabled={selectedQuestNames.length === 0}
+                                    >
+                                        <Icon name="import" />
+                                        {t('questPackExport')}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : null}
                     </div>
                 </section>
 

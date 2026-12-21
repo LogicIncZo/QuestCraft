@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ImportQuestModal from '../components/ImportQuestModal';
 import { LanguageProvider } from '../services/i18n';
 import type { QuestConfig } from '../types';
+import { QuestPackError } from '../services/questPackService';
 
 const validQuestRaw = {
     name: { en: 'Imported Quest' },
@@ -212,5 +213,105 @@ describe('ImportQuestModal', () => {
         unmount();
         expect(opener).toHaveFocus();
         opener.remove();
+    });
+});
+
+describe('ImportQuestModal quest packs (issue #115)', () => {
+    const packRaw = {
+        format: 'questcraft-quest-pack',
+        version: 1,
+        metadata: { name: 'Classroom Unit', description: 'Three lessons', language: 'en' },
+        quests: [validQuestRaw],
+    };
+
+    it('imports a quest pack and shows the added/skipped/failed summary', async () => {
+        const onImportPack = vi.fn(() => ({
+            packName: 'Classroom Unit',
+            added: 2,
+            skipped: 1,
+            failed: 1,
+            addedNames: ['Imported Quest', 'Second Quest'],
+            skippedNames: ['Duplicate Quest'],
+        }));
+        const { onClose, onImported, rerender } = renderModal({ onImportPack });
+        fireEvent.change(screen.getByLabelText('Quest JSON'), {
+            target: { value: JSON.stringify(packRaw) },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to shelf' }));
+
+        expect(onImportPack).toHaveBeenCalledTimes(1);
+        expect(onImportPack).toHaveBeenCalledWith(packRaw);
+        expect(onImported).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        const summary = await screen.findByRole('status');
+        expect(summary).toHaveAttribute('data-import-summary', 'true');
+        expect(summary).toHaveTextContent('Pack import summary');
+        expect(summary).toHaveTextContent('Classroom Unit');
+        expect(summary).toHaveTextContent('2 added');
+        expect(summary).toHaveTextContent('1 skipped (duplicate)');
+        expect(summary).toHaveTextContent('1 failed');
+        expect(summary).toHaveTextContent('Skipped duplicates: Duplicate Quest');
+        expect(summary).toHaveTextContent('1 invalid quest entries were skipped.');
+        expect(screen.queryByLabelText('Quest JSON')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a localized error for unsupported pack versions', () => {
+        const onImportPack = vi.fn(() => {
+            throw new QuestPackError('unsupportedVersion');
+        });
+        renderModal({ onImportPack });
+        fireEvent.change(screen.getByLabelText('Quest JSON'), {
+            target: { value: JSON.stringify({ ...packRaw, version: 2 }) },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to shelf' }));
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'This quest pack version is not supported. Only version 1 packs can be imported.'
+        );
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.getByLabelText('Quest JSON')).toBeInTheDocument();
+    });
+
+    it('keeps the pack summary visible when the parent re-renders with a new onClose', async () => {
+        const onImportPack = vi.fn(() => ({
+            packName: 'Classroom Unit',
+            added: 1,
+            skipped: 0,
+            failed: 0,
+            addedNames: ['Imported Quest'],
+            skippedNames: [],
+        }));
+        const { onClose, onImported, rerender } = renderModal({ onImportPack });
+        fireEvent.change(screen.getByLabelText('Quest JSON'), {
+            target: { value: JSON.stringify(packRaw) },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to shelf' }));
+        expect(await screen.findByRole('status')).toHaveTextContent('Classroom Unit');
+
+        rerender(
+            <LanguageProvider>
+                <ImportQuestModal
+                    open={true}
+                    onClose={() => {}}
+                    onImported={onImported}
+                    onImportPack={onImportPack}
+                />
+            </LanguageProvider>
+        );
+        expect(screen.getByRole('status')).toHaveTextContent('Classroom Unit');
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('rejects pack-shaped JSON when pack import is unavailable', () => {
+        renderModal();
+        fireEvent.change(screen.getByLabelText('Quest JSON'), {
+            target: { value: JSON.stringify(packRaw) },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to shelf' }));
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'That file is not a valid QuestCraft quest pack.'
+        );
     });
 });

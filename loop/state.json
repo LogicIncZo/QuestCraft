@@ -365,9 +365,12 @@
             "id": 115,
             "title": "Add classroom quest pack import and export",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Versioned quest pack JSON export/import with validation, duplicate handling, summary.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T22:59:05.050Z",
+            "verifiedHead": "b42354a",
+            "verifiedDirty": true
         },
         {
             "id": 116,

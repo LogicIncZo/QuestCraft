@@ -3,20 +3,33 @@ import type { QuestConfig } from '../types';
 import { Icon } from './Icon';
 import { normalizeQuestConfig, QuestValidationError } from '../utils/questView';
 import { useTranslation } from '../services/i18n';
+import {
+    looksLikeQuestPack,
+    QuestPackError,
+    questPackErrorKey,
+    type QuestPackImportResult,
+} from '../services/questPackService';
 import { useModalFocus } from './useModalFocus';
 
 interface ImportQuestModalProps {
     open: boolean;
     onClose: () => void;
     onImported: (config: QuestConfig) => void;
+    onImportPack?: (raw: unknown) => QuestPackImportResult;
 }
 
-const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onImported }) => {
+const ImportQuestModal: React.FC<ImportQuestModalProps> = ({
+    open,
+    onClose,
+    onImported,
+    onImportPack,
+}) => {
     const { t } = useTranslation();
     const [url, setUrl] = useState('');
     const [json, setJson] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [packSummary, setPackSummary] = useState<QuestPackImportResult | null>(null);
     const urlRef = useRef<HTMLInputElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
 
@@ -26,6 +39,11 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
         if (!open) return;
         setError('');
         setLoading(false);
+        setPackSummary(null);
+    }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
@@ -36,6 +54,27 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
     if (!open) return null;
 
     const importRaw = (raw: unknown) => {
+        if (looksLikeQuestPack(raw)) {
+            if (!onImportPack) {
+                setError(t('questPackErrorShape'));
+                return;
+            }
+            try {
+                const result = onImportPack(raw);
+                setUrl('');
+                setJson('');
+                setError('');
+                setPackSummary(result);
+            } catch (err) {
+                setPackSummary(null);
+                if (err instanceof QuestPackError) {
+                    setError(t(questPackErrorKey(err.code)));
+                } else {
+                    setError(t('importReadError'));
+                }
+            }
+            return;
+        }
         try {
             const config = normalizeQuestConfig(raw);
             setUrl('');
@@ -51,6 +90,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
 
     const submit = async (source: 'url' | 'json' | 'either' = 'either') => {
         if (loading) return;
+        setPackSummary(null);
         const urlValue = url.trim();
         const jsonValue = json.trim();
         if (!urlValue && !jsonValue) {
@@ -133,6 +173,50 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                         </button>
                     </div>
                     <p className="settings-desc">{t('importDescription')}</p>
+                    <p className="tiny import-pack-hint">{t('importPackHint')}</p>
+                    {packSummary ? (
+                        <div className="import-pack-summary" role="status" data-import-summary="true">
+                            <h3>{t('questPackSummaryTitle')}</h3>
+                            <p className="import-pack-name">{packSummary.packName}</p>
+                            <ul className="import-pack-counts">
+                                <li data-summary="added">
+                                    {t('questPackSummaryAdded', { count: packSummary.added })}
+                                </li>
+                                <li data-summary="skipped">
+                                    {t('questPackSummarySkipped', {
+                                        count: packSummary.skipped,
+                                    })}
+                                </li>
+                                <li data-summary="failed">
+                                    {t('questPackSummaryFailed', { count: packSummary.failed })}
+                                </li>
+                            </ul>
+                            {packSummary.skippedNames.length ? (
+                                <p className="tiny">
+                                    {t('questPackSummarySkippedNames', {
+                                        names: packSummary.skippedNames.join(', '),
+                                    })}
+                                </p>
+                            ) : null}
+                            {packSummary.failed > 0 ? (
+                                <p className="tiny">
+                                    {t('questPackSummaryFailedNote', {
+                                        count: packSummary.failed,
+                                    })}
+                                </p>
+                            ) : null}
+                            <div className="modal-actions">
+                                <button
+                                    className="btn btn-primary btn-sm"
+                                    type="button"
+                                    data-action="import-pack-done"
+                                    onClick={onClose}
+                                >
+                                    {t('importDone')}
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();
@@ -195,6 +279,7 @@ const ImportQuestModal: React.FC<ImportQuestModalProps> = ({ open, onClose, onIm
                             </button>
                         </div>
                     </form>
+                    )}
                 </div>
             </div>
         </div>

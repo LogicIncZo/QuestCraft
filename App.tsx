@@ -32,6 +32,7 @@ import { questKey as questKeyFor } from './utils/table';
 import { ConfirmDialogProvider, useConfirmDialog } from './components/ConfirmDialog';
 import OfflineBanner from './components/OfflineBanner';
 import { loadCustomQuests, saveCustomQuests } from './services/customQuestStorage';
+import { applyQuestPackImport, type QuestPackImportResult } from './services/questPackService';
 import {
     clearMakerDraft,
     loadMakerDraft,
@@ -386,6 +387,13 @@ const AppShell: React.FC = () => {
         [showToast, t]
     );
 
+    const handleImportPack = useCallback((raw: unknown): QuestPackImportResult => {
+        const current = loadCustomQuests();
+        const { result, updatedQuests } = applyQuestPackImport(raw, current, saveCustomQuests);
+        if (updatedQuests) setCustomQuests(updatedQuests);
+        return result;
+    }, []);
+
     const handleLoadQuest = useCallback(
         (config: QuestConfig, fromUserAction: boolean = false) => {
             logger.info(`[App] Loading quest: "${getLocalizedString(config.name, 'en')}"`);
@@ -550,6 +558,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onImportPack={handleImportPack}
                             onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
@@ -578,6 +587,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onImportPack={handleImportPack}
                             onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
@@ -602,6 +612,7 @@ const AppShell: React.FC = () => {
                             onResume={handleResume}
                             onNavigate={handleNavigate}
                             onImportQuest={saveCustom}
+                            onImportPack={handleImportPack}
                             onRemixQuest={handleRemixQuest}
                             isMakerModeEnabled={isMakerModeEnabled}
                             onToast={showToast}
@@ -665,6 +676,7 @@ const AppShell: React.FC = () => {
                         onResume={handleResume}
                         onNavigate={handleNavigate}
                         onImportQuest={saveCustom}
+                        onImportPack={handleImportPack}
                         onRemixQuest={handleRemixQuest}
                         isMakerModeEnabled={isMakerModeEnabled}
                         onToast={showToast}

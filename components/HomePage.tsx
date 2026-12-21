@@ -15,6 +15,7 @@ import QuestPreviewDialog from './QuestPreviewDialog';
 import GameRecap from './GameRecap';
 import type { FinishedGameRecord, SavedGameRecord } from '../services/gameStateService';
 import { toGameState } from '../utils/tableGame';
+import type { QuestPackImportResult } from '../services/questPackService';
 
 interface HomePageProps {
     defaultQuests: LoadedQuest[];
@@ -26,6 +27,7 @@ interface HomePageProps {
     onResume: (questKey?: string) => void;
     onNavigate: (page: 'maker' | 'docs' | 'settings' | 'home') => void;
     onImportQuest: (config: QuestConfig) => void;
+    onImportPack?: (raw: unknown) => QuestPackImportResult;
     onDeleteCustomQuest?: (questName: string) => void;
     onEditCustomQuest?: (config: QuestConfig) => void;
     onRemixQuest?: (config: QuestConfig) => void;
@@ -57,6 +59,7 @@ const HomePage: React.FC<HomePageProps> = ({
     onResume,
     onNavigate,
     onImportQuest,
+    onImportPack,
     onRemixQuest,
     isMakerModeEnabled,
     onToast,
@@ -554,6 +557,7 @@ const HomePage: React.FC<HomePageProps> = ({
             <ImportQuestModal
                 open={importOpen}
                 onClose={() => setImportOpen(false)}
+                onImportPack={onImportPack}
                 onImported={(config) => {
                     onImportQuest(config);
                     onToast(

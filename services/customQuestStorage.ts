@@ -19,6 +19,7 @@ export function loadCustomQuests(): QuestConfig[] {
 
 export function saveCustomQuests(quests: QuestConfig[]): boolean {
     const persisted = safeSetItem(localStorage, CUSTOM_QUESTS_STORAGE_KEY, JSON.stringify(quests));
+    if (!persisted) return false;
     void mirrorToIndexedDb(CUSTOM_QUESTS_STORAGE_KEY, quests);
-    return persisted;
+    return true;
 }

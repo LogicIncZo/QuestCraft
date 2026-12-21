@@ -577,3 +577,104 @@ input[type='range'] {
         padding: 0 8px;
     }
 }
+
+/* Classroom quest packs (issue #115) */
+.quest-manage-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.quest-pack-check {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--ink);
+}
+
+.quest-pack-builder {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--paper-line-strong);
+}
+
+.quest-pack-builder h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    line-height: 1.2;
+    color: var(--ink-strong);
+    margin-bottom: 4px;
+}
+
+.quest-pack-builder .form-grid {
+    margin-top: 10px;
+}
+
+.quest-pack-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    margin-top: 12px;
+}
+
+@media (max-width: 480px) {
+    .quest-pack-actions {
+        justify-content: flex-start;
+    }
+
+    .quest-pack-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+.import-pack-hint {
+    margin: 4px 0 10px;
+}
+
+.import-pack-summary {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--paper-line);
+    background: rgba(35, 48, 42, 0.045);
+}
+
+.import-pack-summary h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    line-height: 1.2;
+    color: var(--ink-strong);
+    margin-bottom: 4px;
+}
+
+.import-pack-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+}
+
+.import-pack-counts {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+    padding: 0;
+}
+
+.import-pack-counts li {
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--paper-line);
+    background: var(--paper-bright);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-strong);
+}
