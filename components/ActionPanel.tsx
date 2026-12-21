@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import type {
     LanguageCode,
     TableCard,
@@ -156,6 +156,7 @@ const GameOverCard: React.FC<{
     onBackToShelf: () => void;
 }> = ({ data, language, onPlayAgain, onBackToShelf }) => {
     const { t } = useTranslation();
+    const completedAt = useMemo(() => Date.now(), [data.phase]);
     const quest = data.questConfig;
     const locations = quest.board.locations;
     const ranked = data.players
@@ -225,6 +226,18 @@ const GameOverCard: React.FC<{
                 category={view.category}
                 language={language}
                 questConfig={quest}
+                report={{
+                    language,
+                    questName,
+                    category: view.category,
+                    completedAt,
+                    winnerName: winner.name,
+                    players: data.players.map((player) => player.name),
+                    playerCount: data.players.length,
+                    turns: data.turn,
+                    history: data.history,
+                    questConfig: quest,
+                }}
             />
             <div className="card-actions">
                 <button

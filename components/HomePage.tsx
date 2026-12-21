@@ -278,6 +278,17 @@ const HomePage: React.FC<HomePageProps> = ({
                                         category={gameCategory}
                                         language={language as LanguageCode}
                                         limit={6}
+                                        report={{
+                                            language: language as LanguageCode,
+                                            questName: gameQuestName,
+                                            category: gameCategory,
+                                            completedAt: game.completedAt,
+                                            winnerName: game.winnerName,
+                                            players: game.playerNames,
+                                            playerCount: game.players,
+                                            turns: game.turns,
+                                            history: game.history,
+                                        }}
                                     />
                                 </div>
                             ) : null}

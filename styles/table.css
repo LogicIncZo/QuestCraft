@@ -5990,3 +5990,129 @@ textarea.text-input {
         text-align: left;
     }
 }
+
+/* Session report actions + print-friendly recap (issue #114) */
+.session-report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--paper-line);
+}
+
+.session-report-actions.compact {
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+.session-report-print {
+    display: none;
+}
+
+@media (max-width: 480px) {
+    .session-report-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media print {
+    @page {
+        margin: 16mm 14mm;
+        size: auto;
+    }
+
+    html,
+    body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+        color: #111 !important;
+    }
+
+    body > *:not(.session-report-print) {
+        display: none !important;
+    }
+
+    .session-report-print {
+        display: block !important;
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+        color: #111;
+        background: #fff;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 11pt;
+        line-height: 1.45;
+    }
+
+    .session-report-print h1 {
+        margin: 0 0 10pt;
+        font-size: 19pt;
+        line-height: 1.2;
+        color: #111;
+    }
+
+    .session-report-print h2 {
+        margin: 14pt 0 6pt;
+        padding-bottom: 2pt;
+        border-bottom: 0.75pt solid #888;
+        font-size: 13pt;
+        line-height: 1.25;
+        color: #111;
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    .session-report-print-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4pt 16pt;
+        margin: 0 0 10pt;
+        padding: 8pt 10pt;
+        border: 0.75pt solid #bbb;
+        border-radius: 4pt;
+    }
+
+    .session-report-print-meta div {
+        display: flex;
+        gap: 5pt;
+        min-width: 0;
+    }
+
+    .session-report-print-meta dt {
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .session-report-print-meta dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .session-report-print ol,
+    .session-report-print ul {
+        margin: 0;
+        padding-left: 16pt;
+    }
+
+    .session-report-print li {
+        margin: 0 0 6pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .session-report-print-decisions li div {
+        margin-top: 1.5pt;
+    }
+
+    .session-report-print-footer {
+        margin-top: 14pt;
+        padding-top: 6pt;
+        border-top: 0.75pt solid #bbb;
+        font-size: 9pt;
+        color: #555;
+    }
+}

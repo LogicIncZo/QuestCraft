@@ -4,6 +4,8 @@ import { summarizeTurnHistory } from '../utils/tableGame';
 import { debriefPromptsFor, resourceDisplayName } from '../utils/questView';
 import { getLocalizedString } from '../utils/localization';
 import { useTranslation } from '../services/i18n';
+import SessionReportActions from './SessionReportActions';
+import type { SessionReportInput } from '../services/sessionReportService';
 
 export const DEBRIEF_PROMPT_KEYS = [
     'recapPromptChoice',
@@ -21,6 +23,8 @@ interface GameRecapProps {
     questConfig?: QuestConfig;
     /** Show only the most recent N moments (e.g. in the compact history list). */
     limit?: number;
+    /** When provided, renders export/print actions and a print-friendly report. */
+    report?: SessionReportInput;
 }
 
 const signed = (value: number): string =>
@@ -35,6 +39,7 @@ const GameRecap: React.FC<GameRecapProps> = ({
     language,
     questConfig,
     limit,
+    report,
 }) => {
     const { t } = useTranslation();
     const { moments, largestGain, largestLoss } = summarizeTurnHistory(history);
@@ -163,6 +168,8 @@ const GameRecap: React.FC<GameRecapProps> = ({
                     ))}
                 </ul>
             </div>
+
+            {report ? <SessionReportActions input={report} /> : null}
         </section>
     );
 };

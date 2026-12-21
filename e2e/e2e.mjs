@@ -8,7 +8,8 @@
  *   2. Static assets serve with correct content types
  *   3. Every shipped quest starts a table with the right board layout
  *      (ring for 20/24/32, track for 3/7)
- *   4. Full game flow: pick -> setup -> roll -> resolve -> pass -> reload -> resume
+ *   4. Full game flow: pick -> setup -> roll -> resolve -> pass -> reload -> resume,
+ *      session recap + Markdown/CSV/print report
  *      (including Rules/About dialogs and the End game confirm)
  *   5. AI drawer entry point (chat/audit/usage/model)
  *   6. Settings: five sections + language switch
@@ -741,6 +742,94 @@ assert(
         overActions.some((label) => /Back to the shelf/i.test(label)),
     JSON.stringify(overActions)
 );
+
+// Session report export/print actions save local content and print cleanly.
+evalJs(`(() => {
+    window.__qcReportExports = [];
+    window.__qcReportDownloads = [];
+    window.__qcOriginalBlob = window.Blob;
+    window.Blob = function (parts, options) {
+        window.__qcReportExports.push({
+            content: Array.isArray(parts) ? parts.map(String).join('') : String(parts || ''),
+            type: (options && options.type) || ''
+        });
+        return new window.__qcOriginalBlob(parts, options);
+    };
+    window.Blob.prototype = window.__qcOriginalBlob.prototype;
+    window.__qcOriginalCreateURL = URL.createObjectURL;
+    URL.createObjectURL = function (blob) {
+        return window.__qcOriginalCreateURL.call(URL, blob);
+    };
+    window.__qcOriginalAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        window.__qcReportDownloads.push(this.download || '');
+    };
+    window.__qcOriginalPrint = window.print;
+    window.__qcPrintCalls = 0;
+    window.__qcPrintText = '';
+    window.print = function () {
+        window.__qcPrintCalls += 1;
+        const report = document.querySelector('[data-session-report="print"]');
+        window.__qcPrintText = report ? report.textContent || '' : '';
+    };
+    return 'hooked';
+})()`);
+const reportButtonsReady = waitForSelector('[data-action="export-markdown"]', 4000);
+clickSelector('[data-action="export-markdown"]');
+ab(['wait', 250]);
+clickSelector('[data-action="export-csv"]');
+ab(['wait', 250]);
+clickSelector('[data-action="print-recap"]');
+ab(['wait', 250]);
+const reportExport = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            ready: !!document.querySelector('[data-action="export-markdown"]') && !!document.querySelector('[data-action="export-csv"]') && !!document.querySelector('[data-action="print-recap"]'),
+            files: window.__qcReportDownloads,
+            exports: window.__qcReportExports,
+            printCalls: window.__qcPrintCalls,
+            printText: window.__qcPrintText,
+            printMountedAfter: !!document.querySelector('[data-session-report="print"]'),
+            hasKeyHooks: /apiKey|sessionStorage|promptTemplate/i.test(window.__qcPrintText || '')
+        })`
+    )
+);
+const markdownExport = reportExport.exports.find((entry) => /text\/markdown/.test(entry.type));
+const csvExport = reportExport.exports.find((entry) => /text\/csv/.test(entry.type));
+assert(
+    'finished recap exports Markdown and CSV session reports locally',
+    reportButtonsReady &&
+        reportExport.ready &&
+        reportExport.files.some((name) => /^session-report-.*-\d{8}\.md$/.test(name)) &&
+        reportExport.files.some((name) => /^session-report-.*-\d{8}\.csv$/.test(name)) &&
+        !!markdownExport &&
+        !!csvExport &&
+        /# Session report:/.test(markdownExport.content) &&
+        /Winner:\*\* Asha/.test(markdownExport.content) &&
+        /Choice: Buy spare parts/.test(markdownExport.content) &&
+        /Which choice in Paws & Progress/.test(markdownExport.content) &&
+        /Section,Quest,Date,Players,Winner,Turns/.test(csvExport.content) &&
+        /Decision,/.test(csvExport.content) &&
+        /Buy spare parts/.test(csvExport.content),
+    JSON.stringify({ files: reportExport.files, types: reportExport.exports.map((e) => e.type) })
+);
+assert(
+    'Print action targets a clean print-only recap without app chrome or sensitive data',
+    reportExport.printCalls === 1 &&
+        !reportExport.printMountedAfter &&
+        /Session report: Paws & Progress/i.test(reportExport.printText) &&
+        /Asha/.test(reportExport.printText) &&
+        /Buy spare parts/.test(reportExport.printText) &&
+        !reportExport.hasKeyHooks,
+    JSON.stringify({ printCalls: reportExport.printCalls, mountedAfter: reportExport.printMountedAfter }).slice(0, 240)
+);
+evalJs(`(() => {
+    window.Blob = window.__qcOriginalBlob;
+    URL.createObjectURL = window.__qcOriginalCreateURL;
+    HTMLAnchorElement.prototype.click = window.__qcOriginalAnchorClick;
+    window.print = window.__qcOriginalPrint;
+    return 'restored';
+})()`);
 const historyBeforeRematch = Number(
     evalJs(
         `JSON.parse(localStorage.getItem('questcraft-game-history') || '{}').data?.length || 0`
