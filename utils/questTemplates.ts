@@ -288,10 +288,18 @@ const makeDeedColor = (index: number) => DEED_CYCLE[index % DEED_CYCLE.length];
 const blankQuest = (count: 12 | 20, language: LanguageCode): QuestConfig => {
     const id = count === 12 ? 'blank-12' : 'blank-20';
     const types = BOARD_SHAPES[id];
+    const typeSeen: Record<string, number> = {};
     const locations = types.map((type, index) => {
-        const base =
+        const occurrence = (typeSeen[type] = (typeSeen[type] || 0) + 1);
+        const totalForType = types.filter((entry) => entry === type).length;
+        let base =
             DEFAULT_SPACE_NAMES[type] ||
             localized(`Space ${index}`, `Casilla ${index}`, `खाना ${index}`, `இடம் ${index}`);
+        if (type !== BoardLocationType.PROPERTY && totalForType > 1) {
+            base = Object.fromEntries(
+                Object.entries(base).map(([lang, value]) => [lang, `${value} ${occurrence}`])
+            ) as LocalizedString;
+        }
         const name =
             type === BoardLocationType.PROPERTY
                 ? {

@@ -407,7 +407,9 @@ describe('quest editor cards tab (issue #108)', () => {
 
         expect(screen.getByRole('alert')).toHaveTextContent(/1 resource reference/);
         expect(screen.getByLabelText('Chance deck 1, change 2: resource')).toHaveValue('Legend');
-        expect(screen.getByText(/Unknown resource “Legend”/)).toBeInTheDocument();
+        expect(document.querySelector('.delta-error')).toHaveTextContent(
+            /Unknown resource “Legend”/
+        );
         expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 
         fireEvent.change(screen.getByLabelText('Chance deck 1, change 2: resource'), {

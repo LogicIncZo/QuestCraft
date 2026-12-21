@@ -568,7 +568,7 @@ describe('QuestMakerWizard studio step', () => {
 
     it('exposes share actions in the studio footer without opening Advanced JSON', async () => {
         const onToast = vi.fn();
-        renderWizard({ initialDraft: makeQuest(), onToast });
+        renderWizard({ initialDraft: makeQuest(12), onToast });
 
         expect(document.querySelector('.maker-share-group')).toBeTruthy();
         expect(screen.getAllByText('Playtest & share').length).toBeGreaterThan(0);
@@ -593,7 +593,7 @@ describe('QuestMakerWizard studio step', () => {
 
     it('toggles the JSON panel, copies and downloads the draft', async () => {
         const onToast = vi.fn();
-        renderWizard({ initialDraft: makeQuest(), onToast });
+        renderWizard({ initialDraft: makeQuest(12), onToast });
 
         fireEvent.click(document.getElementById('jsonToggle') as HTMLButtonElement);
         expect(document.getElementById('jsonPanel')).toHaveTextContent('"Wizard Quest"');

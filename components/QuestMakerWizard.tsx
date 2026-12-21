@@ -41,6 +41,12 @@ import {
     createQuestFromTemplate,
     type QuestTemplateId,
 } from '../utils/questTemplates';
+import {
+    validateQuestPreflight,
+    type PreflightIssue,
+    type PreflightResult,
+    type PreflightSection,
+} from '../utils/questValidation';
 import { Icon } from './Icon';
 
 interface QuestMakerPageProps {
@@ -70,6 +76,15 @@ const LANGUAGES: { code: LanguageCode; name: string }[] = [
 ];
 
 const STUDIO_TABS: StudioTab[] = ['Overview', 'Resources', 'Board', 'Cards', 'Scenarios'];
+
+const PREFLIGHT_FIELD_KEYS: Record<string, string> = {
+    'quest-name': 'preflightFieldQuestName',
+    'quest-description': 'preflightFieldQuestDescription',
+    'space-name': 'preflightFieldSpaceName',
+    'space-description': 'preflightFieldSpaceDescription',
+    'resource-name': 'preflightFieldResourceName',
+    'card-description': 'preflightFieldCardDescription',
+};
 
 const RESOURCE_ICON_OPTIONS: ResourceDefinition['icon'][] = [
     'MoneyIcon',
@@ -193,6 +208,13 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         [scenariosByLocation]
     );
 
+    const preflight = useMemo<PreflightResult>(
+        () =>
+            draftQuest
+                ? validateQuestPreflight(draftQuest)
+                : { errors: [], warnings: [], valid: true },
+        [draftQuest]
+    );
     const resourceIssues = useMemo(
         () => (draftQuest ? validateQuestResources(draftQuest) : []),
         [draftQuest]
@@ -446,9 +468,11 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
               : boardSizeIssue === 'group-of-four'
                 ? t('makerBoardGroupError', { count: locations.length })
                 : null;
-    const boardValid = boardSizeIssue === null;
-    const draftValid =
-        boardValid && resourceIssues.length === 0 && referenceIssues.length === 0;
+    const preflightBlocked = preflight.errors.length > 0;
+    const preflightBlockedReason = t('makerPreflightBlockedHint', {
+        count: preflight.errors.length,
+    });
+    const draftValid = preflight.valid;
     const boardInlineError =
         boardNotice === 'min'
             ? t('makerBoardMinError', { min: BOARD_SIZE_MIN })
@@ -677,8 +701,21 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         updateDraft({ ...draftQuest, [deck]: list });
     };
 
+    const handlePlaytest = () => {
+        if (!draftQuest) return;
+        if (preflightBlocked) {
+            onToast?.(preflightBlockedReason);
+            return;
+        }
+        onLoadQuest(draftQuest);
+    };
+
     const handleDownloadJson = () => {
         if (!draftQuest) return;
+        if (preflightBlocked) {
+            onToast?.(preflightBlockedReason);
+            return;
+        }
         const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
             JSON.stringify(draftQuest, null, 2)
         )}`;
@@ -692,6 +729,10 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
 
     const handleCopyJson = () => {
         if (!draftQuest) return;
+        if (preflightBlocked) {
+            onToast?.(preflightBlockedReason);
+            return;
+        }
         const json = JSON.stringify(draftQuest, null, 2);
         if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(json).then(
@@ -1732,7 +1773,9 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                     <button
                         className="btn btn-primary btn-sm"
                         type="button"
-                        onClick={() => onLoadQuest(draftQuest)}
+                        disabled={preflightBlocked}
+                        title={preflightBlocked ? preflightBlockedReason : undefined}
+                        onClick={handlePlaytest}
                     >
                         {t('makerPlaytest')}
                     </button>
@@ -1842,6 +1885,106 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
         );
     };
 
+    const preflightMessage = (issue: PreflightIssue) => {
+        const params: Record<string, string | number> = { ...(issue.params || {}) };
+        if (issue.code === 'localization-missing' && typeof params.field === 'string') {
+            const fieldKey = PREFLIGHT_FIELD_KEYS[params.field];
+            if (fieldKey) {
+                params.field = t(fieldKey, {
+                    number: params.number ?? '',
+                });
+            }
+        }
+        if (params.deck === 'chance') params.deck = t('preflightDeckChance');
+        if (params.deck === 'community') params.deck = t('preflightDeckCommunity');
+        return t(issue.messageKey, params);
+    };
+
+    const jumpToPreflightSection = (section: PreflightSection) => {
+        setJsonOpen(false);
+        setTab(section);
+    };
+
+    const renderPreflight = () => {
+        if (!draftQuest) return null;
+        const issues = [...preflight.errors, ...preflight.warnings];
+        const status =
+            preflight.errors.length > 0
+                ? 'blocked'
+                : preflight.warnings.length > 0
+                  ? 'warnings'
+                  : 'clean';
+        const summary =
+            status === 'blocked'
+                ? t('makerPreflightBlocked', { count: preflight.errors.length })
+                : status === 'warnings'
+                  ? t('makerPreflightWarnings', { count: preflight.warnings.length })
+                  : t('makerPreflightClean');
+        return (
+            <section
+                className={`preflight-panel preflight-${status}`}
+                aria-label={t('makerPreflightTitle')}
+                data-preflight-status={status}
+            >
+                <div className="preflight-head">
+                    <div>
+                        <p className="kicker">{t('makerPreflightTitle')}</p>
+                        <strong>{summary}</strong>
+                    </div>
+                    <div className="preflight-counts">
+                        <span
+                            className="preflight-count preflight-count-error"
+                            data-preflight-error-count={preflight.errors.length}
+                        >
+                            {t('makerPreflightErrorCount', { count: preflight.errors.length })}
+                        </span>
+                        <span
+                            className="preflight-count preflight-count-warning"
+                            data-preflight-warning-count={preflight.warnings.length}
+                        >
+                            {t('makerPreflightWarningCount', {
+                                count: preflight.warnings.length,
+                            })}
+                        </span>
+                    </div>
+                </div>
+                {issues.length > 0 && (
+                    <ul className="preflight-list">
+                        {issues.map((issue) => (
+                            <li
+                                className={`preflight-item preflight-${issue.severity}`}
+                                key={issue.id}
+                                data-preflight-code={issue.code}
+                            >
+                                <span className="preflight-severity">
+                                    {issue.severity === 'error'
+                                        ? t('makerPreflightErrorLabel')
+                                        : t('makerPreflightWarningLabel')}
+                                </span>
+                                <span className="preflight-message">
+                                    {preflightMessage(issue)}
+                                </span>
+                                <button
+                                    className="preflight-jump"
+                                    type="button"
+                                    data-jump-to={issue.section}
+                                    aria-label={t('makerPreflightJumpAria', {
+                                        section: tabLabel(issue.section),
+                                    })}
+                                    onClick={() => jumpToPreflightSection(issue.section)}
+                                >
+                                    {t('makerPreflightJump', {
+                                        section: tabLabel(issue.section),
+                                    })}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+        );
+    };
+
     /* ----------------------------------------------------------------------
        Studio shell
        ---------------------------------------------------------------------- */
@@ -1881,6 +2024,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                 </span>
                             </div>
 
+                            {renderPreflight()}
+
                             {jsonOpen ? (
                                 <>
                                     <pre className="json-panel" id="jsonPanel">
@@ -1890,6 +2035,12 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                         <button
                                             className="btn btn-paper btn-sm"
                                             type="button"
+                                            disabled={preflightBlocked}
+                                            title={
+                                                preflightBlocked
+                                                    ? preflightBlockedReason
+                                                    : undefined
+                                            }
                                             onClick={handleCopyJson}
                                         >
                                             Copy JSON
@@ -1897,6 +2048,12 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                                         <button
                                             className="btn btn-paper btn-sm"
                                             type="button"
+                                            disabled={preflightBlocked}
+                                            title={
+                                                preflightBlocked
+                                                    ? preflightBlockedReason
+                                                    : undefined
+                                            }
                                             onClick={handleDownloadJson}
                                         >
                                             Download JSON
@@ -2201,6 +2358,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             <button
                                 className="btn btn-secondary btn-sm"
                                 type="button"
+                                disabled={preflightBlocked}
+                                title={preflightBlocked ? preflightBlockedReason : undefined}
                                 onClick={handleCopyJson}
                             >
                                 {t('makerCopyJson')}
@@ -2208,11 +2367,18 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                             <button
                                 className="btn btn-secondary btn-sm"
                                 type="button"
+                                disabled={preflightBlocked}
+                                title={preflightBlocked ? preflightBlockedReason : undefined}
                                 onClick={handleDownloadJson}
                             >
                                 {t('makerDownloadJson')}
                             </button>
                         </div>
+                    )}
+                    {preflightBlocked && (
+                        <p className="maker-error preflight-block-note">
+                            {preflightBlockedReason}
+                        </p>
                     )}
                     <button
                         className="btn btn-secondary"
@@ -2229,7 +2395,8 @@ const QuestMakerPage: React.FC<QuestMakerPageProps> = ({
                         className="btn btn-primary"
                         type="button"
                         disabled={!draftValid}
-                        onClick={() => onLoadQuest(draftQuest)}
+                        title={preflightBlocked ? preflightBlockedReason : undefined}
+                        onClick={handlePlaytest}
                     >
                         {t('makerContinuePlaytest')}
                         <Icon name="arrow" />

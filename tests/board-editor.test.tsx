@@ -165,6 +165,14 @@ describe('board space add and remove (issue #107)', () => {
         const appended = appendBoardSpaces(makeQuest(12), 1);
         expect(appended.board.locations).toHaveLength(13);
         expect(appended.board.locations[12].name.en).toBe('New space 13');
+
+        const repeated = appendBoardSpaces(makeQuest(12), 4);
+        const trimmed = removeSpaceFromQuest(repeated, 2).quest;
+        const reAdded = appendBoardSpaces(trimmed, 1);
+        expect(reAdded.board.locations).toHaveLength(16);
+        expect(reAdded.board.locations[15].name.en).toBe('New space 17');
+        const names = reAdded.board.locations.map((location) => location.name.en);
+        expect(new Set(names).size).toBe(names.length);
     });
 
     it('adds one localized space, warns about groups of four and blocks save/playtest', () => {

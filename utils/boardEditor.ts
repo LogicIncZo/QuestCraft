@@ -14,13 +14,29 @@ const locationScenarioKey = (location: BoardLocation): string =>
 
 export function appendBoardSpaces(config: QuestConfig, count: number): QuestConfig {
     const current = config.board.locations;
-    const start = current.length + 1;
-    const added: BoardLocation[] = Array.from({ length: count }, (_, offset) => ({
-        name: newSpaceName(start + offset),
-        description: { en: '' },
-        type: BoardLocationType.PROPERTY,
-        color: 'bg-amber-600',
-    }));
+    const usedNames = new Set(
+        current.map((location) =>
+            getLocalizedString(location.name, 'en')
+                .trim()
+                .toLowerCase()
+        )
+    );
+    let nextNumber = current.length + 1;
+    const added: BoardLocation[] = Array.from({ length: count }, () => {
+        let name = newSpaceName(nextNumber);
+        while (usedNames.has(getLocalizedString(name, 'en').toLowerCase())) {
+            nextNumber += 1;
+            name = newSpaceName(nextNumber);
+        }
+        usedNames.add(getLocalizedString(name, 'en').toLowerCase());
+        nextNumber += 1;
+        return {
+            name,
+            description: { en: '' },
+            type: BoardLocationType.PROPERTY,
+            color: 'bg-amber-600',
+        };
+    });
     return {
         ...config,
         board: {

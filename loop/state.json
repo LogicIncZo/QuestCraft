@@ -299,9 +299,12 @@
             "id": 109,
             "title": "Add preflight validation and health check before playtest or share",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Pure validation blocking/warnings; Preflight panel; block Playtest/Copy/Download on errors.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-21T21:27:06.239Z",
+            "verifiedHead": "fcd5125",
+            "verifiedDirty": true
         },
         {
             "id": 110,

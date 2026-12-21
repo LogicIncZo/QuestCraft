@@ -968,6 +968,80 @@ assert(
         !templateInfo.loading,
     JSON.stringify(templateInfo)
 );
+const preflightState = () =>
+    JSON.parse(
+        evalJs(
+            `(() => {
+                const panel = document.querySelector('.preflight-panel');
+                const btn = (label) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+                return JSON.stringify({
+                    status: panel?.dataset.preflightStatus || '',
+                    errors: document.querySelector('[data-preflight-error-count]')?.textContent || '',
+                    warnings: document.querySelector('[data-preflight-warning-count]')?.textContent || '',
+                    playtestDisabled: btn('Playtest')?.disabled,
+                    continueDisabled: [...document.querySelectorAll('button')].find((b) => /Continue to Playtest/i.test(b.textContent))?.disabled,
+                    copyDisabled: btn('Copy JSON')?.disabled,
+                    downloadDisabled: btn('Download JSON')?.disabled
+                });
+            })()`
+        )
+    );
+const cleanPreflight = preflightState();
+assert(
+    'Valid template shows clean preflight and enables playtest and sharing',
+    cleanPreflight.status === 'clean' &&
+        /^0 errors/.test(cleanPreflight.errors) &&
+        cleanPreflight.playtestDisabled === false &&
+        cleanPreflight.continueDisabled === false &&
+        cleanPreflight.copyDisabled === false &&
+        cleanPreflight.downloadDisabled === false,
+    JSON.stringify(cleanPreflight)
+);
+evalJs(
+    `(() => {
+        window.__copiedQuestJson = '';
+        window.__downloadedQuest = null;
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async (text) => { window.__copiedQuestJson = text; } }
+        });
+        const originalClick = HTMLAnchorElement.prototype.click;
+        window.__restoreAnchorClick = () => { HTMLAnchorElement.prototype.click = originalClick; };
+        HTMLAnchorElement.prototype.click = function () {
+            window.__downloadedQuest = { download: this.download, href: String(this.href).slice(0, 40) };
+        };
+        return 'ok';
+    })()`
+);
+clickButton('Copy JSON');
+ab(['wait', 250]);
+clickButton('Download JSON');
+ab(['wait', 250]);
+const sharedJson = JSON.parse(
+    evalJs(
+        `(() => {
+            const copied = window.__copiedQuestJson || '';
+            const downloaded = window.__downloadedQuest;
+            if (window.__restoreAnchorClick) window.__restoreAnchorClick();
+            return JSON.stringify({
+                copiedTemplate: copied.includes('"Classroom starter"') && copied.includes('"resources"'),
+                copiedLength: copied.length,
+                downloadedName: downloaded?.download || '',
+                downloadedHref: downloaded?.href || '',
+                toast: document.body.innerText.includes('Quest JSON copied')
+            });
+        })()`
+    )
+);
+assert(
+    'Valid template share actions copy and download JSON',
+    sharedJson.copiedTemplate &&
+        sharedJson.copiedLength > 100 &&
+        sharedJson.downloadedName === 'classroom-starter.json' &&
+        sharedJson.downloadedHref.startsWith('data:text/json') &&
+        sharedJson.toast,
+    JSON.stringify(sharedJson)
+);
 const boardState = () =>
     JSON.parse(
         evalJs(
@@ -1019,6 +1093,17 @@ assert(
         removedThird.rows === 15 &&
         /groups of four/i.test(removedThird.error),
     JSON.stringify(removedThird)
+);
+const blockedPreflight = preflightState();
+assert(
+    'Blocking preflight errors disable playtest and share actions',
+    blockedPreflight.status === 'blocked' &&
+        /1 error/.test(blockedPreflight.errors) &&
+        blockedPreflight.playtestDisabled === true &&
+        blockedPreflight.continueDisabled === true &&
+        blockedPreflight.copyDisabled === true &&
+        blockedPreflight.downloadDisabled === true,
+    JSON.stringify(blockedPreflight)
 );
 evalJs(`document.querySelector('[data-action="add-space"]')?.click()`);
 ab(['wait', 200]);
