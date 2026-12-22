@@ -24,6 +24,17 @@ import { formatNumber } from '../utils/table';
 import { logger } from '../services/logger';
 import ProgressDashboard from './ProgressDashboard';
 import { createQuestPack, downloadQuestPack } from '../services/questPackService';
+import {
+    BackupError,
+    backupErrorKey,
+    createBackup,
+    downloadBackup,
+    parseBackupText,
+    restoreBackup,
+    type BackupRestoreMode,
+    type BackupRestoreSummary,
+    type ParsedBackup,
+} from '../services/backupService';
 
 interface SettingsScreenProps {
     customQuests: QuestConfig[];
@@ -33,9 +44,20 @@ interface SettingsScreenProps {
     onNavigateHome: () => void;
     onToast: (message: string) => void;
     isMakerModeEnabled: boolean;
+    onDataRestored?: () => void;
 }
 
 type SectionId = 'ai' | 'language' | 'progress' | 'quests' | 'data';
+
+const readBackupFileText = async (file: File): Promise<string> => {
+    if (typeof file.text === 'function') return file.text();
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(reader.error || new Error('Could not read backup file'));
+        reader.readAsText(file);
+    });
+};
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({
     customQuests,
@@ -45,6 +67,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onNavigateHome,
     onToast,
     isMakerModeEnabled,
+    onDataRestored,
 }) => {
     const { t, language, setLanguage } = useTranslation();
     const confirm = useConfirmDialog();
@@ -63,6 +86,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const [selectedQuestNames, setSelectedQuestNames] = useState<string[]>([]);
     const [packName, setPackName] = useState('');
     const [packDescription, setPackDescription] = useState('');
+    const [includeAuditLogs, setIncludeAuditLogs] = useState(false);
+    const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+    const [restoreMode, setRestoreMode] = useState<BackupRestoreMode>('merge');
+    const [restoreSummary, setRestoreSummary] = useState<BackupRestoreSummary | null>(null);
+    const [backupError, setBackupError] = useState<string | null>(null);
+    const [restoreBusy, setRestoreBusy] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -180,6 +210,78 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         void clearLargeRecords();
         onToast(t('settingsDataClearedToast'));
         window.setTimeout(() => window.location.reload(), 250);
+    };
+
+    const handleExportBackup = () => {
+        try {
+            const backup = createBackup({ includeAuditLogs });
+            downloadBackup(backup);
+            onToast(t('backupExportSuccess'));
+        } catch (error) {
+            logger.error('Failed to export backup', error);
+            onToast(t('backupExportError'));
+        }
+    };
+
+    const handleBackupFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        setBackupError(null);
+        setRestoreSummary(null);
+        setPendingBackup(null);
+        try {
+            const text = await readBackupFileText(file);
+            const parsed = parseBackupText(text);
+            setPendingBackup(parsed);
+            setRestoreMode('merge');
+        } catch (error) {
+            const key =
+                error instanceof BackupError ? backupErrorKey(error.code) : 'backupErrorRead';
+            setBackupError(t(key));
+        }
+    };
+
+    const clearPendingBackup = () => {
+        setPendingBackup(null);
+        setRestoreMode('merge');
+        setBackupError(null);
+    };
+
+    const handleRestoreBackup = async () => {
+        if (!pendingBackup || restoreBusy) return;
+        const confirmed = await confirm({
+            title: t('backupRestoreConfirmTitle'),
+            message:
+                restoreMode === 'replace'
+                    ? t('backupRestoreConfirmReplace')
+                    : t('backupRestoreConfirmMerge'),
+            confirmLabel: t('backupRestoreConfirmButton'),
+            cancelLabel: t('backupRestoreCancel'),
+            tone: restoreMode === 'replace' ? 'danger' : 'primary',
+        });
+        if (!confirmed) return;
+        setRestoreBusy(true);
+        setBackupError(null);
+        try {
+            const summary = await restoreBackup(pendingBackup, {
+                mode: restoreMode,
+                includeAuditLogs,
+            });
+            setRestoreSummary(summary);
+            setPendingBackup(null);
+            setRestoreMode('merge');
+            onDataRestored?.();
+            onToast(t('backupRestoreSuccess'));
+        } catch (error) {
+            const key =
+                error instanceof BackupError ? backupErrorKey(error.code) : 'backupErrorStorage';
+            const message = t(key);
+            setBackupError(message);
+            onToast(message);
+        } finally {
+            setRestoreBusy(false);
+        }
     };
 
     const toggleQuestSelection = (enName: string, checked: boolean) => {
@@ -682,54 +784,210 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
                 </section>
 
-                <section className="paper settings-card danger-card" id="settings-data">
+                <section className="paper settings-card" id="settings-data">
                     <div className="settings-card-body">
                         <h2>{t('settingsDataTitle')}</h2>
                         <p className="settings-desc">{t('settingsDataDesc')}</p>
-                        <div className="danger-row">
-                            <div>
-                                <strong>{t('settingsReplayTour')}</strong>
-                                <p className="tiny">{t('settingsReplayTourDesc')}</p>
+                        <div className="backup-panel" id="backup-panel">
+                            <h3>{t('backupTitle')}</h3>
+                            <p className="tiny">{t('backupDesc')}</p>
+                            <label className="settings-checkbox-row" htmlFor="backup-include-audit">
+                                <input
+                                    id="backup-include-audit"
+                                    type="checkbox"
+                                    checked={includeAuditLogs}
+                                    onChange={(event) => setIncludeAuditLogs(event.target.checked)}
+                                />
+                                <span>{t('backupIncludeAudit')}</span>
+                            </label>
+                            <div className="backup-actions">
+                                <button
+                                    className="btn btn-paper btn-sm"
+                                    id="export-backup-btn"
+                                    data-action="export-backup"
+                                    type="button"
+                                    onClick={handleExportBackup}
+                                >
+                                    <Icon name="import" />
+                                    {t('backupExportButton')}
+                                </button>
+                                <div className="backup-restore-pick">
+                                    <input
+                                        ref={fileInputRef}
+                                        id="backup-file-input"
+                                        className="sr-only"
+                                        type="file"
+                                        accept=".json,application/json"
+                                        aria-label={t('backupRestoreLabel')}
+                                        onChange={handleBackupFileChange}
+                                    />
+                                    <button
+                                        className="btn btn-secondary btn-sm"
+                                        id="choose-backup-btn"
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                    >
+                                        <Icon name="import" />
+                                        {t('backupRestoreChooseFile')}
+                                    </button>
+                                </div>
                             </div>
-                            <button
-                                className="btn btn-secondary"
-                                id="replayTourBtn"
-                                type="button"
-                                onClick={() => onboardingService.reset()}
-                            >
-                                {t('settingsReplayTour')}
-                            </button>
+                            {backupError ? (
+                                <p className="backup-error" id="backup-error" role="status">
+                                    {backupError}
+                                </p>
+                            ) : null}
+                            {pendingBackup ? (
+                                <div className="backup-pending" id="backup-restore-pending">
+                                    <p className="backup-ready" id="backup-restore-ready">
+                                        {t('backupRestoreReady', {
+                                            quests: pendingBackup.available.customQuests,
+                                            saves: pendingBackup.available.activeSaves,
+                                            history: pendingBackup.available.finishedHistory,
+                                            logs: pendingBackup.available.auditLogs,
+                                        })}
+                                    </p>
+                                    {pendingBackup.available.auditLogs > 0 && !includeAuditLogs ? (
+                                        <p className="tiny backup-note">
+                                            {t('backupAuditSkippedNote')}
+                                        </p>
+                                    ) : null}
+                                    <fieldset className="backup-mode-group">
+                                        <legend>{t('backupRestoreModeLegend')}</legend>
+                                        <label className="backup-mode-option">
+                                            <input
+                                                type="radio"
+                                                name="backup-restore-mode"
+                                                value="merge"
+                                                id="backup-mode-merge"
+                                                checked={restoreMode === 'merge'}
+                                                onChange={() => setRestoreMode('merge')}
+                                            />
+                                            <span>
+                                                <strong>{t('backupRestoreModeMerge')}</strong>
+                                                <span className="tiny">
+                                                    {t('backupRestoreModeMergeDesc')}
+                                                </span>
+                                            </span>
+                                        </label>
+                                        <label className="backup-mode-option">
+                                            <input
+                                                type="radio"
+                                                name="backup-restore-mode"
+                                                value="replace"
+                                                id="backup-mode-replace"
+                                                checked={restoreMode === 'replace'}
+                                                onChange={() => setRestoreMode('replace')}
+                                            />
+                                            <span>
+                                                <strong>{t('backupRestoreModeReplace')}</strong>
+                                                <span className="tiny">
+                                                    {t('backupRestoreModeReplaceDesc')}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </fieldset>
+                                    <div className="backup-actions">
+                                        <button
+                                            className="btn btn-primary btn-sm"
+                                            id="restore-backup-btn"
+                                            data-action="restore-backup"
+                                            type="button"
+                                            disabled={restoreBusy}
+                                            onClick={handleRestoreBackup}
+                                        >
+                                            {t('backupRestoreButton')}
+                                        </button>
+                                        <button
+                                            className="btn btn-paper btn-sm"
+                                            id="cancel-backup-btn"
+                                            type="button"
+                                            disabled={restoreBusy}
+                                            onClick={clearPendingBackup}
+                                        >
+                                            {t('backupRestoreCancel')}
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : null}
+                            {restoreSummary ? (
+                                <div
+                                    className="backup-summary"
+                                    id="backup-restore-summary"
+                                    role="status"
+                                >
+                                    <strong>{t('backupSummaryTitle')}</strong>
+                                    <p className="tiny">
+                                        {t('backupSummaryTotals', {
+                                            restored: restoreSummary.totalRestored,
+                                            skipped: restoreSummary.skipped,
+                                        })}
+                                    </p>
+                                    <p className="tiny">
+                                        {t('backupSummaryBreakdown', {
+                                            settings: restoreSummary.restored.settings,
+                                            quests: restoreSummary.restored.customQuests,
+                                            saves: restoreSummary.restored.activeSaves,
+                                            history: restoreSummary.restored.finishedHistory,
+                                            stats: restoreSummary.restored.stats,
+                                            prefs: restoreSummary.restored.preferences,
+                                            logs: restoreSummary.restored.auditLogs,
+                                        })}
+                                    </p>
+                                    {restoreSummary.warnings.includes('localOnly') ? (
+                                        <p className="tiny backup-note">
+                                            {t('backupWarningLocalOnly')}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
                         </div>
-                        <div className="danger-row">
-                            <div>
-                                <strong>{t('settingsResetCoach')}</strong>
-                                <p className="tiny">{t('settingsResetCoachDesc')}</p>
+                        <div className="backup-danger-zone">
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsReplayTour')}</strong>
+                                    <p className="tiny">{t('settingsReplayTourDesc')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-secondary"
+                                    id="replayTourBtn"
+                                    type="button"
+                                    onClick={() => onboardingService.reset()}
+                                >
+                                    {t('settingsReplayTour')}
+                                </button>
                             </div>
-                            <button
-                                className="btn btn-secondary"
-                                id="resetCoachBtn"
-                                type="button"
-                                onClick={() => {
-                                    helpService.resetCoach();
-                                    onToast(t('settingsCoachResetToast'));
-                                }}
-                            >
-                                {t('settingsResetCoachButton')}
-                            </button>
-                        </div>
-                        <div className="danger-row">
-                            <div>
-                                <strong>{t('settingsResetTitle')}</strong>
-                                <p className="tiny">{t('settingsResetBody')}</p>
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsResetCoach')}</strong>
+                                    <p className="tiny">{t('settingsResetCoachDesc')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-secondary"
+                                    id="resetCoachBtn"
+                                    type="button"
+                                    onClick={() => {
+                                        helpService.resetCoach();
+                                        onToast(t('settingsCoachResetToast'));
+                                    }}
+                                >
+                                    {t('settingsResetCoachButton')}
+                                </button>
                             </div>
-                            <button
-                                className="btn btn-danger-ghost"
-                                id="resetBtn"
-                                type="button"
-                                onClick={handleResetApp}
-                            >
-                                {t('settingsResetButton')}
-                            </button>
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsResetTitle')}</strong>
+                                    <p className="tiny">{t('settingsResetBody')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-danger-ghost"
+                                    id="resetBtn"
+                                    type="button"
+                                    onClick={handleResetApp}
+                                >
+                                    {t('settingsResetButton')}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </section>

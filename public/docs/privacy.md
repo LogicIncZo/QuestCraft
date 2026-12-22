@@ -62,6 +62,7 @@ You have complete control over the data stored in your browser.
 
 - **Viewing & Clearing Logs:** You can view the AI Audit Log from the **Settings** menu and clear all logs from there.
 - **Deleting Custom Quests:** You can manage and delete your saved custom quests from **Settings → Quests** or the library.
+- **Backup & restore:** **Settings → Data & privacy → Backup & restore** lets you download a versioned JSON backup of settings, custom quests, saved games, finished history, stats, and preferences, then restore it on this or another device. AI audit logs (which contain prompts and responses) are excluded unless you opt in. Session API keys are never exported or imported. Restoring validates the file before changing anything, lets you choose merge or replace with confirmation, reports restored and skipped counts, and rolls back if browser storage is full or unavailable.
 - **Complete Reset:** The **Reset data** button in **Settings → Data & privacy** clears all `questcraft-*` entries from `localStorage`, `sessionStorage`, and the IndexedDB mirror, returning the app to its default state.
 
 Your privacy is paramount. By offering both a convenient Community Gateway and a direct-to-provider API key option, we aim to give you both a powerful tool and complete control over your information.

@@ -136,6 +136,16 @@ export const readLargeRecord = async <T>(key: string): Promise<LargeRecordRead<T
     }
 };
 
+/** Removes one record from the IndexedDB mirror without touching localStorage. */
+export const deleteIndexedDbRecord = async (key: string): Promise<void> => {
+    if (!isIndexedDbAvailable()) return;
+    try {
+        await idbDelete([key]);
+    } catch (error) {
+        logger.warn(`[Persistence] Could not delete "${key}" from IndexedDB.`, error);
+    }
+};
+
 export const removeLargeRecord = async (key: string): Promise<void> => {
     safeRemoveItem(localStorage, key);
     if (!isIndexedDbAvailable()) return;

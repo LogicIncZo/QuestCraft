@@ -23,7 +23,8 @@ sigue limitado y cómo obtener ayuda.
 
 QuestCraft guarda las misiones, ajustes, estadísticas, registros de auditoría y partidas
 guardadas en el localStorage de este navegador. En la beta no hay cuentas ni sincronización en la nube,
-así que borrar los datos del navegador o usar otro dispositivo empieza de cero. Usa **Configuración → Datos y privacidad → Restablecer datos**
+así que borrar los datos del navegador o usar otro dispositivo empieza de cero salvo que muevas tus datos manualmente. Usa **Configuración → Datos y privacidad → Copia de seguridad y restauración**
+para descargar una copia JSON versionada (las claves de API de sesión nunca se incluyen y los registros de auditoría son opcionales) y restaurarla en otro dispositivo combinando o reemplazando datos. Usa **Configuración → Datos y privacidad → Restablecer datos**
 para borrar todo en este dispositivo.
 
 Consulta la página **Privacidad y seguridad de datos** para ver la lista completa de almacenamiento.

@@ -80,7 +80,7 @@ const loadSavedGames = (): SavedGameRecord[] => {
 };
 
 const AppShell: React.FC = () => {
-    const { language, t } = useTranslation();
+    const { language, t, setLanguage } = useTranslation();
     const confirm = useConfirmDialog();
     const [page, setPage] = useState<AppScreen>('home');
     const [activeQuest, setActiveQuest] = useState<{ config: QuestConfig; key: string } | null>(
@@ -417,6 +417,15 @@ const AppShell: React.FC = () => {
         [saveCustom]
     );
 
+    const handleDataRestored = useCallback(() => {
+        setCustomQuests(loadCustomQuests());
+        setSavedGames(loadSavedGames());
+        setRecentGames(gameStateService.listHistory());
+        setAiSettings(settingsService.getAiSettings());
+        setLanguage(settingsService.getLanguage());
+        setOnboardingOpen(!onboardingService.isComplete());
+    }, [setLanguage]);
+
     const handleDeleteQuest = useCallback(
         async (questName: string) => {
             if (!isMakerModeEnabled) return;
@@ -660,6 +669,7 @@ const AppShell: React.FC = () => {
                             onNavigateHome={() => handleNavigate('home')}
                             onToast={showToast}
                             isMakerModeEnabled={isMakerModeEnabled}
+                            onDataRestored={handleDataRestored}
                         />
                     </section>
                 );

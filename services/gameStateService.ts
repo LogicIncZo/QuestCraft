@@ -5,9 +5,9 @@ import { safeGetItem, safeRemoveItem, setVersionedItem, getVersionedItem } from 
 import { mirrorToIndexedDb, removeLargeRecord } from './persistenceAdapter';
 import { categoryForQuest } from '../utils/table';
 
-const GAME_STATE_KEY = 'questcraft-game-state';
-const GAME_SAVES_KEY = 'questcraft-game-saves';
-const GAME_HISTORY_KEY = 'questcraft-game-history';
+export const GAME_STATE_KEY = 'questcraft-game-state';
+export const GAME_SAVES_KEY = 'questcraft-game-saves';
+export const GAME_HISTORY_KEY = 'questcraft-game-history';
 export const MAX_FINISHED_HISTORY = 50;
 
 export interface SavedGameRecord {
@@ -82,10 +82,7 @@ const normalizeHistoryRecord = (entry: unknown): FinishedGameRecord | null => {
               .slice(-MAX_TURN_HISTORY)
         : undefined;
     return {
-        id:
-            typeof raw.id === 'string' && raw.id
-                ? raw.id
-                : `${questKey}:${completedAt}:${turns}`,
+        id: typeof raw.id === 'string' && raw.id ? raw.id : `${questKey}:${completedAt}:${turns}`,
         questKey,
         questName,
         winnerName: typeof raw.winnerName === 'string' ? raw.winnerName : '',

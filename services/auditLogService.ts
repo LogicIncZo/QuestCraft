@@ -1,7 +1,7 @@
 import type { AIAuditLog } from '../types';
 import { mirrorToIndexedDb } from './persistenceAdapter';
 
-const AUDIT_LOG_STORAGE_KEY = 'questcraft-ai-audit-log';
+export const AUDIT_LOG_STORAGE_KEY = 'questcraft-ai-audit-log';
 export const AUDIT_LOG_UPDATED_EVENT = 'auditlogupdated';
 
 const dispatchUpdateEvent = () => {

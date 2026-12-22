@@ -1,6 +1,6 @@
 import type { AppStats } from '../types';
 
-const STATS_STORAGE_KEY = 'questcraft-usage-stats';
+export const STATS_STORAGE_KEY = 'questcraft-usage-stats';
 export const STATS_UPDATED_EVENT = 'statsupdated';
 
 const GEMINI_FLASH_INPUT_COST_PER_MILLION = 0.35;

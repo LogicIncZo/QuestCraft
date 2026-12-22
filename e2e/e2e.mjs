@@ -1726,11 +1726,196 @@ assert(
         exportedPack.quests[1].name.en === 'Pack Lesson B',
     JSON.stringify({ files: packExport.files, meta: exportedPack?.metadata, count: exportedPack?.quests?.length }).slice(0, 240)
 );
+// -- 7d. Local backup and restore --------------------------------------------
+console.log('[7d] Local backup and restore (issue #118)');
+const storedQuestsBeforeBackup = JSON.parse(
+    evalJs(`localStorage.getItem('questcraft-custom-quests') || '[]'`)
+);
+evalJs(`sessionStorage.setItem('questcraft-session-api-key', 'qc-e2e-secret-not-exported')`);
+evalJs(`(() => {
+    window.__qcBackupExports = [];
+    window.__qcBackupDownloads = [];
+    window.__qcBackupOriginalBlob = window.Blob;
+    window.Blob = function (parts, options) {
+        window.__qcBackupExports.push({
+            content: Array.isArray(parts) ? parts.map(String).join('') : String(parts || ''),
+            type: (options && options.type) || ''
+        });
+        return new window.__qcBackupOriginalBlob(parts, options);
+    };
+    window.Blob.prototype = window.__qcBackupOriginalBlob.prototype;
+    window.__qcBackupOriginalAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        window.__qcBackupDownloads.push(this.download || '');
+    };
+    return 'hooked';
+})()`);
+clickSelector('#export-backup-btn');
+ab(['wait', 300]);
+const backupExport = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            files: window.__qcBackupDownloads,
+            exports: window.__qcBackupExports,
+            toast: document.body.innerText.includes('Backup downloaded'),
+            secretStillInSession: sessionStorage.getItem('questcraft-session-api-key') === 'qc-e2e-secret-not-exported'
+        })`
+    )
+);
+evalJs(`(() => {
+    window.Blob = window.__qcBackupOriginalBlob;
+    HTMLAnchorElement.prototype.click = window.__qcBackupOriginalAnchorClick;
+    sessionStorage.removeItem('questcraft-session-api-key');
+    return 'restored';
+})()`);
+let exportedBackup = null;
+try {
+    exportedBackup = JSON.parse(backupExport.exports?.[0]?.content || '{}');
+} catch {
+    exportedBackup = null;
+}
+const exportedBackupRaw = backupExport.exports?.[0]?.content || '';
+assert(
+    'Export downloads a versioned JSON backup that excludes session keys and audit logs by default',
+    backupExport.files?.[0]?.startsWith('questcraft-backup-') &&
+        backupExport.files?.[0]?.endsWith('.json') &&
+        /application\/json/i.test(backupExport.exports?.[0]?.type || '') &&
+        backupExport.toast &&
+        backupExport.secretStillInSession &&
+        exportedBackup?.format === 'questcraft-backup' &&
+        exportedBackup?.schemaVersion === 1 &&
+        typeof exportedBackup?.exportedAt === 'string' &&
+        Array.isArray(exportedBackup?.data?.customQuests) &&
+        exportedBackup.data.customQuests.length === storedQuestsBeforeBackup.length &&
+        exportedBackup?.data?.auditLogs === undefined &&
+        !exportedBackupRaw.includes('qc-e2e-secret-not-exported') &&
+        !exportedBackupRaw.includes('"apiKey"'),
+    JSON.stringify({
+        files: backupExport.files,
+        toast: backupExport.toast,
+        secretStillInSession: backupExport.secretStillInSession,
+        format: exportedBackup?.format,
+        version: exportedBackup?.schemaVersion,
+        quests: exportedBackup?.data?.customQuests?.length
+    }).slice(0, 300)
+);
+
+const setBackupFile = (content, filename = 'questcraft-backup.json') =>
+    evalJs(
+        `(() => {
+            const input = document.getElementById('backup-file-input');
+            if (!input) return 'missing';
+            const file = new File([${JSON.stringify(content)}], ${JSON.stringify(filename)}, {
+                type: 'application/json'
+            });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            try {
+                input.files = dt.files;
+            } catch {
+                Object.defineProperty(input, 'files', { value: dt.files, configurable: true });
+            }
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            return 'ok';
+        })()`
+    );
+
+setBackupFile('{ this is not valid json');
+const invalidBackup = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            error: document.getElementById('backup-error')?.textContent || '',
+            pending: !!document.getElementById('backup-restore-pending'),
+            stored: (JSON.parse(localStorage.getItem('questcraft-custom-quests') || '[]')).length
+        })`
+    )
+);
+assert(
+    'Invalid backup files show a clear error and do not change stored data',
+    /not valid JSON/i.test(invalidBackup.error) &&
+        invalidBackup.pending === false &&
+        invalidBackup.stored === storedQuestsBeforeBackup.length,
+    JSON.stringify(invalidBackup)
+);
+
+const backupFixture = {
+    format: 'questcraft-backup',
+    schemaVersion: 1,
+    exportedAt: '2026-12-21T10:00:00.000Z',
+    data: {
+        customQuests: [packQuest('Pack Lesson A'), packQuest('Backup Lesson C')],
+        stats: {
+            totalInputTokens: 12,
+            totalOutputTokens: 3,
+            totalCost: 0.01,
+            timePlayedInSeconds: 5
+        }
+    }
+};
+setBackupFile(JSON.stringify(backupFixture));
+const backupPreviewReady = waitForSelector('#backup-restore-pending', 4000);
+if (backupPreviewReady) {
+    noOverflow('Settings backup restore 1440');
+}
+const backupPreview = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            ready: document.querySelector('#backup-restore-ready')?.textContent || '',
+            mergeChecked: document.getElementById('backup-mode-merge')?.checked === true,
+            restoreDisabled: document.getElementById('restore-backup-btn')?.disabled === true
+        })`
+    )
+);
+assert(
+    'Choosing a backup previews counts and defaults to merge mode',
+    backupPreviewReady &&
+        /Backup ready: 2 custom quests, 0 saved games, 0 finished games, 0 audit entries/.test(
+            backupPreview.ready
+        ) &&
+        backupPreview.mergeChecked &&
+        backupPreview.restoreDisabled === false,
+    JSON.stringify(backupPreview)
+);
+clickSelector('#restore-backup-btn');
+const mergeDialogReady = waitForSelector('[role="alertdialog"]', 3000);
+if (mergeDialogReady) {
+    clickSelector('[role="alertdialog"] .modal-actions .btn-primary');
+}
+ab(['wait', 500]);
+const mergeRestore = JSON.parse(
+    evalJs(
+        `JSON.stringify({
+            summary: document.getElementById('backup-restore-summary')?.innerText || '',
+            toast: document.body.innerText.includes('Backup restored'),
+            questNames: JSON.parse(localStorage.getItem('questcraft-custom-quests') || '[]').map((q) => q.name?.en || ''),
+            tokens: JSON.parse(localStorage.getItem('questcraft-usage-stats') || '{}').totalInputTokens || 0
+        })`
+    )
+);
+assert(
+    'Merge restore adds new records, skips duplicates, updates storage and reports a summary',
+    mergeDialogReady &&
+        /Restore complete/.test(mergeRestore.summary) &&
+        /Restored 2 records, skipped 1\./.test(mergeRestore.summary) &&
+        /Custom quests 1/.test(mergeRestore.summary) &&
+        mergeRestore.toast &&
+        mergeRestore.questNames.includes('Pack Lesson A') &&
+        mergeRestore.questNames.includes('Pack Lesson B') &&
+        mergeRestore.questNames.includes('Backup Lesson C') &&
+        mergeRestore.tokens === 12,
+    JSON.stringify({
+        summary: mergeRestore.summary.slice(0, 180),
+        toast: mergeRestore.toast,
+        questNames: mergeRestore.questNames,
+        tokens: mergeRestore.tokens
+    }).slice(0, 320)
+);
+
 clickButton('Play');
 waitForSelector('#questGrid', 4000);
 
-// -- 7d. Offline PWA shell ---------------------------------------------------
-console.log('[7d] Offline app shell');
+// -- 7e. Offline PWA shell ---------------------------------------------------
+console.log('[7e] Offline app shell');
 evalJs(`(() => {
     window.__qcSwReady = false;
     window.__qcSwError = '';

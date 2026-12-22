@@ -398,9 +398,12 @@
             "id": 118,
             "title": "Add local data backup and restore across devices",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Versioned JSON backup excluding secrets; validated merge/replace restore with summary and failure safety.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-22T00:10:42.817Z",
+            "verifiedHead": "a05bc9f",
+            "verifiedDirty": true
         },
         {
             "id": 119,

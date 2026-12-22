@@ -27,7 +27,10 @@ still limited, and how to get help.
 
 QuestCraft keeps quests, settings, stats, audit logs, and saved games in this browser's
 localStorage. There are no accounts and no cloud sync in the beta, so clearing browser
-data or using another device starts fresh. Use **Settings → Data & privacy → Reset data**
+data or using another device starts fresh unless you move your data yourself. Use
+**Settings → Data & privacy → Backup & restore** to download a versioned JSON backup
+(session API keys are never included; AI audit logs are opt-in) and restore it on another
+device with merge or replace. Use **Settings → Data & privacy → Reset data**
 to clear everything on this device.
 
 See the **Privacy & Data Safety** page for the full storage list.

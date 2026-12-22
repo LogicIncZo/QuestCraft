@@ -490,7 +490,7 @@ describe('SettingsScreen quest packs (issue #115)', () => {
             customQuests: [{ name: {} } as any],
             onToast,
         });
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(document.querySelector('.quest-pack-check') as HTMLInputElement);
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
         fireEvent.click(document.getElementById('export-quest-pack') as HTMLButtonElement);

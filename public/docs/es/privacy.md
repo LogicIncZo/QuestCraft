@@ -62,6 +62,7 @@ Tienes control completo sobre los datos guardados en tu navegador.
 
 - **Ver y borrar registros:** Puedes ver el Registro de auditoría de IA en el menú **Configuración** y borrar todos los registros allí.
 - **Eliminar misiones personalizadas:** Puedes gestionar y eliminar tus misiones guardadas en **Configuración → Misiones** o en la biblioteca.
+- **Copia de seguridad y restauración:** **Configuración → Datos y privacidad → Copia de seguridad y restauración** permite descargar una copia JSON versionada de ajustes, misiones personalizadas, partidas guardadas, historial terminado, estadísticas y preferencias, y restaurarla en este u otro dispositivo. Los registros de auditoría de IA (que contienen indicaciones y respuestas) se excluyen salvo que los incluyas. Las claves de API de la sesión nunca se exportan ni se importan. La restauración valida el archivo antes de cambiar nada, permite elegir combinar o reemplazar con confirmación, informa cuántos registros se restauraron u omitieron y revierte los cambios si el almacenamiento del navegador está lleno o no disponible.
 - **Restablecimiento completo:** El botón **Restablecer datos** en **Configuración → Datos y privacidad** borra todas las entradas `questcraft-*` de `localStorage`, `sessionStorage` y la copia de IndexedDB, devolviendo la aplicación a su estado inicial.
 
 Tu privacidad es primordial. Al ofrecer tanto una Puerta de enlace comunitaria cómoda como una opción de clave directa al proveedor, queremos darte una herramienta potente y control total sobre tu información.

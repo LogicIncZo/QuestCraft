@@ -3340,6 +3340,143 @@ body[data-screen='game'] .btn-endgame {
     font-size: 14px;
 }
 
+.backup-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 16px 18px;
+    border: 1px solid rgba(35, 48, 42, 0.14);
+    border-radius: 12px;
+    background: var(--paper-bright);
+}
+
+.backup-panel h3 {
+    font-family: var(--font-display);
+    font-size: 17px;
+    letter-spacing: -0.01em;
+    color: var(--ink-strong);
+}
+
+.backup-panel > .tiny,
+.backup-pending .tiny,
+.backup-summary .tiny {
+    color: #4e5d56;
+}
+
+.backup-panel .settings-checkbox-row {
+    margin: 0;
+    color: #33423b;
+    font-size: 13px;
+}
+
+.backup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.backup-restore-pick {
+    display: inline-flex;
+}
+
+.backup-error {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(178, 74, 56, 0.28);
+    background: rgba(178, 74, 56, 0.08);
+    color: var(--seal-deep);
+    font-size: 13px;
+}
+
+.backup-pending,
+.backup-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--paper-line);
+}
+
+.backup-ready {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-strong);
+}
+
+.backup-note {
+    margin: 0;
+    color: #6b4b24;
+}
+
+.backup-mode-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.backup-mode-group legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.backup-mode-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid rgba(35, 48, 42, 0.14);
+    border-radius: 9px;
+    cursor: pointer;
+    background: var(--paper);
+}
+
+.backup-mode-option input {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    accent-color: var(--ink);
+}
+
+.backup-mode-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.backup-mode-option strong {
+    color: var(--ink-strong);
+    font-size: 13.5px;
+}
+
+.backup-mode-option .tiny {
+    color: #4e5d56;
+}
+
+.backup-summary strong {
+    color: var(--ink-strong);
+    font-size: 14px;
+}
+
+.backup-danger-zone {
+    margin-top: 14px;
+}
+
 .danger-card {
     border-color: rgba(178, 74, 56, 0.3);
     background-color: #f6ebdd;
