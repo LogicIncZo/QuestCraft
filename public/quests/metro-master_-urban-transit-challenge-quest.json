@@ -92,5 +92,15 @@
     ],
     "communityChestCards": [],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "intermediate",
+        "tags": [
+            "Transit",
+            "Cities"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 30
+    },
     "positivity": 0.6
 }

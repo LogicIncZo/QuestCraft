@@ -426,6 +426,16 @@
         }
     ],
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "intermediate",
+        "tags": [
+            "Workplace",
+            "Rights"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 30
+    },
     "positivity": 0.5,
     "pregeneratedScenarios": {
         "Policy Fundamentals": [

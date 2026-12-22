@@ -1,4 +1,5 @@
 // services/logger.ts
+import { reportClientError } from './clientErrorReporter';
 
 export enum LogLevel {
     OFF = 0,
@@ -82,6 +83,13 @@ class Logger {
 
     error(...args: any[]) {
         this.log(LogLevel.ERROR, ...args);
+        const errorArg = args.find((arg) => arg instanceof Error) as Error | undefined;
+        const message = args
+            .filter((arg) => typeof arg === 'string')
+            .join(' ')
+            .slice(0, 200);
+        const error = errorArg ?? new Error(message || 'Client error logged');
+        reportClientError(error, { context: 'logger.error' });
     }
 }
 

@@ -7,6 +7,8 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
+        "budget": "node scripts/performance-budget.mjs",
+        "perf:smoke": "node scripts/perf-smoke.mjs",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
         "test:prompts": "node services/promptTester.js",
@@ -17,7 +19,11 @@
         "format:check": "prettier --check .",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
-        "test:e2e": "node e2e/e2e.mjs"
+        "test:a11y": "vitest run tests/accessibility.test.tsx tests/contrast-audit.test.ts",
+        "test:e2e": "node e2e/e2e.mjs",
+        "smoke:production": "node scripts/smoke-production.mjs",
+        "verify": "node scripts/loop.mjs verify",
+        "verify:e2e": "node scripts/loop.mjs verify --e2e"
     },
     "dependencies": {
         "@google/genai": "^1.13.0",
@@ -44,6 +50,7 @@
         "@vitest/coverage-v8": "^4.1.11",
         "agent-browser": "^0.27.0",
         "autoprefixer": "^10.6.1",
+        "axe-core": "^4.14.1",
         "eslint": "^8.57.1",
         "eslint-plugin-react": "^7.37.5",
         "eslint-plugin-react-hooks": "^7.1.1",

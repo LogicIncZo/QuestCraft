@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { buildQuestView, infoSectionFor } from '../utils/questView';
 import { questKey } from '../utils/table';
 import { useTranslation } from '../services/i18n';
+import { useModalFocus } from './useModalFocus';
 
 interface InfoDialogProps {
     quest: QuestConfig | null;
@@ -12,12 +13,14 @@ interface InfoDialogProps {
 }
 
 const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const closeRef = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    useModalFocus(Boolean(quest), panelRef, closeRef);
 
     useEffect(() => {
         if (!quest) return;
-        closeRef.current?.focus();
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
@@ -38,17 +41,21 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
             }}
         >
             <div
+                ref={panelRef}
                 className="paper modal"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="info-dialog-title"
+                tabIndex={-1}
             >
                 <div className="paper-band accent-brass" />
                 <div className="modal-body">
                     <div className="modal-head">
                         <div>
                             <p className="kicker">
-                                {section === 'About' ? 'About this quest' : 'How to play'}
+                                {section === 'About'
+                                    ? t('infoAboutQuest')
+                                    : t('infoHowToPlay')}
                             </p>
                             <h2 id="info-dialog-title">
                                 {view.name} · {info.title}
@@ -58,7 +65,7 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                             ref={closeRef}
                             className="icon-btn"
                             type="button"
-                            aria-label="Close dialog"
+                            aria-label={t('infoCloseDialog')}
                             onClick={onClose}
                         >
                             <Icon name="close" />
@@ -69,9 +76,35 @@ const InfoDialog: React.FC<InfoDialogProps> = ({ quest, section, onClose }) => {
                             <p key={index}>{paragraph}</p>
                         ))}
                     </div>
+                    {section === 'About' && view.metadata.learningObjectives.length > 0 ? (
+                        <section
+                            className="preview-section preview-learning"
+                            aria-labelledby="info-objectives-title"
+                        >
+                            <h3 id="info-objectives-title">{t('learningObjectivesTitle')}</h3>
+                            <ul className="preview-learning-list">
+                                {view.metadata.learningObjectives.map((objective, index) => (
+                                    <li key={`${index}-${objective}`}>{objective}</li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
+                    {section === 'About' && view.metadata.debriefPrompts.length > 0 ? (
+                        <section
+                            className="preview-section preview-learning"
+                            aria-labelledby="info-debrief-title"
+                        >
+                            <h3 id="info-debrief-title">{t('debriefPromptsTitle')}</h3>
+                            <ul className="preview-learning-list">
+                                {view.metadata.debriefPrompts.map((prompt, index) => (
+                                    <li key={`${index}-${prompt}`}>{prompt}</li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
                     <div className="modal-actions">
                         <button className="btn btn-primary btn-sm" type="button" onClick={onClose}>
-                            Close
+                            {t('close')}
                         </button>
                     </div>
                 </div>

@@ -13,6 +13,7 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { getLocalizedString } from '../utils/localization';
 import { formatNumber } from '../utils/table';
 import { useTranslation } from '../services/i18n';
+import { useModalFocus } from './useModalFocus';
 
 const converter = new showdown.Converter({
     ghCompatibleHeaderId: true,
@@ -38,14 +39,14 @@ const providerStatus = (providerId: string, connected: boolean) => {
             name,
             subtitle: connected
                 ? 'Free tier · connected · resilient chain'
-                : 'Free tier · checking connection',
+                : 'Free tier · offline · cannot reach the gateway',
         };
     }
     return {
         name,
         subtitle: connected
             ? 'Connected · key kept in this tab only'
-            : 'Not connected · add your key in Settings',
+            : 'Offline · check your key and connection in Settings',
     };
 };
 
@@ -70,9 +71,12 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     onOpenSettings,
 }) => {
     const { t } = useTranslation();
+    const drawerRef = useRef<HTMLDivElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
     const chatInputRef = useRef<HTMLInputElement>(null);
     const chatEndRef = useRef<HTMLDivElement>(null);
+
+    useModalFocus(open, drawerRef, closeRef);
 
     const [connected, setConnected] = useState(aiConnectivityService.isConnected());
     const [aiSettings, setAiSettings] = useState(settingsService.getAiSettings());
@@ -86,8 +90,6 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     const [welcomeMessage, setWelcomeMessage] = useState('');
     const [appliedUpdates, setAppliedUpdates] = useState<Set<string>>(new Set());
 
-    const isChatEnabled =
-        aiSettings.providerId === 'gemini' || aiSettings.providerId === 'community';
     const status = providerStatus(aiSettings.providerId, connected);
     const usagePct = usage.limit > 0 ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
 
@@ -114,7 +116,6 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
         setAiSettings(settingsService.getAiSettings());
         setUsage(statsService.getTokenUsage());
         setLogs(auditLogService.getLogs());
-        closeRef.current?.focus();
     }, [open]);
 
     useEffect(() => {
@@ -207,7 +208,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
     const handleSend = useCallback(
         async (event: React.FormEvent) => {
             event.preventDefault();
-            if (!input.trim() || isLoading || !isChatEnabled) return;
+            if (!input.trim() || isLoading) return;
 
             const chatHistory: { role: 'user' | 'model'; content: string }[] = messages
                 .filter((m) => m.role === 'user' || m.role === 'model')
@@ -276,18 +277,21 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                             : msg
                     )
                 );
-            } catch (error) {
+            } catch (error: any) {
                 console.error(error);
+                const detail = error?.message ? `: ${error.message}` : '';
                 setMessages((prev) =>
                     prev.map((msg) =>
-                        msg.id === modelResponseId ? { ...msg, content: t('error') } : msg
+                        msg.id === modelResponseId
+                            ? { ...msg, content: `${t('error')}${detail}` }
+                            : msg
                     )
                 );
             } finally {
                 setIsLoading(false);
             }
         },
-        [input, isLoading, isChatEnabled, messages, page, t]
+        [input, isLoading, messages, page, t]
     );
 
     const handleOpenSettings = useCallback(() => {
@@ -305,18 +309,20 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                 onClick={onClose}
                 aria-hidden="true"
             />
-            <aside
+            <div
+                ref={drawerRef}
                 className="ai-drawer"
                 id="aiDrawer"
-                aria-label="AI panel"
                 hidden={!open}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="aiDrawerTitle"
+                tabIndex={-1}
             >
-                <header className="drawer-head">
+                <div className="drawer-head">
                     <div>
                         <p className="kicker">Assistant</p>
-                        <h2>AI at the table</h2>
+                        <h2 id="aiDrawerTitle">AI at the table</h2>
                     </div>
                     <button
                         ref={closeRef}
@@ -327,7 +333,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                     >
                         <Icon name="close" />
                     </button>
-                </header>
+                </div>
                 <div className="drawer-body">
                     <div className="drawer-status">
                         <div className="drawer-status-icon">
@@ -337,8 +343,8 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                             <strong>{status.name}</strong>
                             <p className="tiny">{status.subtitle}</p>
                         </div>
-                        <span className="status-pill small">
-                            <span className="status-dot" />
+                        <span className={`status-pill small${connected ? '' : ' offline'}`}>
+                            <span className={`status-dot${connected ? '' : ' offline'}`} />
                             {connected ? 'Ready' : 'Offline'}
                         </span>
                     </div>
@@ -411,12 +417,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                     <Icon name="close" />
                                 </button>
                             </div>
-                            {!isChatEnabled && (
-                                <p className="tiny" style={{ marginBottom: 8 }}>
-                                    {t('chatUnavailable')}
-                                </p>
-                            )}
-                            <div className="chat-log" aria-live="polite">
+                            <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
                                 {messages.map((msg) => (
                                     <React.Fragment key={msg.id}>
                                         {msg.role === 'system' ? (
@@ -470,12 +471,12 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                     onChange={(event) => setInput(event.target.value)}
                                     placeholder={t('chatPlaceholder')}
                                     aria-label="Message the assistant"
-                                    disabled={isLoading || !isChatEnabled}
+                                    disabled={isLoading}
                                 />
                                 <button
                                     className="btn btn-dark btn-sm"
                                     type="submit"
-                                    disabled={isLoading || !input.trim() || !isChatEnabled}
+                                    disabled={isLoading || !input.trim()}
                                 >
                                     {isLoading ? 'Sending…' : 'Send'}
                                 </button>
@@ -527,9 +528,11 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                         <div className="drawer-section-head">Recent activity</div>
                         {recentLogs.length === 0 ? (
                             <div className="activity-row">
-                                <span className="activity-dot ok" />
+                                <span
+                                    className={`activity-dot${connected ? ' ok' : ' offline'}`}
+                                />
                                 <div>
-                                    <strong>Ready at the table</strong>
+                                    <strong>{connected ? 'Ready at the table' : 'AI offline'}</strong>
                                     <p className="tiny">
                                         {status.name} · {connected ? 'connected' : 'offline'}
                                     </p>
@@ -542,10 +545,14 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                                         className={`activity-dot${log.error ? ' error' : ' ok'}`}
                                     />
                                     <div>
-                                        <strong>{log.mode}</strong>
+                                        <strong>{log.mode}{log.error ? ' · failed' : ''}</strong>
                                         <p className="tiny">
                                             {relativeTime(log.timestamp)}
-                                            {log.model ? ` · ${log.model}` : ''}
+                                            {log.error
+                                                ? ` · ${log.error}`
+                                                : log.model
+                                                  ? ` · ${log.model}`
+                                                  : ''}
                                         </p>
                                     </div>
                                 </div>
@@ -553,7 +560,7 @@ const AiDrawer: React.FC<AiDrawerProps> = ({
                         )}
                     </div>
                 </div>
-            </aside>
+            </div>
         </>
     );
 };

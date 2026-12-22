@@ -1,4 +1,4 @@
-import { GoogleGenAI, Chat, GenerateContentResponse } from '@google/genai';
+import type { Chat } from '@google/genai';
 import type {
     QuestConfig,
     Player,
@@ -10,7 +10,7 @@ import type {
 } from '../types';
 import { auditLogService } from './auditLogService';
 import { statsService } from './statsService';
-import { settingsService, getProviderApiKeyFromEnv, PROVIDER_CONFIGS } from './settingsService';
+import { settingsService, PROVIDER_CONFIGS } from './settingsService';
 import {
     questConfigSchema,
     dynamicScenarioSchema,
@@ -20,6 +20,19 @@ import {
 import { getLocalizedString } from '../utils/localization';
 import { apiRequestBody } from '../shared/actions';
 import { logger } from './logger';
+
+type GenAIModule = typeof import('@google/genai');
+let genAIModulePromise: Promise<GenAIModule> | null = null;
+const loadGenAI = (): Promise<GenAIModule> => {
+    if (!genAIModulePromise) {
+        genAIModulePromise = import('@google/genai');
+    }
+    return genAIModulePromise;
+};
+const createGeminiClient = async (apiKey: string) => {
+    const { GoogleGenAI } = await loadGenAI();
+    return new GoogleGenAI({ apiKey });
+};
 
 export class TokenLimitExceededError extends Error {
     constructor(message: string) {
@@ -61,17 +74,12 @@ const getApiKey = (providerId: AiProviderId): string => {
         return sessionApiKey;
     }
 
-    // 2. Provider-specific environment key from settingsService
-    const envApiKey = getProviderApiKeyFromEnv(providerId);
-    if (envApiKey) {
-        return envApiKey;
-    }
-
-    // 3. No key found
+    // 2. No shared environment key is available in the browser bundle. Provider
+    // keys are supplied per-tab via Settings (sessionStorage) or through the
+    // Community gateway; shared secrets stay server-side in the edge function.
     const providerName = PROVIDER_CONFIGS[providerId]?.name || providerId;
-    const keyName = `${providerId.toUpperCase()}_API_KEY`;
     throw new Error(
-        `${providerName} API key is not configured. Please set the ${keyName} environment variable or enter one in the Settings menu.`
+        `${providerName} API key is not configured. Enter one in Settings (kept for this tab only) or use the Community tier.`
     );
 };
 
@@ -123,7 +131,12 @@ async function readWithIdleTimeout(
 
 async function processCommunityGatewayStream(response: Response): Promise<string> {
     if (!response.ok) {
-        throw new Error(`Community Gateway Error: ${await response.text()}`);
+        const detail = (await response.text().catch(() => '')).trim();
+        throw new Error(
+            detail
+                ? `Community Gateway Error: ${detail}`
+                : `Community Gateway Error: HTTP ${response.status}`
+        );
     }
     if (!response.body) {
         throw new Error('Community Gateway stream response has no body.');
@@ -133,7 +146,8 @@ async function processCommunityGatewayStream(response: Response): Promise<string
     let fullResponseText = '';
 
     try {
-        while (true) { // eslint-disable-line no-constant-condition
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
             const { done, value } = await readWithIdleTimeout(reader, STREAM_IDLE_TIMEOUT_MS);
             if (done) break;
             fullResponseText += decoder.decode(value, { stream: true });
@@ -233,7 +247,8 @@ export const withRetry = async <T>(
     let retries = 0;
     let delay = initialDelay;
 
-    while (true) { // eslint-disable-line no-constant-condition
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
         try {
             return await apiCall();
         } catch (e: any) {
@@ -278,6 +293,14 @@ export const withRetry = async <T>(
         }
     }
 };
+
+// Some OpenAI-compatible backends (notably proxied Claude models) reject a
+// system-only conversation. Always pair the system prompt with a short user
+// turn asking for the JSON object.
+const openAIJsonMessages = (systemInstruction: string) => [
+    { role: 'system', content: systemInstruction },
+    { role: 'user', content: 'Return only the JSON object described above.' },
+];
 
 // --- OpenAI-compatible API Helper ---
 const fetchOpenAICompatible = async (settings: AiProviderSettings, body: object): Promise<any> => {
@@ -337,7 +360,32 @@ const fetchOpenAICompatible = async (settings: AiProviderSettings, body: object)
 
 // --- Service Functions ---
 
-export const testConnection = async (settings: AiProviderSettings): Promise<void> => {
+export interface ConnectionTestResult {
+    /** True when the backend answered with reasoning tokens but no visible content. */
+    reasoningOnly: boolean;
+}
+
+const extractContentText = (value: unknown): string => {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+        return value
+            .map((part) => {
+                if (typeof part === 'string') return part;
+                if (part && typeof part === 'object' && 'text' in part) {
+                    return String((part as { text?: unknown }).text ?? '');
+                }
+                return '';
+            })
+            .join('');
+    }
+    return '';
+};
+
+const extractMessageText = (value: unknown): string => extractContentText(value).trim();
+
+export const testConnection = async (
+    settings: AiProviderSettings
+): Promise<ConnectionTestResult> => {
     logger.info(`[AI] Testing connection for provider: ${settings.providerId}`);
 
     if (settings.providerId === 'community') {
@@ -350,31 +398,39 @@ export const testConnection = async (settings: AiProviderSettings): Promise<void
             const errorText = await response.text();
             throw new Error(`Community Gateway connection failed: ${errorText}`);
         }
-        return;
+        return { reasoningOnly: false };
     }
 
     const apiKey = getApiKey(settings.providerId);
     const isGemini = settings.providerId === 'gemini';
-    const apiCall = async () => {
+    const apiCall = async (): Promise<ConnectionTestResult> => {
         if (isGemini) {
             if (!settings.model) throw new Error('Model Name is missing.');
-            const ai = new GoogleGenAI({ apiKey });
+            const ai = await createGeminiClient(apiKey);
             await ai.models.generateContent({
                 model: settings.model,
                 contents: 'test',
                 config: { thinkingConfig: { thinkingBudget: 0 } },
             });
-        } else {
-            // OpenAI-compatible
-            await fetchOpenAICompatible(settings, {
-                model: settings.model,
-                messages: [{ role: 'user', content: 'test' }],
-                max_tokens: 1,
-            });
+            return { reasoningOnly: false };
         }
+
+        // OpenAI-compatible: verify the probe actually produced a message.
+        const data = await fetchOpenAICompatible(settings, {
+            model: settings.model,
+            messages: [{ role: 'user', content: 'test' }],
+            max_tokens: 1,
+        });
+        const message = data?.choices?.[0]?.message;
+        const content = extractMessageText(message?.content);
+        const reasoning = extractMessageText(message?.reasoning_content ?? message?.reasoning);
+        if (!content && !reasoning) {
+            throw new Error('API returned a successful response with no content or reasoning.');
+        }
+        return { reasoningOnly: !content && reasoning.length > 0 };
     };
     // Don't retry tests aggressively
-    await withRetry(apiCall, 1, 0);
+    return withRetry(apiCall, 1, 0);
 };
 
 // --- Jev decision layer (community gateway) ---
@@ -417,7 +473,8 @@ export const evaluateQuestIdea = async (
                         },
                         improvement_hint: {
                             type: 'choice',
-                            instructions: 'Which single improvement would most help this idea as a quest?',
+                            instructions:
+                                'Which single improvement would most help this idea as a quest?',
                             options: [
                                 'Anchor it in a real-world place or system',
                                 'Narrow the scope to one concrete topic',
@@ -434,12 +491,19 @@ export const evaluateQuestIdea = async (
         const answers = data?.answers ?? {};
         const probability = answers.educational_suitability?.noul;
         if (typeof probability !== 'number') {
-            auditLogService.addLog({ ...logDetails, response: JSON.stringify(data), error: 'missing educational_suitability.noul' });
+            auditLogService.addLog({
+                ...logDetails,
+                response: JSON.stringify(data),
+                error: 'missing educational_suitability.noul',
+            });
             return null;
         }
         auditLogService.addLog({
             ...logDetails,
-            response: JSON.stringify({ probability, hint: answers.improvement_hint?.choice ?? null }),
+            response: JSON.stringify({
+                probability,
+                hint: answers.improvement_hint?.choice ?? null,
+            }),
             error: null,
         });
         return {
@@ -512,7 +576,7 @@ export const enhanceQuestIdea = async (idea: string, ageGroup: string): Promise<
                 return jsonResponse.choices[0].message.content;
             } else {
                 logger.info(`[AI] Calling Gemini model for enhance idea: ${settings.model}`);
-                const ai = new GoogleGenAI({ apiKey });
+                const ai = await createGeminiClient(apiKey);
                 const response = await ai.models.generateContent({
                     model: settings.model,
                     contents: prompt,
@@ -597,7 +661,7 @@ export const generateRandomQuestIdea = async (ageGroup: string): Promise<string>
                 return jsonResponse.choices[0].message.content;
             } else {
                 logger.info(`[AI] Calling Gemini model for random idea: ${settings.model}`);
-                const ai = new GoogleGenAI({ apiKey });
+                const ai = await createGeminiClient(apiKey);
                 const response = await ai.models.generateContent({
                     model: settings.model,
                     contents: prompt,
@@ -645,7 +709,9 @@ export const generateQuestOutline = async (
 
     const languageCode = settingsService.getLanguage();
     const languageName = LANGUAGE_MAP[languageCode];
-    const languageList = (supportedLanguages.length > 0 ? supportedLanguages : (['en'] as LanguageCode[]))
+    const languageList = (
+        supportedLanguages.length > 0 ? supportedLanguages : (['en'] as LanguageCode[])
+    )
         .map((code) => `${LANGUAGE_MAP[code]} ('${code}')`)
         .join(', ');
 
@@ -736,7 +802,7 @@ export const generateQuestOutline = async (
                 logDetails.systemInstruction = systemInstruction;
                 logger.info(`[AI] Calling Gemini model for quest outline: ${settings.model}`);
 
-                const ai = new GoogleGenAI({ apiKey });
+                const ai = await createGeminiClient(apiKey);
                 const response = await ai.models.generateContent({
                     model: settings.model,
                     contents: userPrompt,
@@ -812,7 +878,8 @@ export const generatePregeneratedScenarios = async ({
     const resourceNames = questConfig.resources
         .map((r) => getLocalizedString(r.name, 'en').toLowerCase())
         .join(', ');
-    const supportedLanguages = questConfig.supportedLanguages || (['en', 'es', 'hi', 'ta'] as LanguageCode[]);
+    const supportedLanguages =
+        questConfig.supportedLanguages || (['en', 'es', 'hi', 'ta'] as LanguageCode[]);
 
     const logDetails = {
         mode: 'Pregenerated Scenarios' as const,
@@ -870,7 +937,7 @@ export const generatePregeneratedScenarios = async ({
 
             if (isGrounded) {
                 if (isGemini) {
-                    const ai = new GoogleGenAI({ apiKey });
+                    const ai = await createGeminiClient(apiKey);
                     const prompt = await loadPrompt(
                         'prompts/pregenerated-scenarios-grounded.txt',
                         promptReplacements
@@ -908,7 +975,7 @@ export const generatePregeneratedScenarios = async ({
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -938,7 +1005,7 @@ export const generatePregeneratedScenarios = async ({
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -956,7 +1023,7 @@ export const generatePregeneratedScenarios = async ({
                         promptReplacements
                     );
                     logDetails.prompt = prompt;
-                    const ai = new GoogleGenAI({ apiKey });
+                    const ai = await createGeminiClient(apiKey);
                     logger.info(
                         `[AI] Calling Gemini (fictional) for pre-gen scenarios: ${settings.model}`
                     );
@@ -1046,22 +1113,19 @@ export const generateDynamicScenario = async (
         const apiCall = async (): Promise<string> => {
             if (isCommunity) {
                 logger.info('[AI] Calling Community Gateway for dynamic scenario...');
-                const response = await fetchWithTimeout(
-                    '/api/generate',
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        signal: options?.signal,
-                        body: JSON.stringify(
-                            apiRequestBody('generateDynamicScenario', {
-                                questConfig,
-                                player,
-                                location,
-                                languageCode,
-                            })
-                        ),
-                    }
-                );
+                const response = await fetchWithTimeout('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    signal: options?.signal,
+                    body: JSON.stringify(
+                        apiRequestBody('generateDynamicScenario', {
+                            questConfig,
+                            player,
+                            location,
+                            languageCode,
+                        })
+                    ),
+                });
                 const jsonText = await processCommunityGatewayStream(response);
                 logDetails.inputTokens = undefined;
                 logDetails.outputTokens = undefined;
@@ -1073,7 +1137,8 @@ export const generateDynamicScenario = async (
             const resourceNames = questConfig.resources
                 .map((r) => getLocalizedString(r.name, 'en').toLowerCase())
                 .join(', ');
-            const supportedLanguages = questConfig.supportedLanguages || (['en', 'es', 'hi', 'ta'] as LanguageCode[]);
+            const supportedLanguages =
+                questConfig.supportedLanguages || (['en', 'es', 'hi', 'ta'] as LanguageCode[]);
             const languageList = supportedLanguages
                 .map((code) => `${LANGUAGE_MAP[code]} ('${code}')`)
                 .join(', ');
@@ -1089,7 +1154,7 @@ export const generateDynamicScenario = async (
 
             if (isGrounded) {
                 if (isGemini) {
-                    const ai = new GoogleGenAI({ apiKey });
+                    const ai = await createGeminiClient(apiKey);
                     const prompt = await loadPrompt(
                         'prompts/dynamic-scenario-grounded.txt',
                         promptReplacements
@@ -1129,7 +1194,7 @@ export const generateDynamicScenario = async (
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -1159,7 +1224,7 @@ export const generateDynamicScenario = async (
                     );
                     const jsonResponse = await fetchOpenAICompatible(settings, {
                         model: settings.model,
-                        messages: [{ role: 'system', content: systemInstruction }],
+                        messages: openAIJsonMessages(systemInstruction),
                         response_format: { type: 'json_object' },
                     });
                     if (jsonResponse.usage) {
@@ -1177,7 +1242,7 @@ export const generateDynamicScenario = async (
                         promptReplacements
                     );
                     logDetails.prompt = prompt;
-                    const ai = new GoogleGenAI({ apiKey });
+                    const ai = await createGeminiClient(apiKey);
                     logger.info(
                         `[AI] Calling Gemini (fictional) for dynamic scenario: ${settings.model}`
                     );
@@ -1230,6 +1295,58 @@ export const generateDynamicScenario = async (
     }
 };
 
+const resourceChangeScore = (scenario: ManagedScenario, choiceIndex: number): number => {
+    const choice = scenario.choices?.[choiceIndex];
+    const changes = choice?.outcome?.resourceChanges ?? [];
+    return changes.reduce((sum, change) => {
+        const value = Number((change as { value?: unknown })?.value ?? 0);
+        return sum + (Number.isFinite(value) ? value : 0);
+    }, 0);
+};
+
+/**
+ * Deterministic fallback when the model cannot produce a valid choice: pick
+ * the option with the higher total resource delta, breaking ties toward 0.
+ */
+export const deterministicAIChoice = (scenario: ManagedScenario): number => {
+    const choiceCount = scenario.choices?.length ?? 0;
+    if (choiceCount <= 1) return 0;
+    return resourceChangeScore(scenario, 1) > resourceChangeScore(scenario, 0) ? 1 : 0;
+};
+
+const parseAIChoiceResponse = (text: string): { index: number; reasoning?: string } | null => {
+    const fenced = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/i);
+    const candidates = [fenced?.[1], text];
+    for (const raw of candidates) {
+        if (!raw) continue;
+        let jsonText = raw.trim();
+        if (!jsonText) continue;
+        try {
+            const json = JSON.parse(jsonText);
+            if (json?.choiceIndex === 0 || json?.choiceIndex === 1) {
+                return { index: json.choiceIndex, reasoning: json.reasoning };
+            }
+            continue;
+        } catch {
+            // Try the outermost object if prose wraps the JSON.
+        }
+        const start = jsonText.indexOf('{');
+        const end = jsonText.lastIndexOf('}');
+        if (start !== -1 && end > start) {
+            jsonText = jsonText.slice(start, end + 1);
+            try {
+                const json = JSON.parse(jsonText);
+                if (json?.choiceIndex === 0 || json?.choiceIndex === 1) {
+                    return { index: json.choiceIndex, reasoning: json.reasoning };
+                }
+            } catch {
+                // Not valid JSON; try next candidate.
+            }
+        }
+    }
+    return null;
+};
+
 export const getAIChoice = async (
     questConfig: QuestConfig,
     scenario: ManagedScenario,
@@ -1239,16 +1356,15 @@ export const getAIChoice = async (
     const settings = settingsService.getAiSettings();
     preflightCheck();
 
-    if (settings.providerId !== 'gemini') {
-        // Fallback for non-gemini providers to keep it simple
-        logger.warn(
-            'AI Player choice is only supported for Gemini provider. Falling back to random choice.'
-        );
-        return Math.floor(Math.random() * 2);
+    const fallbackIndex = deterministicAIChoice(scenario);
+    if (!scenario.choices || scenario.choices.length < 2) {
+        logger.warn('AI player choice requires two scenario options; using fallback.');
+        return fallbackIndex;
     }
-
-    const apiKey = getApiKey(settings.providerId);
-    const maskedSettings = { ...settings, apiKey: maskApiKey(apiKey) };
+    const maskedSettings: AiProviderSettings & { apiKey?: string } = {
+        ...settings,
+        apiKey: settings.providerId === 'community' ? 'N/A' : 'Not Set',
+    };
 
     const promptReplacements = {
         questDescription: getLocalizedString(questConfig.description, 'en'),
@@ -1286,92 +1402,150 @@ export const getAIChoice = async (
     };
 
     try {
-        const apiCall = async (): Promise<string> => {
-            const ai = new GoogleGenAI({ apiKey });
-            logger.info(`[AI] Calling Gemini for AI player choice: ${settings.model}`);
-            const response = await ai.models.generateContent({
-                model: settings.model,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: aiChoiceSchema,
-                },
-            });
-            if (response.usageMetadata) {
-                const inputTokens = response.usageMetadata.promptTokenCount || 0;
-                const totalTokens = response.usageMetadata.totalTokenCount || 0;
-                const outputTokens = Math.max(0, totalTokens - inputTokens);
-                logDetails.inputTokens = inputTokens;
-                logDetails.outputTokens = outputTokens;
-                statsService.updateTokens({ inputTokens, outputTokens });
-            }
-            return response.text ?? '';
-        };
+        let apiKey = 'N/A';
+        if (settings.providerId !== 'community') {
+            apiKey = getApiKey(settings.providerId);
+            maskedSettings.apiKey = maskApiKey(apiKey);
+        }
 
-        const text = await withRetry(apiCall);
+        let text: string;
+        if (settings.providerId === 'community') {
+            logger.info('[AI] Calling Community Gateway for AI player choice...');
+            const response = await fetchWithTimeout('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(
+                    apiRequestBody('chat', {
+                        message:
+                            'Choose option 0 or 1 and return only the JSON object described in the system prompt.',
+                        history: [],
+                        systemInstruction: prompt,
+                    })
+                ),
+            });
+            text = await processCommunityGatewayStream(response);
+        } else if (settings.providerId === 'gemini') {
+            const apiCall = async (): Promise<string> => {
+                const ai = await createGeminiClient(apiKey);
+                logger.info(`[AI] Calling Gemini for AI player choice: ${settings.model}`);
+                const response = await ai.models.generateContent({
+                    model: settings.model,
+                    contents: prompt,
+                    config: {
+                        responseMimeType: 'application/json',
+                        responseSchema: aiChoiceSchema,
+                    },
+                });
+                if (response.usageMetadata) {
+                    const inputTokens = response.usageMetadata.promptTokenCount || 0;
+                    const totalTokens = response.usageMetadata.totalTokenCount || 0;
+                    const outputTokens = Math.max(0, totalTokens - inputTokens);
+                    logDetails.inputTokens = inputTokens;
+                    logDetails.outputTokens = outputTokens;
+                    statsService.updateTokens({ inputTokens, outputTokens });
+                }
+                return response.text ?? '';
+            };
+            text = await withRetry(apiCall);
+        } else {
+            logger.info(`[AI] Calling OpenAI-compatible for AI player choice: ${settings.model}`);
+            const jsonResponse = await fetchOpenAICompatible(settings, {
+                model: settings.model,
+                messages: openAIJsonMessages(prompt),
+                response_format: { type: 'json_object' },
+            });
+            if (jsonResponse.usage) {
+                logDetails.inputTokens = jsonResponse.usage.prompt_tokens || 0;
+                logDetails.outputTokens = jsonResponse.usage.completion_tokens || 0;
+                statsService.updateTokens({
+                    inputTokens: logDetails.inputTokens,
+                    outputTokens: logDetails.outputTokens,
+                });
+            }
+            text = extractMessageText(jsonResponse?.choices?.[0]?.message?.content);
+        }
+
         if (!text) throw new Error('API returned empty response for AI choice.');
+
+        const parsed = parseAIChoiceResponse(text);
+        if (!parsed) {
+            logger.warn('AI returned invalid choice response, using deterministic fallback.', text);
+            auditLogService.addLog({
+                ...logDetails,
+                response: text,
+                error: 'Invalid AI choice response',
+            });
+            return fallbackIndex;
+        }
 
         logger.info('[AI] getAIChoice call successful.');
         logger.finest('[AI] AI choice response:', text);
         auditLogService.addLog({ ...logDetails, response: text, error: null });
-        const jsonMatch = text.match(/```json\n([\s\S]*?)\n```/);
-        const jsonText = jsonMatch ? jsonMatch[1] : text;
-        const json = JSON.parse(jsonText);
-        const choiceIndex = json.choiceIndex;
-
-        if (choiceIndex === 0 || choiceIndex === 1) {
-            logger.debug(
-                `[AI] Player "${aiPlayer.name}" chose option ${choiceIndex}. Reasoning: ${json.reasoning}`
-            );
-            return choiceIndex;
-        }
-
-        logger.warn('AI returned invalid choice index, picking randomly.', json);
-        return Math.floor(Math.random() * 2);
+        logger.debug(
+            `[AI] Player "${aiPlayer.name}" chose option ${parsed.index}. Reasoning: ${parsed.reasoning}`
+        );
+        return parsed.index;
     } catch (e: any) {
+        logger.warn('AI player choice failed; using deterministic fallback.', e);
         auditLogService.addLog({ ...logDetails, response: '', error: e.message });
-        throw e;
+        return fallbackIndex;
     }
 };
 
 let chatInstance: Chat | null = null;
 let currentSystemInstruction: string | undefined = undefined;
+let chatInitPromise: Promise<void> | null = null;
+let chatInitGeneration = 0;
+
+const initializeGeminiChat = async (systemInstruction: string, generation: number) => {
+    const settings = settingsService.getAiSettings();
+    try {
+        logger.info('[AI Chat] Initializing new chat instance.');
+        logger.finest('[AI Chat] System Instruction:', systemInstruction);
+        const apiKey = getApiKey(settings.providerId);
+        const ai = await createGeminiClient(apiKey);
+        if (generation !== chatInitGeneration) return;
+        chatInstance = ai.chats.create({
+            model: settings.model || 'gemini-2.5-flash',
+            config: { systemInstruction },
+        });
+        currentSystemInstruction = systemInstruction;
+    } catch (e) {
+        logger.error('Failed to initialize chat:', e);
+        if (generation === chatInitGeneration) {
+            chatInstance = null;
+        }
+    }
+};
 
 export const chatManager = {
     initialize: (systemInstruction: string) => {
         const settings = settingsService.getAiSettings();
-        if (settings.providerId === 'community') {
-            // Community provider uses stateless API endpoint, no instance to initialize
-            chatInstance = null;
-            currentSystemInstruction = systemInstruction;
-            return;
-        }
         if (settings.providerId !== 'gemini') {
-            logger.warn('[AI Chat] Chat is only supported for Gemini provider.');
+            // Community and OpenAI-compatible providers build messages
+            // statelessly per request, so only retain the system prompt.
             chatInstance = null;
-            currentSystemInstruction = undefined;
+            chatInitPromise = null;
+            chatInitGeneration += 1;
+            currentSystemInstruction = systemInstruction;
             return;
         }
 
         if (chatInstance && systemInstruction === currentSystemInstruction) {
             return;
         }
-
-        try {
-            logger.info('[AI Chat] Initializing new chat instance.');
-            logger.finest('[AI Chat] System Instruction:', systemInstruction);
-            const apiKey = getApiKey(settings.providerId);
-
-            const ai = new GoogleGenAI({ apiKey });
-            chatInstance = ai.chats.create({
-                model: settings.model || 'gemini-2.5-flash',
-                config: { systemInstruction },
-            });
-            currentSystemInstruction = systemInstruction;
-        } catch (e) {
-            logger.error('Failed to initialize chat:', e);
-            chatInstance = null;
+        if (chatInitPromise && systemInstruction === currentSystemInstruction) {
+            return;
         }
+
+        currentSystemInstruction = systemInstruction;
+        chatInstance = null;
+        const generation = ++chatInitGeneration;
+        const promise = initializeGeminiChat(systemInstruction, generation);
+        chatInitPromise = promise;
+        void promise.finally(() => {
+            if (chatInitPromise === promise) chatInitPromise = null;
+        });
     },
 
     sendMessageStream: async function* (
@@ -1379,10 +1553,8 @@ export const chatManager = {
         history: { role: 'user' | 'model'; content: string }[]
     ): AsyncGenerator<string, void, unknown> {
         const settings = settingsService.getAiSettings();
-        if (settings.providerId !== 'gemini' && settings.providerId !== 'community') {
-            yield 'Chat is only available with the Google Gemini or Community Gateway provider. Please change your provider in the Settings menu.';
-            return;
-        }
+        const isGemini = settings.providerId === 'gemini';
+        const isCommunity = settings.providerId === 'community';
 
         logger.info('[AI Chat] Sending chat message.');
         const logDetails = {
@@ -1396,8 +1568,9 @@ export const chatManager = {
         try {
             preflightCheck();
             let fullResponse = '';
+            let tokenUsage: { inputTokens: number; outputTokens: number } | null = null;
 
-            if (settings.providerId === 'community') {
+            if (isCommunity) {
                 const response = await fetchWithTimeout('/api/generate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1410,7 +1583,12 @@ export const chatManager = {
                     ),
                 });
                 if (!response.ok || !response.body) {
-                    throw new Error(`Community Gateway Error: ${await response.text()}`);
+                    const detail = (await response.text().catch(() => '')).trim();
+                    throw new Error(
+                        detail
+                            ? `Community Gateway Error: ${detail}`
+                            : `Community Gateway Error: HTTP ${response.status}`
+                    );
                 }
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
@@ -1426,7 +1604,8 @@ export const chatManager = {
                     fullResponse += chunkText;
                     yield chunkText;
                 }
-            } else {
+            } else if (isGemini) {
+                if (chatInitPromise) await chatInitPromise;
                 if (!chatInstance) throw new Error('Chat not initialized.');
                 const streamResult = await chatInstance.sendMessageStream({ message });
                 for await (const chunk of streamResult) {
@@ -1436,18 +1615,200 @@ export const chatManager = {
                         yield chunkText;
                     }
                 }
+            } else {
+                const apiKey = getApiKey(settings.providerId);
+                if (!settings.baseUrl || !settings.model) {
+                    throw new Error(
+                        'Base URL or Model Name is missing for OpenAI-compatible provider.'
+                    );
+                }
+                const messages: { role: string; content: string }[] = [];
+                if (currentSystemInstruction) {
+                    messages.push({ role: 'system', content: currentSystemInstruction });
+                }
+                for (const entry of history || []) {
+                    if (!entry?.content) continue;
+                    messages.push({
+                        role: entry.role === 'model' ? 'assistant' : 'user',
+                        content: entry.content,
+                    });
+                }
+                messages.push({ role: 'user', content: message });
+
+                const response = await fetchWithTimeout(`${settings.baseUrl}/chat/completions`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${apiKey}`,
+                    },
+                    body: JSON.stringify({
+                        model: settings.model,
+                        messages,
+                        stream: true,
+                    }),
+                });
+                if (!response.ok) {
+                    const detail = (await response.text().catch(() => '')).trim();
+                    throw new Error(
+                        detail
+                            ? `API request failed with status ${response.status}: ${detail}`
+                            : `API request failed with status ${response.status}.`
+                    );
+                }
+                if (!response.body) {
+                    throw new Error('The API returned a successful but empty response.');
+                }
+
+                let usageSeen = false;
+                const recordUsage = (usage: any) => {
+                    if (!usage) return;
+                    tokenUsage = {
+                        inputTokens: usage.prompt_tokens || 0,
+                        outputTokens: usage.completion_tokens || 0,
+                    };
+                    usageSeen = true;
+                };
+                const applyUsage = () => {
+                    if (usageSeen && tokenUsage) statsService.updateTokens(tokenUsage);
+                };
+
+                const contentType = response.headers?.get?.('content-type') || '';
+                const isEventStream =
+                    contentType.includes('text/event-stream') || contentType.includes('ndjson');
+
+                // Shared SSE line parser for both incremental and whole-body paths.
+                let sawDone = false;
+                const parseSseLine = (line: string): string => {
+                    const trimmed = line.trim();
+                    if (!trimmed || trimmed.startsWith(':')) return '';
+                    if (!trimmed.startsWith('data:')) return '';
+                    const data = trimmed.slice(5).trim();
+                    if (!data) return '';
+                    if (data === '[DONE]') {
+                        sawDone = true;
+                        return '';
+                    }
+                    let parsed: any;
+                    try {
+                        parsed = JSON.parse(data);
+                    } catch {
+                        return '';
+                    }
+                    if (parsed?.error) {
+                        throw new Error(
+                            parsed.error?.message ||
+                                (typeof parsed.error === 'string'
+                                    ? parsed.error
+                                    : 'Streaming error from provider.')
+                        );
+                    }
+                    recordUsage(parsed?.usage);
+                    const choice = parsed?.choices?.[0];
+                    return extractContentText((choice?.delta ?? choice?.message)?.content);
+                };
+
+                const contentStartedAsSse = async (text: string): Promise<string[]> => {
+                    const chunks: string[] = [];
+                    for (const line of text.split(/\r?\n/)) {
+                        const chunk = parseSseLine(line);
+                        if (chunk) chunks.push(chunk);
+                    }
+                    return chunks;
+                };
+
+                if (!isEventStream) {
+                    const bodyText = await response.text();
+                    if (!bodyText) {
+                        throw new Error('The API returned a successful but empty response.');
+                    }
+                    if (bodyText.trimStart().startsWith('data:')) {
+                        for (const chunk of await contentStartedAsSse(bodyText)) {
+                            fullResponse += chunk;
+                            yield chunk;
+                        }
+                    } else {
+                        let data: any;
+                        try {
+                            data = JSON.parse(bodyText);
+                        } catch {
+                            const snippet =
+                                bodyText.length > 100
+                                    ? bodyText.substring(0, 100) + '...'
+                                    : bodyText;
+                            throw new Error(
+                                `Failed to parse valid JSON from API response. Response text begins with: "${snippet}"`
+                            );
+                        }
+                        if (data?.error) {
+                            throw new Error(
+                                data.error?.message ||
+                                    (typeof data.error === 'string'
+                                        ? data.error
+                                        : 'API error from provider.')
+                            );
+                        }
+                        recordUsage(data?.usage);
+                        const content = extractContentText(data?.choices?.[0]?.message?.content);
+                        if (!content) {
+                            throw new Error('The API returned no visible chat content.');
+                        }
+                        fullResponse += content;
+                        yield content;
+                    }
+                    applyUsage();
+                } else {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+                    while (true) {
+                        const { done, value } = await readWithIdleTimeout(
+                            reader,
+                            STREAM_IDLE_TIMEOUT_MS
+                        );
+                        if (value) buffer += decoder.decode(value, { stream: true });
+                        let newlineIndex = buffer.indexOf('\n');
+                        while (newlineIndex !== -1) {
+                            const line = buffer.slice(0, newlineIndex);
+                            buffer = buffer.slice(newlineIndex + 1);
+                            const chunk = parseSseLine(line);
+                            if (chunk) {
+                                fullResponse += chunk;
+                                yield chunk;
+                            }
+                            newlineIndex = buffer.indexOf('\n');
+                        }
+                        if (done || sawDone) break;
+                    }
+                    buffer += decoder.decode();
+                    if (buffer.trim()) {
+                        const chunk = parseSseLine(buffer);
+                        if (chunk) {
+                            fullResponse += chunk;
+                            yield chunk;
+                        }
+                    }
+                    if (sawDone) {
+                        await reader.cancel().catch(() => {});
+                    }
+                    applyUsage();
+                }
             }
 
             logger.info('[AI Chat] Stream finished.');
             logger.finest('[AI Chat] Full response:', fullResponse);
-            auditLogService.addLog({ ...logDetails, response: fullResponse, error: null });
+            auditLogService.addLog({
+                ...logDetails,
+                ...(tokenUsage ?? {}),
+                response: fullResponse,
+                error: null,
+            });
         } catch (e: any) {
             logger.error('[AI Chat] Error during sendMessageStream', e);
             auditLogService.addLog({ ...logDetails, response: '', error: e.message });
             if (e instanceof TokenLimitExceededError) {
                 yield e.message;
             } else {
-                yield `An error occurred: ${e.message}`;
+                yield `An error occurred: ${e?.message || 'Unknown error'}`;
             }
         }
     },

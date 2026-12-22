@@ -3,6 +3,16 @@ import type { z } from 'zod';
 import { type ApiAction, actionPayloadSchemas } from '../shared/actions';
 import { type PromptTemplateName, fillPromptTemplate } from '../shared/prompts';
 import type { Stream } from 'openai/streaming';
+import {
+    SERVER_RELEASE,
+    createRequestId,
+    emitStructuredLog,
+    extractUsage,
+    getErrorClass,
+    getErrorStatus,
+    sanitizeLogText,
+    type UsageSummary,
+} from '../shared/observability';
 
 export const config = {
     runtime: 'edge',
@@ -129,23 +139,97 @@ const healthLedger = new Map<string, ModelHealth>();
 const COOLDOWN_BASE_MS = 30_000;
 const COOLDOWN_MAX_MS = 10 * 60_000;
 
+interface ModelStats {
+    attempts: number;
+    successes: number;
+    failures: number;
+}
+
+interface GatewayMetrics {
+    startedAt: number;
+    requests: number;
+    byAction: Record<string, number>;
+    byStatus: Record<string, number>;
+    rateLimited: number;
+    fallbackRequests: number;
+    upstreamAttempts: number;
+    upstreamFailures: number;
+    modelStats: Record<string, ModelStats>;
+    jevRequests: number;
+    jevFailures: number;
+}
+
+const createGatewayMetrics = (): GatewayMetrics => ({
+    startedAt: Date.now(),
+    requests: 0,
+    byAction: Object.create(null) as Record<string, number>,
+    byStatus: Object.create(null) as Record<string, number>,
+    rateLimited: 0,
+    fallbackRequests: 0,
+    upstreamAttempts: 0,
+    upstreamFailures: 0,
+    modelStats: Object.create(null) as Record<string, ModelStats>,
+    jevRequests: 0,
+    jevFailures: 0,
+});
+let gatewayMetrics = createGatewayMetrics();
+
+interface GatewayTelemetry {
+    requestId: string;
+    action: string;
+    method: string;
+    startedAt: number;
+    attempts: number;
+    models: string[];
+    fallbackUsed: boolean;
+    model?: string;
+    usage: UsageSummary | null;
+    errorClass?: string;
+}
+
+function ensureModelStats(model: string): ModelStats {
+    let stats = gatewayMetrics.modelStats[model];
+    if (!stats) {
+        stats = { attempts: 0, successes: 0, failures: 0 };
+        gatewayMetrics.modelStats[model] = stats;
+    }
+    return stats;
+}
+
+function recordAttempt(telemetry: GatewayTelemetry | undefined, model: string): number {
+    if (!telemetry) return 1;
+    telemetry.attempts += 1;
+    telemetry.models.push(model);
+    if (telemetry.attempts > 1) telemetry.fallbackUsed = true;
+    return telemetry.attempts;
+}
+
+class GatewayUnavailableError extends Error {
+    constructor(cause: unknown) {
+        super(
+            cause instanceof Error ? cause.message : 'No community gateway models are configured.'
+        );
+        this.name = 'GatewayUnavailableError';
+        this.cause = cause;
+    }
+}
+
 function cooldownFor(consecutiveFails: number): number {
     // 30s, 1m, 2m, 4m, 8m, then capped at 10m.
     return Math.min(COOLDOWN_BASE_MS * 2 ** (consecutiveFails - 1), COOLDOWN_MAX_MS);
 }
 
-function recordFailure(model: string): void {
+function recordFailure(model: string): { consecutiveFails: number; cooldownMs: number } {
     const prev = healthLedger.get(model);
     const consecutiveFails = (prev?.consecutiveFails ?? 0) + 1;
     const now = Date.now();
+    const cooldownMs = cooldownFor(consecutiveFails);
     healthLedger.set(model, {
         consecutiveFails,
         lastFailAt: now,
-        openUntil: now + cooldownFor(consecutiveFails),
+        openUntil: now + cooldownMs,
     });
-    console.warn(
-        `[community-gateway] ${model} failed (${consecutiveFails} consecutive); cooling down ${Math.round(cooldownFor(consecutiveFails) / 1000)}s`
-    );
+    return { consecutiveFails, cooldownMs };
 }
 
 function recordSuccess(model: string): void {
@@ -160,6 +244,11 @@ function isCooling(model: string, now = Date.now()): boolean {
 /** Test hook: clear all health state between test cases. */
 export function __resetGatewayHealth(): void {
     healthLedger.clear();
+}
+
+/** Test hook: clear per-isolate request metrics between test cases. */
+export function __resetGatewayMetrics(): void {
+    gatewayMetrics = createGatewayMetrics();
 }
 
 /**
@@ -232,7 +321,8 @@ function rejectAfter(ms: number): Promise<never> {
  */
 async function communityCompletion(
     clients: CommunityClients,
-    params: { messages: any[]; [key: string]: any }
+    params: { messages: any[]; [key: string]: any },
+    telemetry?: GatewayTelemetry
 ): Promise<any> {
     let lastError: unknown;
     const deadline = Date.now() + CHAIN_TOTAL_BUDGET_MS;
@@ -244,6 +334,10 @@ async function communityCompletion(
         // instead of letting the edge runtime kill the function mid-walk.
         if (remaining < MIN_ENTRY_BUDGET_MS) break;
         const entryBudget = Math.min(FIRST_CHUNK_TIMEOUT_MS, remaining);
+        const attempt = recordAttempt(telemetry, entry.model);
+        gatewayMetrics.upstreamAttempts += 1;
+        const stats = ensureModelStats(entry.model);
+        stats.attempts += 1;
         try {
             const stream = await client.chat.completions.create(
                 {
@@ -251,36 +345,50 @@ async function communityCompletion(
                     stream: true,
                     model: entry.model,
                 },
-                { timeout: Math.min(SDK_HEADERS_TIMEOUT_MS, remaining), maxRetries: SDK_MAX_RETRIES }
+                {
+                    timeout: Math.min(SDK_HEADERS_TIMEOUT_MS, remaining),
+                    maxRetries: SDK_MAX_RETRIES,
+                }
             );
             const iterator = (stream as any)[Symbol.asyncIterator]();
-            const first = await Promise.race([
-                iterator.next(),
-                rejectAfter(entryBudget),
-            ]);
+            const first = await Promise.race([iterator.next(), rejectAfter(entryBudget)]);
             if (first.done) {
                 throw new Error(`${entry.model} returned an empty stream`);
             }
-            if (
-                first.value &&
-                typeof first.value === 'object' &&
-                'error' in first.value
-            ) {
+            if (first.value && typeof first.value === 'object' && 'error' in first.value) {
                 throw new Error(
                     `${entry.model} soft-failed: ${JSON.stringify(first.value.error).slice(0, 300)}`
                 );
             }
             recordSuccess(entry.model);
+            stats.successes += 1;
+            if (telemetry) {
+                telemetry.model = entry.model;
+                telemetry.usage = extractUsage(first.value?.usage) ?? telemetry.usage;
+            }
             return guardedStream(first, iterator);
         } catch (error) {
             lastError = error;
-            recordFailure(entry.model);
-            console.warn(
-                `[community-gateway] ${entry.model} failed: ${(error as Error).message}; trying next model`
-            );
+            stats.failures += 1;
+            gatewayMetrics.upstreamFailures += 1;
+            const cooldown = recordFailure(entry.model);
+            emitStructuredLog('warn', 'gateway_model_failure', {
+                requestId: telemetry?.requestId ?? null,
+                action: telemetry?.action ?? null,
+                model: entry.model,
+                client: entry.client,
+                attempt,
+                consecutiveFails: cooldown.consecutiveFails,
+                cooldownMs: cooldown.cooldownMs,
+                errorClass: getErrorClass(error),
+                errorMessage: sanitizeLogText(error, 180),
+                upstreamStatus: getErrorStatus(error),
+            });
         }
     }
-    throw lastError ?? new Error('No community gateway models are configured.');
+    const unavailable = new GatewayUnavailableError(lastError);
+    if (telemetry) telemetry.errorClass = unavailable.name;
+    throw unavailable;
 }
 
 /**
@@ -290,17 +398,46 @@ async function communityCompletion(
 async function handleJevEvaluate(
     payload: any,
     origin: string | null,
-    req: Request
+    req: Request,
+    telemetry?: GatewayTelemetry
 ): Promise<Response> {
-    const fail = (status: number, message: string) =>
-        new Response(JSON.stringify({ error: { message } }), {
+    gatewayMetrics.jevRequests += 1;
+    const attempt = recordAttempt(telemetry, JEV_MODEL);
+    const stats = ensureModelStats(JEV_MODEL);
+    stats.attempts += 1;
+    if (telemetry) telemetry.model = JEV_MODEL;
+    const fail = (
+        status: number,
+        message: string,
+        errorClass: string,
+        extra: Record<string, unknown> = {},
+        countUpstreamFailure = true
+    ) => {
+        gatewayMetrics.jevFailures += 1;
+        if (countUpstreamFailure) gatewayMetrics.upstreamFailures += 1;
+        stats.failures += 1;
+        if (telemetry) telemetry.errorClass = errorClass;
+        emitStructuredLog('error', 'gateway_model_failure', {
+            requestId: telemetry?.requestId ?? null,
+            action: telemetry?.action ?? null,
+            model: JEV_MODEL,
+            client: 'openrouter-decisions',
+            attempt,
+            errorClass,
+            ...extra,
+        });
+        return new Response(JSON.stringify({ error: { message } }), {
             status,
             headers: { 'Content-Type': 'application/json', ...corsHeaders(origin, req) },
         });
+    };
 
     const key = process.env.OPENROUTER_API_KEY;
-    if (!key) return fail(503, 'Decision layer is not configured.');
+    if (!key) {
+        return fail(503, 'Decision layer is not configured.', 'JevNotConfigured', {}, false);
+    }
 
+    gatewayMetrics.upstreamAttempts += 1;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), JEV_TIMEOUT_MS);
     try {
@@ -318,14 +455,18 @@ async function handleJevEvaluate(
             signal: controller.signal,
         });
         if (!upstream.ok) {
-            console.error(`Jev upstream HTTP ${upstream.status}`);
-            return fail(502, 'Decision layer is temporarily unavailable.');
+            return fail(502, 'Decision layer is temporarily unavailable.', 'JevUpstreamHttpError', {
+                upstreamStatus: upstream.status,
+            });
         }
         const data: any = await upstream.json();
         if (data && typeof data === 'object' && data.error) {
-            console.error('Jev upstream soft error');
-            return fail(502, 'Decision layer is temporarily unavailable.');
+            return fail(502, 'Decision layer is temporarily unavailable.', 'JevUpstreamSoftError', {
+                errorMessage: sanitizeLogText(JSON.stringify(data.error), 180),
+            });
         }
+        stats.successes += 1;
+        if (telemetry) telemetry.usage = extractUsage(data?.usage) ?? telemetry.usage;
         return new Response(
             JSON.stringify({ answers: data?.answers ?? {}, usage: data?.usage ?? null }),
             {
@@ -334,34 +475,75 @@ async function handleJevEvaluate(
             }
         );
     } catch (e: any) {
-        console.error('Jev call failed:', e?.message);
-        return fail(502, 'Decision layer is temporarily unavailable.');
+        return fail(502, 'Decision layer is temporarily unavailable.', getErrorClass(e), {
+            errorMessage: sanitizeLogText(e, 180),
+        });
     } finally {
         clearTimeout(timer);
     }
 }
 
+function isOpsAuthorized(req: Request): boolean {
+    const token = process.env.OPS_TOKEN;
+    if (!token) return true; // Unconfigured: preserve the existing public ops surface.
+    const header = req.headers.get('authorization') || '';
+    const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+    const supplied = bearer || req.headers.get('x-ops-token') || '';
+    if (!supplied || supplied.length !== token.length) return false;
+    let diff = 0;
+    for (let i = 0; i < token.length; i++) {
+        diff |= token.charCodeAt(i) ^ supplied.charCodeAt(i);
+    }
+    return diff === 0;
+}
+
 function handleGatewayStatus(origin: string | null, req: Request): Response {
     const now = Date.now();
+    const openrouterConfigured = !!process.env.OPENROUTER_API_KEY;
+    const nimConfigured = !!process.env.NVIDIA_API_KEY;
     const chain = COMMUNITY_MODELS.map((e) => {
         const h = healthLedger.get(e.model);
         const cooldownMs = h ? Math.max(0, h.openUntil - now) : 0;
+        const configured = e.client === 'nim' ? nimConfigured : openrouterConfigured;
         return {
             model: e.model,
             client: e.client,
+            configured,
             status: cooldownMs > 0 ? 'cooling' : 'healthy',
             consecutiveFails: h?.consecutiveFails ?? 0,
             cooldownMs: cooldownMs > 0 ? cooldownMs : undefined,
         };
     });
+    const authRequired = !!process.env.OPS_TOKEN;
+    if (!isOpsAuthorized(req)) {
+        return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), {
+            status: 401,
+            headers: {
+                'Content-Type': 'application/json',
+                ...corsHeaders(origin, req),
+                'Cache-Control': 'no-store',
+            },
+        });
+    }
+    const metrics = {
+        ...gatewayMetrics,
+        modelStats: { ...gatewayMetrics.modelStats },
+        uptimeSeconds: Math.round((now - gatewayMetrics.startedAt) / 1000),
+    };
+    const configuredChain = chain.filter((c) => c.configured);
     return new Response(
         JSON.stringify({
             providers: {
-                openrouter: !!process.env.OPENROUTER_API_KEY,
-                nim: !!process.env.NVIDIA_API_KEY,
-                jev: !!process.env.OPENROUTER_API_KEY,
+                openrouter: openrouterConfigured,
+                nim: nimConfigured,
+                jev: openrouterConfigured,
             },
             chain,
+            allModelsCooling:
+                configuredChain.length > 0 && configuredChain.every((c) => c.status === 'cooling'),
+            metrics,
+            release: SERVER_RELEASE(),
+            authRequired,
             timestamp: new Date().toISOString(),
         }),
         {
@@ -369,6 +551,7 @@ function handleGatewayStatus(origin: string | null, req: Request): Response {
             headers: {
                 'Content-Type': 'application/json',
                 ...corsHeaders(origin, req),
+                'Cache-Control': 'no-store',
             },
         }
     );
@@ -675,9 +858,80 @@ const isAllowedOrigin = (origin: string | null, req?: Request): boolean => {
 const corsHeaders = (origin: string | null, req?: Request): Record<string, string> => ({
     'Access-Control-Allow-Origin': isAllowedOrigin(origin, req) && origin ? origin : '',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Ops-Token',
+    'Access-Control-Expose-Headers': 'X-Request-Id',
     Vary: 'Origin',
 });
+
+// --- Community gateway abuse protection ---
+// Best-effort per-isolate sliding window keyed by client IP. Vercel may run
+// multiple isolates, so this is a speed bump rather than a global quota; pair
+// it with provider-side budgets/alerts for a public launch.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const DEFAULT_RATE_LIMIT_PER_MINUTE = 60;
+const rateBuckets = new Map<string, number[]>();
+
+/** Test hook: clear all rate-limit state between test cases. */
+export function __resetRateLimiter(): void {
+    rateBuckets.clear();
+}
+
+const getRateLimitPerMinute = (): number => {
+    const raw = process.env.RATE_LIMIT_PER_MINUTE;
+    if (raw === undefined || raw === '') return DEFAULT_RATE_LIMIT_PER_MINUTE;
+    const parsed = Number(raw);
+    // Explicit 0 disables the limiter (useful for local load tests / ops).
+    if (parsed === 0) return 0;
+    return Number.isFinite(parsed) && parsed > 0
+        ? Math.floor(parsed)
+        : DEFAULT_RATE_LIMIT_PER_MINUTE;
+};
+
+const getClientKey = (req: Request): string => {
+    const forwarded =
+        req.headers.get('x-forwarded-for') ||
+        req.headers.get('x-real-ip') ||
+        req.headers.get('cf-connecting-ip');
+    if (forwarded) {
+        const first = forwarded.split(',')[0]?.trim();
+        if (first) return first;
+    }
+    return 'anonymous';
+};
+
+const checkRateLimit = (
+    req: Request
+): { allowed: true } | { allowed: false; retryAfterSeconds: number } => {
+    const max = getRateLimitPerMinute();
+    if (max <= 0) return { allowed: true };
+
+    const now = Date.now();
+    if (rateBuckets.size > 5_000) {
+        for (const [key, timestamps] of rateBuckets) {
+            const fresh = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+            if (fresh.length === 0) rateBuckets.delete(key);
+            else rateBuckets.set(key, fresh);
+        }
+    }
+
+    const key = getClientKey(req);
+    const recent = (rateBuckets.get(key) || []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+    if (recent.length >= max) {
+        rateBuckets.set(key, recent);
+        const oldest = recent[0] ?? now;
+        const retryAfterSeconds = Math.max(
+            1,
+            Math.ceil((RATE_LIMIT_WINDOW_MS - (now - oldest)) / 1000)
+        );
+        return { allowed: false, retryAfterSeconds };
+    }
+
+    recent.push(now);
+    rateBuckets.set(key, recent);
+    return { allowed: true };
+};
+
+const isOriginRequired = (): boolean => process.env.REQUIRE_ALLOWED_ORIGIN === 'true';
 
 const MAX_CHAT_HISTORY_MESSAGES = 40;
 const MAX_CHAT_MESSAGE_CHARS = 8_000;
@@ -707,11 +961,15 @@ const getAgeGroupText = (ageGroupKey: string): string => {
 
 // --- Action Handlers ---
 
-async function handleTestConnection(clients: CommunityClients) {
-    const stream = await communityCompletion(clients, {
-        messages: [{ role: 'user', content: 'test' }],
-        max_tokens: 1,
-    });
+async function handleTestConnection(clients: CommunityClients, telemetry?: GatewayTelemetry) {
+    const stream = await communityCompletion(
+        clients,
+        {
+            messages: [{ role: 'user', content: 'test' }],
+            max_tokens: 1,
+        },
+        telemetry
+    );
     // Drain the guarded stream: an unconsumed body would dangle and can hold
     // the edge function alive until the platform kills it.
     const iterator = (stream as any)[Symbol.asyncIterator]();
@@ -720,29 +978,49 @@ async function handleTestConnection(clients: CommunityClients) {
     return new Response('Connection successful', { status: 200 });
 }
 
-async function handleEnhanceQuestIdea(clients: CommunityClients, payload: any) {
+async function handleEnhanceQuestIdea(
+    clients: CommunityClients,
+    payload: any,
+    telemetry?: GatewayTelemetry
+) {
     const { idea, ageGroup } = payload;
     const prompt = loadPrompt('enhance-idea.txt', { idea, ageGroup: getAgeGroupText(ageGroup) });
-    const response = await communityCompletion(clients, {
-        messages: [{ role: 'user', content: prompt }],
-        stream: true,
-    });
+    const response = await communityCompletion(
+        clients,
+        {
+            messages: [{ role: 'user', content: prompt }],
+            stream: true,
+        },
+        telemetry
+    );
     const stream = OpenAIStream(response);
     return new StreamingTextResponse(stream);
 }
 
-async function handleGenerateRandomQuestIdea(clients: CommunityClients, payload: any) {
+async function handleGenerateRandomQuestIdea(
+    clients: CommunityClients,
+    payload: any,
+    telemetry?: GatewayTelemetry
+) {
     const { ageGroup } = payload;
     const prompt = loadPrompt('random-idea.txt', { ageGroup: getAgeGroupText(ageGroup) });
-    const response = await communityCompletion(clients, {
-        messages: [{ role: 'user', content: prompt }],
-        stream: true,
-    });
+    const response = await communityCompletion(
+        clients,
+        {
+            messages: [{ role: 'user', content: prompt }],
+            stream: true,
+        },
+        telemetry
+    );
     const stream = OpenAIStream(response);
     return new StreamingTextResponse(stream);
 }
 
-async function handleGenerateQuestOutline(clients: CommunityClients, payload: any) {
+async function handleGenerateQuestOutline(
+    clients: CommunityClients,
+    payload: any,
+    telemetry?: GatewayTelemetry
+) {
     const { idea, numLocations, positivity, supportedLanguages, languageCode } = payload;
     const languageName = LANGUAGE_MAP[languageCode] || 'English';
     const languageList = (supportedLanguages.length > 0 ? supportedLanguages : ['en'])
@@ -761,19 +1039,28 @@ async function handleGenerateQuestOutline(clients: CommunityClients, payload: an
         schema: schemaString,
     });
 
-    const response = await communityCompletion(clients, {
-        messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: prompt },
-        ],
-        response_format: { type: 'json_object' },
-        stream: true,
-    });
+    const response = await communityCompletion(
+        clients,
+        {
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: prompt },
+            ],
+            response_format: { type: 'json_object' },
+            stream: true,
+        },
+        telemetry
+    );
     const stream = OpenAIStream(response);
     return new StreamingTextResponse(stream);
 }
 
-async function handleGenerateScenarios(clients: CommunityClients, payload: any, action: string) {
+async function handleGenerateScenarios(
+    clients: CommunityClients,
+    payload: any,
+    action: string,
+    telemetry?: GatewayTelemetry
+) {
     const { questConfig, location, numScenarios, languageCode } = payload;
     const isDynamic = action === 'generateDynamicScenario';
 
@@ -801,17 +1088,21 @@ async function handleGenerateScenarios(clients: CommunityClients, payload: any, 
     const schemaString = JSON.stringify(schema, null, 2);
     const systemPrompt = loadPrompt(promptFileKey, { ...replacements, schema: schemaString });
 
-    const response = await communityCompletion(clients, {
-        messages: [{ role: 'system', content: systemPrompt }],
-        response_format: { type: 'json_object' },
-        stream: true,
-    });
+    const response = await communityCompletion(
+        clients,
+        {
+            messages: [{ role: 'system', content: systemPrompt }],
+            response_format: { type: 'json_object' },
+            stream: true,
+        },
+        telemetry
+    );
 
     const stream = OpenAIStream(response);
     return new StreamingTextResponse(stream);
 }
 
-async function handleChat(clients: CommunityClients, payload: any) {
+async function handleChat(clients: CommunityClients, payload: any, telemetry?: GatewayTelemetry) {
     const { message, history, systemInstruction } = payload;
     const userMessage = String(message ?? '').slice(0, MAX_CHAT_MESSAGE_CHARS);
 
@@ -848,10 +1139,14 @@ async function handleChat(clients: CommunityClients, payload: any) {
         { role: 'user', content: userMessage },
     ];
 
-    const response = await communityCompletion(clients, {
-        stream: true,
-        messages: messages as any,
-    });
+    const response = await communityCompletion(
+        clients,
+        {
+            stream: true,
+            messages: messages as any,
+        },
+        telemetry
+    );
 
     const stream = OpenAIStream(response);
     return new StreamingTextResponse(stream);
@@ -859,7 +1154,7 @@ async function handleChat(clients: CommunityClients, payload: any) {
 
 // --- Main Handler ---
 
-export default async function handler(req: Request) {
+async function handleRequest(req: Request, telemetry: GatewayTelemetry): Promise<Response> {
     const origin = req.headers.get('origin');
 
     if (req.method === 'OPTIONS') {
@@ -882,15 +1177,35 @@ export default async function handler(req: Request) {
     if (!isAllowedOrigin(origin)) {
         return new Response('Forbidden', { status: 403 });
     }
+    if (!origin && isOriginRequired()) {
+        return new Response('Forbidden', { status: 403 });
+    }
+
+    const rateLimit = checkRateLimit(req);
+    if (!rateLimit.allowed) {
+        gatewayMetrics.rateLimited += 1;
+        return new Response('Too many requests. Please wait a moment and try again.', {
+            status: 429,
+            headers: {
+                ...corsHeaders(origin, req),
+                'Retry-After': String(rateLimit.retryAfterSeconds),
+            },
+        });
+    }
 
     let body: { action?: string; payload?: any };
     try {
         body = await req.json();
     } catch {
-        return new Response('Malformed JSON body.', { status: 400, headers: corsHeaders(origin, req) });
+        return new Response('Malformed JSON body.', {
+            status: 400,
+            headers: corsHeaders(origin, req),
+        });
     }
 
     const action = body?.action as ApiAction;
+    telemetry.action =
+        typeof body?.action === 'string' && body.action ? body.action.slice(0, 64) : 'unknown';
     const rawPayload = body?.payload;
     const payloadSchema = actionPayloadSchemas[action];
     if (!payloadSchema) {
@@ -918,7 +1233,7 @@ export default async function handler(req: Request) {
     // The decision layer runs on the server-side OpenRouter key and never
     // touches the chat-model chain, so it dispatches before client construction.
     if (action === 'jevEvaluate') {
-        return await handleJevEvaluate(payload, origin, req);
+        return await handleJevEvaluate(payload, origin, req, telemetry);
     }
 
     try {
@@ -926,23 +1241,23 @@ export default async function handler(req: Request) {
 
         switch (action) {
             case 'testConnection':
-                return await handleTestConnection(clients);
+                return await handleTestConnection(clients, telemetry);
 
             case 'enhanceQuestIdea':
-                return await handleEnhanceQuestIdea(clients, payload);
+                return await handleEnhanceQuestIdea(clients, payload, telemetry);
 
             case 'generateRandomQuestIdea':
-                return await handleGenerateRandomQuestIdea(clients, payload);
+                return await handleGenerateRandomQuestIdea(clients, payload, telemetry);
 
             case 'generateQuestOutline':
-                return await handleGenerateQuestOutline(clients, payload);
+                return await handleGenerateQuestOutline(clients, payload, telemetry);
 
             case 'generatePregeneratedScenarios':
             case 'generateDynamicScenario':
-                return await handleGenerateScenarios(clients, payload, action);
+                return await handleGenerateScenarios(clients, payload, action, telemetry);
 
             case 'chat':
-                return await handleChat(clients, payload);
+                return await handleChat(clients, payload, telemetry);
 
             default:
                 return new Response(`Unknown action: ${action}`, {
@@ -951,10 +1266,94 @@ export default async function handler(req: Request) {
                 });
         }
     } catch (error: any) {
-        console.error(`Error in action handler for '${body?.action || 'unknown'}':`, error);
+        telemetry.errorClass = getErrorClass(error);
+        emitStructuredLog('error', 'gateway_handler_error', {
+            requestId: telemetry.requestId,
+            action: telemetry.action,
+            errorClass: telemetry.errorClass,
+            errorMessage: sanitizeLogText(error, 200),
+            upstreamStatus: getErrorStatus(error),
+        });
         return new Response('An unexpected error occurred. Please try again later.', {
             status: 500,
             headers: corsHeaders(origin, req),
         });
     }
+}
+
+function attachRequestId(response: Response, requestId: string): Response {
+    try {
+        response.headers.set('X-Request-Id', requestId);
+        return response;
+    } catch {
+        const headers = new Headers(response.headers);
+        headers.set('X-Request-Id', requestId);
+        return new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+        });
+    }
+}
+
+export default async function handler(req: Request) {
+    const telemetry: GatewayTelemetry = {
+        requestId: createRequestId(),
+        action: 'unknown',
+        method: req.method,
+        startedAt: Date.now(),
+        attempts: 0,
+        models: [],
+        fallbackUsed: false,
+        usage: null,
+    };
+    let response: Response;
+    try {
+        response = await handleRequest(req, telemetry);
+    } catch (error) {
+        telemetry.errorClass = getErrorClass(error);
+        emitStructuredLog('error', 'gateway_handler_error', {
+            requestId: telemetry.requestId,
+            action: telemetry.action,
+            errorClass: telemetry.errorClass,
+            errorMessage: sanitizeLogText(error, 200),
+            upstreamStatus: getErrorStatus(error),
+        });
+        response = new Response('An unexpected error occurred. Please try again later.', {
+            status: 500,
+            headers: corsHeaders(req.headers.get('origin'), req),
+        });
+    }
+
+    const finalized = attachRequestId(response, telemetry.requestId);
+    const status = finalized.status;
+    const outcome = status >= 500 ? 'error' : status >= 400 ? 'client_error' : 'success';
+    const durationMs = Date.now() - telemetry.startedAt;
+
+    gatewayMetrics.requests += 1;
+    gatewayMetrics.byAction[telemetry.action] =
+        (gatewayMetrics.byAction[telemetry.action] ?? 0) + 1;
+    gatewayMetrics.byStatus[String(status)] = (gatewayMetrics.byStatus[String(status)] ?? 0) + 1;
+    if (telemetry.fallbackUsed) gatewayMetrics.fallbackRequests += 1;
+
+    emitStructuredLog(
+        status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
+        'gateway_request',
+        {
+            requestId: telemetry.requestId,
+            release: SERVER_RELEASE(),
+            method: telemetry.method,
+            action: telemetry.action,
+            status,
+            outcome,
+            durationMs,
+            model: telemetry.model ?? null,
+            attempts: telemetry.attempts,
+            fallbackUsed: telemetry.fallbackUsed,
+            errorClass: telemetry.errorClass ?? null,
+            usage: telemetry.usage,
+        }
+    );
+
+    return finalized;
 }

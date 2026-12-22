@@ -5,6 +5,13 @@ import { buildQuestView } from '../utils/questView';
 import { formatNumber, initials, PLAYER_COLORS, PLAYER_SHAPES } from '../utils/table';
 import { Icon } from './Icon';
 import type { PlayerConfig } from '../utils/tableGame';
+import {
+    DEFAULT_SEAT_NAMES,
+    type SetupMode,
+    type TablePreset,
+    type TableSetup,
+    tablePresetService,
+} from '../services/tablePresetService';
 
 interface SetupScreenProps {
     quest: QuestConfig;
@@ -14,7 +21,14 @@ interface SetupScreenProps {
     onOpenInfo: (section: 'Rules' | 'About') => void;
 }
 
-type SetupMode = 'multi' | 'single';
+const defaultSetup = (): TableSetup => ({
+    mode: 'multi',
+    count: 3,
+    names: [...DEFAULT_SEAT_NAMES],
+});
+
+const loadSetupFor = (key: string): TableSetup =>
+    tablePresetService.getLastSetup(key) || defaultSetup();
 
 const SetupScreen: React.FC<SetupScreenProps> = ({
     quest,
@@ -23,43 +37,38 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
     onStart,
     onOpenInfo,
 }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const view = useMemo(
         () => buildQuestView(quest, language as LanguageCode, questKey),
         [quest, language, questKey]
     );
-    const [mode, setMode] = useState<SetupMode>('multi');
-    const [count, setCount] = useState(3);
-    const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+    const initialSetup = loadSetupFor(questKey);
+    const [mode, setMode] = useState<SetupMode>(initialSetup.mode);
+    const [count, setCount] = useState<2 | 3 | 4>(initialSetup.count);
+    const [names, setNames] = useState<string[]>(initialSetup.names);
+    const [presets, setPresets] = useState<TablePreset[]>(() =>
+        tablePresetService.listPresets()
+    );
+    const [presetName, setPresetName] = useState('');
+    const [presetNotice, setPresetNotice] = useState('');
 
     useEffect(() => {
-        setMode('multi');
-        setCount(3);
-        setNames(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+        const saved = loadSetupFor(questKey);
+        setMode(saved.mode);
+        setCount(saved.count);
+        setNames(saved.names);
+        setPresets(tablePresetService.listPresets());
+        setPresetName('');
+        setPresetNotice('');
     }, [questKey]);
 
     const single = mode === 'single';
     const visibleCount = single ? 2 : count;
 
     const handleMode = (next: SetupMode) => {
+        // Keep the multiplayer count and seat names intact; single-player
+        // display overrides seat 2 with Ada (AI) without mutating state.
         setMode(next);
-        if (next === 'single') {
-            setCount(2);
-            setNames((prev) => {
-                const nextNames = [...prev];
-                nextNames[1] = 'Ada (AI)';
-                return nextNames;
-            });
-        } else {
-            setNames((prev) => {
-                if (prev[1] === 'Ada (AI)') {
-                    const nextNames = [...prev];
-                    nextNames[1] = 'Player 2';
-                    return nextNames;
-                }
-                return prev;
-            });
-        }
     };
 
     const handleNameChange = (index: number, value: string) => {
@@ -70,7 +79,49 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
         });
     };
 
+    const handleResetSetup = () => {
+        const defaults = defaultSetup();
+        setMode(defaults.mode);
+        setCount(defaults.count);
+        setNames(defaults.names);
+        tablePresetService.clearLastSetup(questKey);
+        setPresetNotice(t('setupResetDone'));
+    };
+
+    const handleSavePreset = () => {
+        const trimmed = presetName.trim();
+        if (!trimmed) {
+            setPresetNotice(t('setupPresetNameRequired'));
+            return;
+        }
+        const saved = tablePresetService.savePreset({ name: trimmed, mode, count, names });
+        if (!saved) {
+            setPresetNotice(t('setupPresetSaveFailed'));
+            return;
+        }
+        setPresets(tablePresetService.listPresets());
+        setPresetName('');
+        setPresetNotice(t('setupPresetSaved', { name: saved.name }));
+    };
+
+    const handleApplyPreset = (preset: TablePreset) => {
+        setMode(preset.mode);
+        setCount(preset.count);
+        setNames([...preset.names]);
+        setPresetNotice(t('setupPresetApplied', { name: preset.name }));
+    };
+
+    const handleDeletePreset = (preset: TablePreset) => {
+        if (!tablePresetService.removePreset(preset.id)) {
+            setPresetNotice(t('setupPresetSaveFailed'));
+            return;
+        }
+        setPresets(tablePresetService.listPresets());
+        setPresetNotice(t('setupPresetDeleted', { name: preset.name }));
+    };
+
     const handleStart = () => {
+        tablePresetService.saveLastSetup(questKey, { mode, count, names });
         const configs: PlayerConfig[] = [];
         for (let i = 0; i < visibleCount; i += 1) {
             const fallback = single && i === 1 ? 'Ada (AI)' : `Player ${i + 1}`;
@@ -84,11 +135,11 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
     };
 
     return (
-        <div className="screen active" id="screen-setup" aria-labelledby="setup-title">
+        <section className="screen active" id="screen-setup" aria-labelledby="setup-title">
             <div className="setup">
                 <button className="back-link" type="button" onClick={onBack}>
                     <Icon name="back" />
-                    Quest shelf
+                    {t('setupBackToShelf')}
                 </button>
                 <div className="setup-grid">
                     <article className="paper brief-sheet">
@@ -99,15 +150,17 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                             }}
                         />
                         <div className="brief-body">
-                            <p className="kicker">Quest brief</p>
+                            <p className="kicker">{t('setupBriefKicker')}</p>
                             <h1 id="setup-title">{view.name}</h1>
                             <p className="brief-lede">{view.description}</p>
                             <div className="brief-meta">
-                                {view.locations.length} spaces · 2–4 players ·{' '}
-                                {view.resources.length} resources · about 25–35 min
+                                {t('setupBriefMeta', {
+                                    spaces: view.locations.length,
+                                    resources: view.resources.length,
+                                })}
                             </div>
                             <hr className="rule" />
-                            <h2 className="section-title">What you'll track</h2>
+                            <h2 className="section-title">{t('setupTrackTitle')}</h2>
                             <div className="resource-list">
                                 {view.resources.map((resource) => (
                                     <div className="resource-item" key={resource.key}>
@@ -117,11 +170,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         <div>
                                             <strong>{resource.name}</strong>
                                             <span>
-                                                Starts at {formatNumber(resource.initial)}
+                                                {t('setupStartsAt', {
+                                                    value: formatNumber(resource.initial),
+                                                })}
                                                 {resource.raw.maximumValue != null
-                                                    ? ` · range ${formatNumber(
-                                                          resource.min
-                                                      )}–${formatNumber(resource.max)}`
+                                                    ? ` ${t('setupRange', {
+                                                          min: formatNumber(resource.min),
+                                                          max: formatNumber(resource.max),
+                                                      })}`
                                                     : ''}
                                             </span>
                                         </div>
@@ -129,33 +185,27 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                 ))}
                             </div>
                             <hr className="rule" />
-                            <h2 className="section-title">How a turn works</h2>
+                            <h2 className="section-title">{t('setupTurnTitle')}</h2>
                             <ol className="turn-steps">
                                 <li>
                                     <span className="step-no">1</span>
                                     <div>
-                                        <strong>Roll and move</strong>
-                                        <p>Roll two dice and move around the board in order.</p>
+                                        <strong>{t('setupStep1Title')}</strong>
+                                        <p>{t('setupStep1Body')}</p>
                                     </div>
                                 </li>
                                 <li>
                                     <span className="step-no">2</span>
                                     <div>
-                                        <strong>Resolve the space</strong>
-                                        <p>
-                                            Read a story scenario, or ask the AI for a fresh
-                                            event.
-                                        </p>
+                                        <strong>{t('setupStep2Title')}</strong>
+                                        <p>{t('setupStep2Body')}</p>
                                     </div>
                                 </li>
                                 <li>
                                     <span className="step-no">3</span>
                                     <div>
-                                        <strong>Apply the outcome</strong>
-                                        <p>
-                                            Your choice shifts your resources, then the dice pass
-                                            on.
-                                        </p>
+                                        <strong>{t('setupStep3Title')}</strong>
+                                        <p>{t('setupStep3Body')}</p>
                                     </div>
                                 </li>
                             </ol>
@@ -166,14 +216,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                     type="button"
                                     onClick={() => onOpenInfo('Rules')}
                                 >
-                                    Rules
+                                    {t('setupRulesLink')}
                                 </button>
                                 <button
                                     className="text-link"
                                     type="button"
                                     onClick={() => onOpenInfo('About')}
                                 >
-                                    About this quest
+                                    {t('setupAboutQuestLink')}
                                 </button>
                             </div>
                         </div>
@@ -182,16 +232,13 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                     <section className="paper setup-panel" aria-labelledby="setup-panel-title">
                         <div className="paper-band accent-felt" />
                         <div className="setup-body">
-                            <p className="kicker">Table setup</p>
-                            <h2 id="setup-panel-title">Who's playing?</h2>
-                            <p className="setup-sub">
-                                Pick a mode and name your seats. You can start playing in one
-                                click.
-                            </p>
+                            <p className="kicker">{t('setupPanelKicker')}</p>
+                            <h2 id="setup-panel-title">{t('setupWhoPlaying')}</h2>
+                            <p className="setup-sub">{t('setupSub')}</p>
 
                             <div className="field">
                                 <span className="field-label" id="mode-label">
-                                    Game mode
+                                    {t('setupGameMode')}
                                 </span>
                                 <div
                                     className="segmented"
@@ -204,7 +251,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         aria-pressed={mode === 'multi'}
                                         onClick={() => handleMode('multi')}
                                     >
-                                        Multiplayer
+                                        {t('setupMultiplayer')}
                                     </button>
                                     <button
                                         className={`segment${mode === 'single' ? ' active' : ''}`}
@@ -212,14 +259,14 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                         aria-pressed={mode === 'single'}
                                         onClick={() => handleMode('single')}
                                     >
-                                        Single player vs AI
+                                        {t('setupSinglePlayer')}
                                     </button>
                                 </div>
                             </div>
 
                             <div className="field" hidden={single}>
                                 <span className="field-label" id="count-label">
-                                    Players
+                                    {t('setupPlayersLabel')}
                                 </span>
                                 <div
                                     className="segmented segmented-short"
@@ -233,7 +280,7 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                             type="button"
                                             aria-pressed={count === value}
                                             disabled={single}
-                                            onClick={() => setCount(value)}
+                                            onClick={() => setCount(value as 2 | 3 | 4)}
                                         >
                                             {value}
                                         </button>
@@ -242,7 +289,19 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                             </div>
 
                             <div className="field">
-                                <span className="field-label">Player names</span>
+                                <div className="field-head">
+                                    <span className="field-label">
+                                        {t('setupPlayerNames')}
+                                    </span>
+                                    <button
+                                        className="text-link setup-reset-link"
+                                        id="resetSetupBtn"
+                                        type="button"
+                                        onClick={handleResetSetup}
+                                    >
+                                        {t('setupResetSetup')}
+                                    </button>
+                                </div>
                                 <div className="name-list">
                                     {Array.from({ length: visibleCount }).map((_, index) => {
                                         const value =
@@ -269,7 +328,9 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                                     maxLength={24}
                                                     value={value}
                                                     disabled={single && index === 1}
-                                                    aria-label={`Seat ${index + 1} name`}
+                                                    aria-label={t('setupSeatAria', {
+                                                        number: index + 1,
+                                                    })}
                                                     onChange={(event) =>
                                                         handleNameChange(index, event.target.value)
                                                     }
@@ -280,24 +341,102 @@ const SetupScreen: React.FC<SetupScreenProps> = ({
                                 </div>
                             </div>
 
+                            <div className="field setup-presets">
+                                <span className="field-label">{t('setupPresetsLabel')}</span>
+                                <div className="preset-form">
+                                    <input
+                                        className="name-input"
+                                        id="presetNameInput"
+                                        type="text"
+                                        maxLength={40}
+                                        placeholder={t('setupPresetNamePlaceholder')}
+                                        aria-label={t('setupPresetNameAria')}
+                                        value={presetName}
+                                        onChange={(event) => setPresetName(event.target.value)}
+                                    />
+                                    <button
+                                        className="btn btn-secondary btn-sm"
+                                        id="savePresetBtn"
+                                        type="button"
+                                        onClick={handleSavePreset}
+                                    >
+                                        {t('setupSavePreset')}
+                                    </button>
+                                </div>
+                                {presets.length ? (
+                                    <ul
+                                        className="preset-list"
+                                        aria-label={t('setupSavedPresetsAria')}
+                                    >
+                                        {presets.map((preset) => (
+                                            <li className="preset-row" key={preset.id}>
+                                                <span className="preset-meta">
+                                                    <strong>{preset.name}</strong>
+                                                    <span>
+                                                        {t('setupPresetMeta', {
+                                                            count:
+                                                                preset.mode === 'single'
+                                                                    ? 2
+                                                                    : preset.count,
+                                                            mode:
+                                                                preset.mode === 'single'
+                                                                    ? t('setupPresetModeSingle')
+                                                                    : t('setupPresetModeMulti'),
+                                                        })}
+                                                    </span>
+                                                </span>
+                                                <span className="preset-actions">
+                                                    <button
+                                                        className="btn btn-secondary btn-sm"
+                                                        type="button"
+                                                        data-action="apply-preset"
+                                                        aria-label={t('setupApplyPresetAria', {
+                                                            name: preset.name,
+                                                        })}
+                                                        onClick={() => handleApplyPreset(preset)}
+                                                    >
+                                                        {t('setupApplyPreset')}
+                                                    </button>
+                                                    <button
+                                                        className="btn btn-paper btn-sm"
+                                                        type="button"
+                                                        data-action="delete-preset"
+                                                        aria-label={t('setupDeletePresetAria', {
+                                                            name: preset.name,
+                                                        })}
+                                                        onClick={() => handleDeletePreset(preset)}
+                                                    >
+                                                        {t('setupDeletePreset')}
+                                                    </button>
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="tiny preset-empty">{t('setupNoPresets')}</p>
+                                )}
+                                {presetNotice ? (
+                                    <p className="tiny preset-notice" role="status">
+                                        {presetNotice}
+                                    </p>
+                                ) : null}
+                            </div>
+
                             <button
                                 className="btn btn-primary btn-wide"
                                 id="startGameBtn"
                                 type="button"
                                 onClick={handleStart}
                             >
-                                Start game
+                                {t('setupStartGame')}
                                 <Icon name="arrow" />
                             </button>
-                            <p className="save-note">
-                                Progress saves automatically. Leave anytime and pick it up from the
-                                shelf.
-                            </p>
+                            <p className="save-note">{t('setupSaveNote')}</p>
                         </div>
                     </section>
                 </div>
             </div>
-        </div>
+        </section>
     );
 };
 

@@ -1,14 +1,20 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import path from 'path';
 import {
     applyChanges,
     checkGameOver,
     chooseScenarioOption,
     createTableGame,
+    crossedStart,
     finishTurn,
+    grantStartBonus,
     makeCardForSpace,
     makeDeckCard,
     makeScenarioCard,
     normalizeTableGame,
+    resolveJailTurn,
+    startBonusChanges,
     toGameState,
 } from '../utils/tableGame';
 import { BoardLocationType } from '../types';
@@ -148,6 +154,61 @@ describe('applyChanges', () => {
         expect(data.players[0].isBankrupt).toBe(true);
         expect(data.players[0].out).toBe(true);
     });
+
+    it('does not bankrupt a player for a resource that starts at its floor', () => {
+        const data = makeGame(2);
+        data.questConfig.resources[2].initialValue = 0;
+        data.questConfig.resources[2].minimumValue = 0;
+        data.players.forEach((p) => {
+            p.resources.time = 0;
+        });
+        applyChanges(data.questConfig, data, [
+            { name: 'money', value: 25 },
+            { name: 'time', value: 0 },
+        ]);
+        expect(data.players[0].isBankrupt).toBe(false);
+        expect(data.players[0].out).toBe(false);
+    });
+});
+
+describe('Carbon Crawl first-card regression', () => {
+    const carbonCrawl = JSON.parse(
+        readFileSync(path.resolve(__dirname, '../public/quests/carbon-crawl-quest.json'), 'utf-8')
+    ) as QuestConfig;
+
+    const firstCardGame = () => {
+        const data = createTableGame(carbonCrawl, 'quests/carbon-crawl-quest.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        return data;
+    };
+
+    it('starts both players alive even though Irreversibility begins at its minimum', () => {
+        const data = firstCardGame();
+        expect(data.players.every((p) => !p.isBankrupt && !p.out)).toBe(true);
+    });
+
+    it('resolves the first pregenerated property scenario without bankruptcy', () => {
+        const data = firstCardGame();
+        const scenario = carbonCrawl.pregeneratedScenarios?.['Eco Market']?.[0];
+        expect(scenario).toBeTruthy();
+        data.card = makeScenarioCard(data.questConfig, 'en', data, 1, scenario!, 'pregen');
+        expect(chooseScenarioOption(data.questConfig, data, 0)).toBe(true);
+        expect(data.players[0].isBankrupt).toBe(false);
+        expect(data.players[0].out).toBe(false);
+        expect(data.phase).toBe('resolve');
+    });
+
+    it('resolves the first chance and community chest cards without bankruptcy', () => {
+        for (const locIndex of [3, 7]) {
+            const data = firstCardGame();
+            makeCardForSpace(data.questConfig, 'en', data, locIndex);
+            expect(data.players[0].isBankrupt, `loc ${locIndex}`).toBe(false);
+            expect(data.players[0].out, `loc ${locIndex}`).toBe(false);
+        }
+    });
 });
 
 describe('scenario cards and turn flow', () => {
@@ -220,6 +281,106 @@ describe('deck and fee cards', () => {
         const card = makeCardForSpace(data.questConfig, 'en', data, 4);
         expect(card?.kind).toBe('fee');
         expect(data.players[0].resources.money).toBeLessThan(100);
+    });
+});
+
+describe('START space reward', () => {
+    it('grants a bonus to each positive resource when landing on START', () => {
+        const data = makeGame(2);
+        data.phase = 'resolve';
+        const card = makeCardForSpace(data.questConfig, 'en', data, 0);
+        expect(card?.kind).toBe('rest');
+        expect(card?.outcomeText).not.toMatch(/No resources change/i);
+        expect(data.players[0].resources.money).toBe(110);
+        expect(data.players[0].resources.trust).toBe(55);
+        expect(data.players[0].resources.time).toBe(44);
+        expect(card?.deltas?.map((d) => d.name)).toEqual(['money', 'trust', 'time']);
+        expect(startBonusChanges(data.questConfig)).toEqual([
+            { name: 'money', value: 10 },
+            { name: 'trust', value: 5 },
+            { name: 'time', value: 4 },
+        ]);
+    });
+
+    it('detects wrap-around when a move reaches or passes index 0', () => {
+        expect(crossedStart(18, 2, 20)).toBe(true);
+        expect(crossedStart(18, 3, 20)).toBe(true);
+        expect(crossedStart(17, 2, 20)).toBe(false);
+        expect(crossedStart(0, 0, 20)).toBe(false);
+        expect(crossedStart(0, 20, 20)).toBe(true);
+        expect(crossedStart(4, 2, 5)).toBe(true);
+    });
+
+    it('applies the start bonus when a roll wraps past START and lands elsewhere', () => {
+        const data = makeGame(2);
+        data.players[0].position = 4;
+        const roll = 2;
+        const wrapped = crossedStart(data.players[0].position, roll, 5);
+        expect(wrapped).toBe(true);
+        if (wrapped) grantStartBonus(data.questConfig, data);
+        expect(data.players[0].resources.money).toBe(110);
+        expect(data.players[0].resources.trust).toBe(55);
+        expect(data.players[0].resources.time).toBe(44);
+    });
+});
+
+describe('jail rules', () => {
+    const questWithJail = (): QuestConfig => {
+        const quest = makeQuest();
+        quest.board.locations.push({
+            name: { en: 'Go to jail' },
+            description: { en: 'Off to jail.' },
+            type: BoardLocationType.GO_TO_JAIL,
+        });
+        return quest;
+    };
+
+    it('landing on GO_TO_JAIL moves the player to the jail and confines them', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        const card = makeCardForSpace(data.questConfig, 'en', data, 5);
+        expect(card?.kind).toBe('jail');
+        expect(data.players[0].position).toBe(2);
+        expect(data.players[0].inJail).toBe(true);
+        expect(data.players[0].jailTurns).toBe(0);
+    });
+
+    it('confines the player for one turn, then releases them deterministically', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.players[0].inJail = true;
+        data.players[0].position = 2;
+
+        const served = resolveJailTurn(data.questConfig, 'en', data);
+        expect(served?.kind).toBe('jail');
+        expect(served?.locIndex).toBe(2);
+        expect(served?.outcomeText).toMatch(/released before their next roll/i);
+        expect(data.players[0].inJail).toBe(true);
+        expect(data.players[0].jailTurns).toBe(1);
+        expect(data.players[0].position).toBe(2);
+
+        const released = resolveJailTurn(data.questConfig, 'en', data);
+        expect(released).toBeNull();
+        expect(data.players[0].inJail).toBe(false);
+        expect(data.players[0].jailTurns).toBe(0);
+    });
+
+    it('landing on the JAIL corner while not confined is just visiting', () => {
+        const data = createTableGame(questWithJail(), 'quests/test.json', [
+            { name: 'Player 1', isAI: false },
+            { name: 'Player 2', isAI: false },
+        ]);
+        data.phase = 'resolve';
+        data.players[0].position = 2;
+        const card = makeCardForSpace(data.questConfig, 'en', data, 2);
+        expect(card?.title).toBe('Just visiting');
+        expect(data.players[0].inJail).toBe(false);
+        expect(resolveJailTurn(data.questConfig, 'en', data)).toBeNull();
     });
 });
 

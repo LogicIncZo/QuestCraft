@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import showdown from 'showdown';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
-import { fetchTextAsset } from '../utils/staticAssets';
+import { fetchDocAsset, type DocLanguage } from '../utils/staticAssets';
 
 const converter = new showdown.Converter({
     ghCompatibleHeaderId: true,
@@ -17,12 +17,24 @@ export interface Heading {
 
 interface DocContentProps {
     docId: string;
+    language?: DocLanguage;
     kicker?: string;
+    loadingLabel?: string;
+    errorLabel?: string;
     onHeadingsExtracted: (headings: Heading[]) => void;
 }
 
-const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtracted }) => {
+const DocContent: React.FC<DocContentProps> = ({
+    docId,
+    language = 'en',
+    kicker,
+    loadingLabel = 'Loading documentation…',
+    errorLabel = 'Could not load this documentation page. Check your connection and try again.',
+    onHeadingsExtracted,
+}) => {
     const [content, setContent] = useState('');
+    const [contentLanguage, setContentLanguage] = useState<DocLanguage>(language);
+    const [fellBack, setFellBack] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -30,9 +42,11 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
         let cancelled = false;
         setIsLoading(true);
         setError(null);
-        fetchTextAsset(`/docs/${docId}.md`)
-            .then((text) => {
+        fetchDocAsset(docId, language)
+            .then(({ text, language: loadedLanguage, fellBack: usedFallback }) => {
                 if (cancelled) return;
+                setContentLanguage(loadedLanguage);
+                setFellBack(usedFallback);
                 const html = sanitizeHtml(converter.makeHtml(text));
 
                 const tempDiv = document.createElement('div');
@@ -51,9 +65,7 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
             .catch((err) => {
                 if (cancelled) return;
                 console.error(err);
-                setError(
-                    'Could not load this documentation page. Check your connection and try again.'
-                );
+                setError(errorLabel);
             })
             .finally(() => {
                 if (!cancelled) setIsLoading(false);
@@ -61,20 +73,20 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
         return () => {
             cancelled = true;
         };
-    }, [docId, onHeadingsExtracted]);
+    }, [docId, language, onHeadingsExtracted, errorLabel]);
 
     if (isLoading) {
         return (
-            <div className="doc-body">
+            <div className="doc-body" lang={language} data-doc-lang={language}>
                 {kicker && <p className="kicker">{kicker}</p>}
-                <p role="status">Loading documentation…</p>
+                <p role="status">{loadingLabel}</p>
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="doc-body">
+            <div className="doc-body" lang={language} data-doc-lang={language}>
                 {kicker && <p className="kicker">{kicker}</p>}
                 <p role="alert">{error}</p>
             </div>
@@ -82,7 +94,12 @@ const DocContent: React.FC<DocContentProps> = ({ docId, kicker, onHeadingsExtrac
     }
 
     return (
-        <div className="doc-body">
+        <div
+            className="doc-body"
+            lang={contentLanguage}
+            data-doc-lang={contentLanguage}
+            data-doc-fallback={fellBack ? 'true' : 'false'}
+        >
             {kicker && <p className="kicker">{kicker}</p>}
             <div dangerouslySetInnerHTML={{ __html: content }} />
         </div>

@@ -1,4 +1,4 @@
-import type { QuestConfig, ResourceDefinition } from '../types';
+import type { LocalizedString, QuestConfig, ResourceDefinition } from '../types';
 
 export type BoardLayout = 'ring' | 'track' | 'stack';
 
@@ -10,6 +10,31 @@ export interface RingSlot {
 
 export const PLAYER_COLORS = ['#d9a441', '#5e9aa8', '#c97b63', '#9a8fc0'];
 export const PLAYER_SHAPES = ['circle', 'square', 'pill', 'hex'] as const;
+
+export const BOARD_SIZE_MIN = 12;
+export const BOARD_SIZE_MAX = 40;
+
+export type BoardSizeIssue = 'min' | 'max' | 'group-of-four' | null;
+
+export function boardSizeIssueFor(count: number): BoardSizeIssue {
+    if (!Number.isFinite(count) || count < BOARD_SIZE_MIN) return 'min';
+    if (count > BOARD_SIZE_MAX) return 'max';
+    if (count % 4 !== 0) return 'group-of-four';
+    return null;
+}
+
+export function isValidBoardSize(count: number): boolean {
+    return boardSizeIssueFor(count) === null;
+}
+
+export function newSpaceName(number: number): LocalizedString {
+    return {
+        en: `New space ${number}`,
+        es: `Nueva casilla ${number}`,
+        hi: `नया खाना ${number}`,
+        ta: `புதிய இடம் ${number}`,
+    };
+}
 
 export const STACK_BREAKPOINT = 640;
 export const TABLET_BREAKPOINT = 1024;

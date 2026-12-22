@@ -13,6 +13,17 @@
     },
     "positivity": 0.4,
     "groundingInReality": true,
+    "metadata": {
+        "difficulty": "intermediate",
+        "tags": [
+            "Civics",
+            "Identity",
+            "Digital India"
+        ],
+        "minPlayers": 2,
+        "maxPlayers": 4,
+        "durationMinutes": 30
+    },
     "resources": [
         {
             "name": { "en": "Money", "es": "Dinero", "hi": "पैसा", "ta": "பணம்" },

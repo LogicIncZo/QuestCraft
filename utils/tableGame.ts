@@ -8,8 +8,9 @@ import type {
     TableDelta,
     TableGameData,
     TablePlayer,
+    TableTurnRecord,
 } from '../types';
-import { BoardLocationType } from '../types';
+import { BoardLocationType, MAX_TURN_HISTORY } from '../types';
 import { getLocalizedString } from './localization';
 import { findResourceForChange, resourceKey } from './questView';
 import { SPACE_META } from './table';
@@ -78,7 +79,74 @@ export const createTableGame = (
         chestCursor: 0,
         flash: null,
         winner: null,
+        history: [],
     };
+};
+
+export const appendTurnRecord = (
+    data: TableGameData,
+    record: TableTurnRecord
+): TableTurnRecord[] => {
+    const history = Array.isArray(data.history) ? data.history : [];
+    history.push(record);
+    data.history = history.slice(-MAX_TURN_HISTORY);
+    return data.history;
+};
+
+/** Records the resolved outcome of the active card on the compact turn history. */
+export const recordCardOutcome = (
+    data: TableGameData,
+    card: TableCard,
+    overrides: Partial<TableTurnRecord> = {}
+): TableTurnRecord | null => {
+    const player = data.players[data.current];
+    if (!player) return null;
+    const locIndex = overrides.locIndex ?? card.locIndex;
+    const loc =
+        locIndex != null && locIndex >= 0
+            ? data.questConfig.board.locations[locIndex]
+            : undefined;
+    const record: TableTurnRecord = {
+        turn: data.turn,
+        playerId: player.id,
+        playerName: player.name,
+        locIndex,
+        space: loc ? getLocalizedString(loc.name, 'en') : undefined,
+        kind: card.kind,
+        title: card.title,
+        choice: card.chosenText,
+        outcome: card.outcomeText || card.story || '',
+        deltas: (card.deltas || []).map((delta) => ({ ...delta })),
+        ...overrides,
+    };
+    appendTurnRecord(data, record);
+    return record;
+};
+
+export interface RecapHighlights {
+    moments: TableTurnRecord[];
+    largestGain: { record: TableTurnRecord; delta: TableDelta } | null;
+    largestLoss: { record: TableTurnRecord; delta: TableDelta } | null;
+}
+
+/** Summarises a turn history for the debrief without mutating it. */
+export const summarizeTurnHistory = (
+    history: TableTurnRecord[] | undefined
+): RecapHighlights => {
+    const moments = Array.isArray(history) ? history : [];
+    let largestGain: RecapHighlights['largestGain'] = null;
+    let largestLoss: RecapHighlights['largestLoss'] = null;
+    for (const record of moments) {
+        for (const delta of record.deltas || []) {
+            const value = Number(delta.value) || 0;
+            if (value > 0 && (!largestGain || value > largestGain.delta.value)) {
+                largestGain = { record, delta };
+            } else if (value < 0 && (!largestLoss || value < largestLoss.delta.value)) {
+                largestLoss = { record, delta };
+            }
+        }
+    }
+    return { moments, largestGain, largestLoss };
 };
 
 export const normalizeTableGame = (input: TableGameData): TableGameData => {
@@ -104,6 +172,45 @@ export const normalizeTableGame = (input: TableGameData): TableGameData => {
     data.scenarioCursor = data.scenarioCursor || {};
     data.chanceCursor = Number(data.chanceCursor) || 0;
     data.chestCursor = Number(data.chestCursor) || 0;
+    const rawHistory = Array.isArray(data.history) ? data.history : [];
+    data.history = rawHistory
+        .filter(
+            (entry): entry is TableTurnRecord =>
+                !!entry &&
+                typeof entry === 'object' &&
+                typeof entry.playerName === 'string' &&
+                typeof entry.title === 'string' &&
+                Number.isFinite(Number(entry.turn))
+        )
+        .map((entry) => ({
+            turn: Number(entry.turn) || 1,
+            playerId: Number.isFinite(Number(entry.playerId)) ? Number(entry.playerId) : 0,
+            playerName: entry.playerName,
+            locIndex: Number.isFinite(Number(entry.locIndex))
+                ? Number(entry.locIndex)
+                : undefined,
+            space: typeof entry.space === 'string' ? entry.space : undefined,
+            kind: entry.kind || 'info',
+            title: entry.title,
+            choice: typeof entry.choice === 'string' ? entry.choice : undefined,
+            outcome: typeof entry.outcome === 'string' ? entry.outcome : undefined,
+            deltas: Array.isArray(entry.deltas)
+                ? entry.deltas
+                      .filter(
+                          (delta) =>
+                              delta &&
+                              typeof delta === 'object' &&
+                              typeof delta.name === 'string' &&
+                              Number.isFinite(Number(delta.value))
+                      )
+                      .map((delta) => ({
+                          name: delta.name,
+                          value: Number(delta.value) || 0,
+                          next: Number(delta.next) || 0,
+                      }))
+                : [],
+        }))
+        .slice(-MAX_TURN_HISTORY);
     data.dice =
         Array.isArray(data.dice) && data.dice.length === 2 ? data.dice : ([1, 1] as [number, number]);
     data.flash = null;
@@ -229,6 +336,12 @@ export const applyChanges = (
         const key = resourceKey(resource);
         const value = player.resources[key];
         const minimum = resource.minimumValue ?? 0;
+        const initial = Number(resource.initialValue) || 0;
+        // Resources that begin at or below their floor (e.g. a zero-based
+        // pressure meter like Carbon Crawl's Irreversibility) are not
+        // survival resources; counting them would bankrupt every player on
+        // the first card.
+        if (initial <= minimum) return false;
         return Number.isFinite(value) && value <= minimum;
     });
     if (bankrupt) {
@@ -503,15 +616,19 @@ export const makeCardForSpace = (
     const locName = getLocalizedString(loc.name, language);
     const locDesc = getLocalizedString(loc.description, language);
     const player = data.players[data.current];
+    let card: TableCard | null = null;
     switch (loc.type) {
         case BoardLocationType.CHANCE:
-            return makeDeckCard(config, language, data, 'chance', locIndex);
+            card = makeDeckCard(config, language, data, 'chance', locIndex);
+            break;
         case BoardLocationType.COMMUNITY_CHEST:
-            return makeDeckCard(config, language, data, 'chest', locIndex);
+            card = makeDeckCard(config, language, data, 'chest', locIndex);
+            break;
         case BoardLocationType.TAX:
-            return makeFeeCard(config, language, data, locIndex);
+            card = makeFeeCard(config, language, data, locIndex);
+            break;
         case BoardLocationType.FREE_PARKING:
-            return {
+            card = {
                 kind: 'rest',
                 stage: 'outcome',
                 kicker: `Rest space · ${locName}`,
@@ -525,8 +642,9 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas: [],
             };
+            break;
         case BoardLocationType.JAIL:
-            return {
+            card = {
                 kind: 'info',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
@@ -537,6 +655,7 @@ export const makeCardForSpace = (
                 locIndex,
                 deltas: [],
             };
+            break;
         case BoardLocationType.GO_TO_JAIL: {
             const jailIdx =
                 config.board.jailPosition != null && config.board.jailPosition >= 0
@@ -551,35 +670,111 @@ export const makeCardForSpace = (
             const jailName = config.board.locations[movedTo]
                 ? getLocalizedString(config.board.locations[movedTo].name, language)
                 : 'Jail';
-            return {
+            card = {
                 kind: 'jail',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
                 title: 'Sent to jail',
                 story: locDesc || 'Move straight to the jail space.',
-                outcomeText: `${player?.name || 'The player'} moves directly to ${jailName}. No resources change this turn.`,
+                outcomeText: `${player?.name || 'The player'} moves directly to ${jailName} and will serve one turn in jail. No resources change this turn.`,
                 band: 'band-clay',
                 locIndex,
                 deltas: [],
             };
+            break;
         }
-        case BoardLocationType.START:
-            return {
+        case BoardLocationType.START: {
+            const deltas = grantStartBonus(config, data);
+            card = {
                 kind: 'rest',
                 stage: 'outcome',
                 kicker: `Corner · ${locName}`,
                 title: 'Back at the start',
                 story: locDesc || 'A fresh lap begins from here.',
-                outcomeText: locDesc
-                    ? `${locDesc} No resources change on this space.`
-                    : 'No resources change on this space. Roll again next turn.',
+                outcomeText: `${locDesc ? `${locDesc} ` : ''}You collect the start bonus for passing the start space.`,
                 band: 'band-moss',
                 locIndex,
-                deltas: [],
+                deltas,
             };
+            break;
+        }
         default:
             return null;
     }
+    if (card) recordCardOutcome(data, card);
+    return card;
+};
+
+export const START_BONUS_FRACTION = 0.1;
+
+/** True when a move of `steps` from `fromPosition` reaches or wraps past index 0. */
+export const crossedStart = (
+    fromPosition: number,
+    steps: number,
+    boardLength: number
+): boolean => {
+    if (!Number.isFinite(fromPosition) || !Number.isFinite(steps) || boardLength <= 0) {
+        return false;
+    }
+    if (steps <= 0) return false;
+    const from = ((fromPosition % boardLength) + boardLength) % boardLength;
+    return from + steps >= boardLength;
+};
+
+export const startBonusChanges = (config: QuestConfig): ResourceChange[] => {
+    const changes: ResourceChange[] = [];
+    for (const resource of config.resources || []) {
+        const initial = Number(resource.initialValue) || 0;
+        if (initial <= 0) continue;
+        const bonus = Math.max(1, Math.round(initial * START_BONUS_FRACTION));
+        changes.push({ name: resourceKey(resource), value: bonus });
+    }
+    return changes;
+};
+
+export const grantStartBonus = (config: QuestConfig, data: TableGameData): TableDelta[] =>
+    applyChanges(config, data, startBonusChanges(config));
+
+/**
+ * Resolves a jailed player's roll step.
+ * - First jailed turn: returns a jail card and consumes one turn (jailTurns += 1).
+ * - Next turn (jailTurns >= 1): releases the player and returns null so they roll normally.
+ * - Non-jailed players: returns null (landing on the JAIL corner is just visiting).
+ */
+export const resolveJailTurn = (
+    config: QuestConfig,
+    language: LanguageCode,
+    data: TableGameData
+): TableCard | null => {
+    const player = data.players[data.current];
+    if (!player || !player.inJail) return null;
+    if (player.jailTurns >= 1) {
+        player.inJail = false;
+        player.jailTurns = 0;
+        return null;
+    }
+    const jailIdx =
+        config.board.jailPosition != null && config.board.jailPosition >= 0
+            ? config.board.jailPosition
+            : config.board.locations.findIndex((l) => l.type === BoardLocationType.JAIL);
+    const locIndex = jailIdx >= 0 ? jailIdx : player.position;
+    const jailLoc = config.board.locations[locIndex];
+    const jailName = jailLoc ? getLocalizedString(jailLoc.name, language) : 'Jail';
+    const jailDesc = jailLoc ? getLocalizedString(jailLoc.description, language) : '';
+    player.jailTurns += 1;
+    const card: TableCard = {
+        kind: 'jail',
+        stage: 'outcome',
+        kicker: `Jail · ${jailName}`,
+        title: 'Serving a turn in jail',
+        story: jailDesc || `${player.name} stays in ${jailName} for this turn.`,
+        outcomeText: `${player.name} spends this turn in ${jailName} and is released before their next roll. No resources change.`,
+        band: 'band-clay',
+        locIndex,
+        deltas: [],
+    };
+    recordCardOutcome(data, card);
+    return card;
 };
 
 export const chooseScenarioOption = (
@@ -596,6 +791,7 @@ export const chooseScenarioOption = (
     card.chosenText = choice.text;
     card.outcomeText = choice.explanation;
     card.deltas = applyChanges(config, data, choice.changes || []);
+    recordCardOutcome(data, card);
     checkGameOver(data);
     return true;
 };

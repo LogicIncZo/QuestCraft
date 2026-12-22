@@ -9,17 +9,32 @@ import type {
 import { Icon } from './Icon';
 import { useConfirmDialog } from './ConfirmDialog';
 import { useTranslation } from '../services/i18n';
+import { settingsService, PROVIDER_CONFIGS } from '../services/settingsService';
+import { onboardingService } from '../services/onboardingService';
+import { helpService } from '../services/helpService';
+import { clearLargeRecords } from '../services/persistenceAdapter';
 import {
-    settingsService,
-    PROVIDER_CONFIGS,
-    getProviderApiKeyFromEnv,
-} from '../services/settingsService';
-import { aiConnectivityService, CONNECTIVITY_UPDATED_EVENT } from '../services/aiConnectivityService';
+    aiConnectivityService,
+    CONNECTIVITY_UPDATED_EVENT,
+} from '../services/aiConnectivityService';
 import { statsService, STATS_UPDATED_EVENT } from '../services/statsService';
 import { testConnection } from '../services/aiService';
 import { getLocalizedString } from '../utils/localization';
 import { formatNumber } from '../utils/table';
 import { logger } from '../services/logger';
+import ProgressDashboard from './ProgressDashboard';
+import { createQuestPack, downloadQuestPack } from '../services/questPackService';
+import {
+    BackupError,
+    backupErrorKey,
+    createBackup,
+    downloadBackup,
+    parseBackupText,
+    restoreBackup,
+    type BackupRestoreMode,
+    type BackupRestoreSummary,
+    type ParsedBackup,
+} from '../services/backupService';
 
 interface SettingsScreenProps {
     customQuests: QuestConfig[];
@@ -29,9 +44,20 @@ interface SettingsScreenProps {
     onNavigateHome: () => void;
     onToast: (message: string) => void;
     isMakerModeEnabled: boolean;
+    onDataRestored?: () => void;
 }
 
-type SectionId = 'ai' | 'language' | 'quests' | 'data';
+type SectionId = 'ai' | 'language' | 'progress' | 'quests' | 'data';
+
+const readBackupFileText = async (file: File): Promise<string> => {
+    if (typeof file.text === 'function') return file.text();
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(reader.error || new Error('Could not read backup file'));
+        reader.readAsText(file);
+    });
+};
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({
     customQuests,
@@ -41,6 +67,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onNavigateHome,
     onToast,
     isMakerModeEnabled,
+    onDataRestored,
 }) => {
     const { t, language, setLanguage } = useTranslation();
     const confirm = useConfirmDialog();
@@ -56,6 +83,16 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const [riskAcknowledged, setRiskAcknowledged] = useState(false);
     const [usage, setUsage] = useState(statsService.getTokenUsage());
     const [activeSection, setActiveSection] = useState<SectionId>('ai');
+    const [selectedQuestNames, setSelectedQuestNames] = useState<string[]>([]);
+    const [packName, setPackName] = useState('');
+    const [packDescription, setPackDescription] = useState('');
+    const [includeAuditLogs, setIncludeAuditLogs] = useState(false);
+    const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+    const [restoreMode, setRestoreMode] = useState<BackupRestoreMode>('merge');
+    const [restoreSummary, setRestoreSummary] = useState<BackupRestoreSummary | null>(null);
+    const [backupError, setBackupError] = useState<string | null>(null);
+    const [restoreBusy, setRestoreBusy] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -74,7 +111,11 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         setTestMessage('');
     }, [aiSettings.providerId, aiSettings.model, aiSettings.baseUrl]);
 
-    const isEnvVarSet = !!getProviderApiKeyFromEnv(aiSettings.providerId);
+    useEffect(() => {
+        const names = new Set(customQuests.map((quest) => getLocalizedString(quest.name, 'en')));
+        setSelectedQuestNames((prev) => prev.filter((name) => names.has(name)));
+    }, [customQuests]);
+
     const usagePct = usage.limit > 0 ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
     const usageClass = usagePct > 90 ? ' danger' : usagePct > 75 ? ' warn' : '';
 
@@ -101,24 +142,28 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     const handleSaveAi = () => {
         settingsService.saveAiSettings(aiSettings);
-        onToast('AI settings saved');
+        onToast(t('settingsSavedToast'));
     };
 
     const handleTestConnection = async () => {
         setTestStatus('testing');
-        setTestMessage('Sending a 1-token probe…');
+        setTestMessage(t('settingsTestProbe'));
         const started = performance.now();
         try {
-            await testConnection(aiSettings);
+            const result = await testConnection(aiSettings);
             const elapsed = ((performance.now() - started) / 1000).toFixed(1);
             setTestStatus('success');
-            setTestMessage(`Connected · 1-token reply in ${elapsed}s`);
+            setTestMessage(
+                result.reasoningOnly
+                    ? t('settingsTestReasoning', { seconds: elapsed })
+                    : t('settingsTestConnected', { seconds: elapsed })
+            );
             aiConnectivityService.setConnected(true);
             setConnected(true);
         } catch (error: any) {
-            const message = error?.message || 'Unknown error';
+            const message = error?.message || t('settingsUnknownError');
             setTestStatus('error');
-            setTestMessage(`Connection failed: ${message}`);
+            setTestMessage(t('settingsTestFailed', { message }));
             aiConnectivityService.setConnected(false);
             setConnected(false);
             logger.error('Connection test failed', error);
@@ -127,30 +172,29 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     const handleSaveSessionKey = () => {
         if (!riskAcknowledged) {
-            onToast('Confirm the session-key notice first');
+            onToast(t('settingsConfirmNoticeFirst'));
             return;
         }
         if (!sessionApiKeyInput.trim()) {
-            onToast('Enter an API key first');
+            onToast(t('settingsEnterKeyFirst'));
             return;
         }
         settingsService.saveSessionApiKey(sessionApiKeyInput.trim());
-        onToast('API key saved for this session');
+        onToast(t('settingsKeySavedToast'));
         handleTestConnection();
     };
 
     const handleClearSessionKey = () => {
         settingsService.clearSessionApiKey();
         setSessionApiKeyInput('');
-        onToast('Session API key cleared');
+        onToast(t('settingsKeyClearedToast'));
     };
 
     const handleResetApp = async () => {
         const confirmed = await confirm({
-            title: 'Reset application data?',
-            message:
-                'This clears custom quests, AI logs, stats, saved games, and preferences on this device. It cannot be undone.',
-            confirmLabel: 'Reset data',
+            title: t('settingsResetConfirmTitle'),
+            message: t('settingsResetConfirmMessage'),
+            confirmLabel: t('settingsResetButton'),
         });
         if (!confirmed) return;
         try {
@@ -163,8 +207,108 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         } catch (error) {
             console.error('Failed to clear application data', error);
         }
-        onToast('Application data cleared');
+        void clearLargeRecords();
+        onToast(t('settingsDataClearedToast'));
         window.setTimeout(() => window.location.reload(), 250);
+    };
+
+    const handleExportBackup = () => {
+        try {
+            const backup = createBackup({ includeAuditLogs });
+            downloadBackup(backup);
+            onToast(t('backupExportSuccess'));
+        } catch (error) {
+            logger.error('Failed to export backup', error);
+            onToast(t('backupExportError'));
+        }
+    };
+
+    const handleBackupFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        setBackupError(null);
+        setRestoreSummary(null);
+        setPendingBackup(null);
+        try {
+            const text = await readBackupFileText(file);
+            const parsed = parseBackupText(text);
+            setPendingBackup(parsed);
+            setRestoreMode('merge');
+        } catch (error) {
+            const key =
+                error instanceof BackupError ? backupErrorKey(error.code) : 'backupErrorRead';
+            setBackupError(t(key));
+        }
+    };
+
+    const clearPendingBackup = () => {
+        setPendingBackup(null);
+        setRestoreMode('merge');
+        setBackupError(null);
+    };
+
+    const handleRestoreBackup = async () => {
+        if (!pendingBackup || restoreBusy) return;
+        const confirmed = await confirm({
+            title: t('backupRestoreConfirmTitle'),
+            message:
+                restoreMode === 'replace'
+                    ? t('backupRestoreConfirmReplace')
+                    : t('backupRestoreConfirmMerge'),
+            confirmLabel: t('backupRestoreConfirmButton'),
+            cancelLabel: t('backupRestoreCancel'),
+            tone: restoreMode === 'replace' ? 'danger' : 'primary',
+        });
+        if (!confirmed) return;
+        setRestoreBusy(true);
+        setBackupError(null);
+        try {
+            const summary = await restoreBackup(pendingBackup, {
+                mode: restoreMode,
+                includeAuditLogs,
+            });
+            setRestoreSummary(summary);
+            setPendingBackup(null);
+            setRestoreMode('merge');
+            onDataRestored?.();
+            onToast(t('backupRestoreSuccess'));
+        } catch (error) {
+            const key =
+                error instanceof BackupError ? backupErrorKey(error.code) : 'backupErrorStorage';
+            const message = t(key);
+            setBackupError(message);
+            onToast(message);
+        } finally {
+            setRestoreBusy(false);
+        }
+    };
+
+    const toggleQuestSelection = (enName: string, checked: boolean) => {
+        setSelectedQuestNames((prev) =>
+            checked
+                ? Array.from(new Set([...prev, enName]))
+                : prev.filter((name) => name !== enName)
+        );
+    };
+
+    const handleExportPack = () => {
+        const selected = customQuests.filter((quest) =>
+            selectedQuestNames.includes(getLocalizedString(quest.name, 'en'))
+        );
+        if (!selected.length) return;
+        try {
+            const pack = createQuestPack(selected, {
+                name: packName.trim() || t('questPackDefaultName'),
+                description: packDescription.trim(),
+                language,
+            });
+            downloadQuestPack(pack);
+            onToast(t('questPackExportSuccess'));
+        } catch (error) {
+            logger.error('Failed to export quest pack', error);
+            onToast(t('questPackExportError'));
+        }
     };
 
     const downloadQuestJson = (quest: QuestConfig) => {
@@ -183,14 +327,14 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         const jsonString = JSON.stringify(quest, null, 2);
         if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(jsonString).then(
-                () => onToast('Quest JSON copied'),
+                () => onToast(t('settingsQuestJsonCopied')),
                 (err) => {
                     console.error('Failed to copy JSON', err);
-                    onToast('Could not copy JSON');
+                    onToast(t('settingsQuestJsonCopyFailed'));
                 }
             );
         } else {
-            onToast('Clipboard is not available in this browser');
+            onToast(t('settingsClipboardUnavailable'));
         }
     };
 
@@ -206,12 +350,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     const navItems = useMemo(
         () => [
-            { id: 'ai' as SectionId, label: 'AI & connection' },
-            { id: 'language' as SectionId, label: 'Language' },
-            { id: 'quests' as SectionId, label: 'Quests' },
-            { id: 'data' as SectionId, label: 'Data & privacy' },
+            { id: 'ai' as SectionId, label: t('settingsNavAi') },
+            { id: 'language' as SectionId, label: t('settingsNavLanguage') },
+            { id: 'progress' as SectionId, label: t('settingsNavProgress') },
+            { id: 'quests' as SectionId, label: t('settingsNavQuests') },
+            { id: 'data' as SectionId, label: t('settingsNavData') },
         ],
-        []
+        [t]
     );
 
     const isCommunity = aiSettings.providerId === 'community';
@@ -221,9 +366,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     return (
         <div className="settings" ref={containerRef}>
-            <aside className="settings-nav" aria-label="Settings sections">
-                <div className="settings-nav-head">Settings</div>
-                <nav>
+            <div className="settings-nav">
+                <div className="settings-nav-head">{t('settingsNavHead')}</div>
+                <nav aria-label={t('settingsNavAria')}>
                     {navItems.map((item) => (
                         <a
                             key={item.id}
@@ -239,41 +384,37 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         </a>
                     ))}
                 </nav>
-            </aside>
+            </div>
 
             <div className="settings-main">
-                <h1 id="settings-title">Settings</h1>
-                <p className="page-lede">
-                    Choose how QuestCraft connects to AI, and what stays in this browser.
-                </p>
+                <h1 id="settings-title">{t('settingsTitle')}</h1>
+                <p className="page-lede">{t('settingsLede')}</p>
 
                 <section className="paper settings-card" id="settings-ai">
                     <div className="paper-band accent-felt" />
                     <div className="settings-card-body">
                         <div className="settings-card-head">
                             <div>
-                                <h2>AI connection</h2>
-                                <p className="settings-desc">
-                                    Used for story generation, quest creation, and chat.
-                                </p>
+                                <h2>{t('settingsAiTitle')}</h2>
+                                <p className="settings-desc">{t('settingsAiDesc')}</p>
                             </div>
-                            <span className="status-pill">
-                                <span className="status-dot" />
-                                {connected ? 'Connected' : 'Offline'}
+                            <span className={`status-pill${connected ? '' : ' offline'}`}>
+                                <span className={`status-dot${connected ? '' : ' offline'}`} />
+                                {connected
+                                    ? t('settingsStatusConnected')
+                                    : t('settingsStatusOffline')}
                             </span>
                         </div>
 
                         <div className="form-grid">
                             <label className="form-field">
-                                <span className="field-label">Provider</span>
+                                <span className="field-label">{t('settingsProvider')}</span>
                                 <span className="select-wrap">
                                     <select
                                         id="ai-provider"
                                         value={aiSettings.providerId}
                                         onChange={(event) =>
-                                            handleProviderChange(
-                                                event.target.value as AiProviderId
-                                            )
+                                            handleProviderChange(event.target.value as AiProviderId)
                                         }
                                     >
                                         {Object.values(PROVIDER_CONFIGS).map((provider) => (
@@ -287,11 +428,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             </label>
 
                             <label className="form-field">
-                                <span className="field-label">Model</span>
+                                <span className="field-label">{t('settingsModel')}</span>
                                 {isCommunity ? (
-                                    <span className="readonly-field">
-                                        Automatic (resilient chain)
-                                    </span>
+                                    <span className="readonly-field">{t('settingsModelAuto')}</span>
                                 ) : (
                                     <input
                                         id="model-name"
@@ -301,7 +440,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                         onChange={(event) =>
                                             handleFieldChange('model', event.target.value)
                                         }
-                                        placeholder="e.g., gemini-2.5-flash or gpt-4o"
+                                        placeholder={t('settingsModelPlaceholder')}
                                     />
                                 )}
                             </label>
@@ -315,7 +454,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             <div className="settings-extra">
                                 <div className="form-grid">
                                     <label className="form-field">
-                                        <span className="field-label">Session API key</span>
+                                        <span className="field-label">
+                                            {t('settingsApiKeyLabel')}
+                                        </span>
                                         <input
                                             id="api-key-input"
                                             type="password"
@@ -324,15 +465,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                             onChange={(event) =>
                                                 setSessionApiKeyInput(event.target.value)
                                             }
-                                            placeholder={
-                                                isEnvVarSet
-                                                    ? 'Environment key set · override for this tab'
-                                                    : 'Paste your provider key'
-                                            }
+                                            placeholder={t('settingsApiKeyPlaceholder')}
                                         />
                                     </label>
                                     <label className="form-field">
-                                        <span className="field-label">Base URL</span>
+                                        <span className="field-label">
+                                            {t('settingsBaseUrlLabel')}
+                                        </span>
                                         <input
                                             id="base-url"
                                             type="text"
@@ -347,7 +486,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     </label>
                                     {isCustomProvider && (
                                         <label className="form-field">
-                                            <span className="field-label">Request delay (ms)</span>
+                                            <span className="field-label">
+                                                {t('settingsDelayLabel')}
+                                            </span>
                                             <input
                                                 id="ai-request-delay"
                                                 type="number"
@@ -375,8 +516,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     />
                                     <span>
                                         <strong>{t('securityWarningTitle')}</strong>{' '}
-                                        {t('apiKeyAck')} Your key is kept in session storage for
-                                        this tab only.
+                                        {t('apiKeyAck')} {t('settingsKeyStorageNote')}
                                     </span>
                                 </label>
                                 <div className="settings-save-row">
@@ -384,9 +524,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                         className="btn btn-paper btn-sm"
                                         type="button"
                                         onClick={handleSaveSessionKey}
-                                        disabled={
-                                            !riskAcknowledged || !sessionApiKeyInput.trim()
-                                        }
+                                        disabled={!riskAcknowledged || !sessionApiKeyInput.trim()}
                                     >
                                         {t('apiKeySaveButton')}
                                     </button>
@@ -396,14 +534,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                             type="button"
                                             onClick={handleClearSessionKey}
                                         >
-                                            Clear session key
+                                            {t('settingsClearKey')}
                                         </button>
                                     )}
-                                    <span className="tiny">
-                                        {isEnvVarSet
-                                            ? t('apiKeyOverrideDescription')
-                                            : t('apiKeyEnterDescription')}
-                                    </span>
+                                    <span className="tiny">{t('apiKeyEnterDescription')}</span>
                                 </div>
                             </div>
                         )}
@@ -416,7 +550,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 onClick={handleTestConnection}
                                 disabled={testStatus === 'testing'}
                             >
-                                {testStatus === 'testing' ? 'Testing…' : 'Test connection'}
+                                {testStatus === 'testing'
+                                    ? t('settingsTesting')
+                                    : t('settingsTestConnection')}
                             </button>
                             {!isCommunity && (
                                 <button
@@ -424,7 +560,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     type="button"
                                     onClick={handleSaveAi}
                                 >
-                                    Save AI settings
+                                    {t('settingsSaveAi')}
                                 </button>
                             )}
                             <span
@@ -440,7 +576,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         <hr className="rule" />
                         <div className="usage-block">
                             <div className="usage-head">
-                                <span className="field-label">Shared token usage</span>
+                                <span className="field-label">{t('settingsUsageTitle')}</span>
                                 <span className="mono">
                                     {formatNumber(usage.used)} / {formatNumber(usage.limit)}
                                 </span>
@@ -448,23 +584,20 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             <div className={`usage-bar${usageClass}`}>
                                 <span style={{ width: `${usagePct}%` }} />
                             </div>
-                            <p className="tiny">
-                                Free community tier resets monthly. Add your own key for heavier
-                                use.
-                            </p>
+                            <p className="tiny">{t('settingsUsageNote')}</p>
                         </div>
                     </div>
                 </section>
 
                 <section className="paper settings-card" id="settings-language">
                     <div className="settings-card-body">
-                        <h2>Language</h2>
-                        <p className="settings-desc">
-                            Interface copy and newly generated quests use this language.
-                        </p>
+                        <h2>{t('settingsNavLanguage')}</h2>
+                        <p className="settings-desc">{t('settingsLanguageDesc')}</p>
                         <div className="form-grid" style={{ marginTop: 14 }}>
                             <label className="form-field">
-                                <span className="field-label">Interface language</span>
+                                <span className="field-label">
+                                    {t('settingsInterfaceLanguage')}
+                                </span>
                                 <span className="select-wrap">
                                     <select
                                         id="language-selector"
@@ -485,31 +618,30 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
                 </section>
 
+                <ProgressDashboard onToast={onToast} />
+
                 <section className="paper settings-card" id="settings-quests">
                     <div className="settings-card-body">
                         <div className="settings-card-head">
                             <div>
-                                <h2>Quests</h2>
+                                <h2>{t('settingsNavQuests')}</h2>
                                 <p className="settings-desc">
                                     {customQuests.length === 1
-                                        ? '1 custom quest on your shelf'
-                                        : `${customQuests.length} custom quests on your shelf`}{' '}
-                                    · {defaultQuests.length} shipped quests
+                                        ? t('settingsQuestsDescOne', { count: customQuests.length })
+                                        : t('settingsQuestsDescOther', {
+                                              count: customQuests.length,
+                                          })}{' '}
+                                    · {t('settingsShippedQuests', { count: defaultQuests.length })}
                                 </p>
                             </div>
-                            <button
-                                className="text-link"
-                                type="button"
-                                onClick={onNavigateHome}
-                            >
-                                Manage in library
+                            <button className="text-link" type="button" onClick={onNavigateHome}>
+                                {t('settingsManageLibrary')}
                             </button>
                         </div>
 
                         {customQuests.length === 0 ? (
                             <p className="tiny" style={{ marginTop: 12 }}>
-                                Create a quest in the Quest Maker or import a quest file from the
-                                library. Custom quests stay in this browser.
+                                {t('settingsQuestEmpty')}
                             </p>
                         ) : (
                             <div className="quest-manage-list">
@@ -517,23 +649,44 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     const name = getLocalizedString(quest.name, language);
                                     const enName = getLocalizedString(quest.name, 'en');
                                     return (
-                                        <div
-                                            className="quest-manage-row"
-                                            key={enName}
-                                        >
-                                            <div>
-                                                <strong>{name}</strong>
-                                                <span className="tiny">
-                                                    {quest.board?.locations?.length || 0} spaces ·
-                                                    custom quest
-                                                </span>
+                                        <div className="quest-manage-row" key={enName}>
+                                            <div className="quest-manage-main">
+                                                <input
+                                                    className="quest-pack-check"
+                                                    type="checkbox"
+                                                    data-pack-quest={enName}
+                                                    checked={selectedQuestNames.includes(enName)}
+                                                    onChange={(event) =>
+                                                        toggleQuestSelection(
+                                                            enName,
+                                                            event.target.checked
+                                                        )
+                                                    }
+                                                    aria-label={t('questPackSelectQuestAria', {
+                                                        name,
+                                                    })}
+                                                />
+                                                <div>
+                                                    <strong>{name}</strong>
+                                                    <span className="tiny">
+                                                        {t('settingsSpaceCustom', {
+                                                            count:
+                                                                quest.board?.locations?.length || 0,
+                                                        })}
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div className="settings-save-row" style={{ marginTop: 0 }}>
+                                            <div
+                                                className="settings-save-row"
+                                                style={{ marginTop: 0 }}
+                                            >
                                                 {isMakerModeEnabled && (
                                                     <button
                                                         className="icon-btn"
                                                         type="button"
-                                                        aria-label={`Edit ${name}`}
+                                                        aria-label={t('settingsEditQuest', {
+                                                            name,
+                                                        })}
                                                         onClick={() => onEditQuest(quest)}
                                                     >
                                                         <Icon name="edit" />
@@ -542,7 +695,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                                 <button
                                                     className="icon-btn"
                                                     type="button"
-                                                    aria-label={`Copy JSON for ${name}`}
+                                                    aria-label={t('settingsCopyJsonFor', { name })}
                                                     onClick={() => copyQuestJson(quest)}
                                                 >
                                                     <Icon name="audit" />
@@ -550,7 +703,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                                 <button
                                                     className="icon-btn"
                                                     type="button"
-                                                    aria-label={`Download ${name}`}
+                                                    aria-label={t('settingsDownloadQuest', {
+                                                        name,
+                                                    })}
                                                     onClick={() => downloadQuestJson(quest)}
                                                 >
                                                     <Icon name="import" />
@@ -558,7 +713,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                                 <button
                                                     className="icon-btn"
                                                     type="button"
-                                                    aria-label={`Delete ${name}`}
+                                                    aria-label={t('settingsDeleteQuestAria', {
+                                                        name,
+                                                    })}
                                                     onClick={() => onDeleteQuest(enName)}
                                                 >
                                                     <Icon name="trash" />
@@ -569,31 +726,268 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 })}
                             </div>
                         )}
+
+                        {customQuests.length > 0 ? (
+                            <div className="quest-pack-builder">
+                                <h3>{t('questPackTitle')}</h3>
+                                <p className="settings-desc">{t('questPackDesc')}</p>
+                                <div className="form-grid">
+                                    <label className="form-field">
+                                        <span className="field-label">
+                                            {t('questPackNameLabel')}
+                                        </span>
+                                        <input
+                                            id="quest-pack-name"
+                                            className="text-input"
+                                            type="text"
+                                            value={packName}
+                                            onChange={(event) => setPackName(event.target.value)}
+                                            placeholder={t('questPackNamePlaceholder')}
+                                        />
+                                    </label>
+                                    <label className="form-field">
+                                        <span className="field-label">
+                                            {t('questPackDescriptionLabel')}
+                                        </span>
+                                        <input
+                                            id="quest-pack-description"
+                                            className="text-input"
+                                            type="text"
+                                            value={packDescription}
+                                            onChange={(event) =>
+                                                setPackDescription(event.target.value)
+                                            }
+                                            placeholder={t('questPackDescriptionPlaceholder')}
+                                        />
+                                    </label>
+                                </div>
+                                <div className="quest-pack-actions">
+                                    <span className="tiny" id="quest-pack-selected">
+                                        {t('questPackSelected', {
+                                            count: selectedQuestNames.length,
+                                        })}
+                                    </span>
+                                    <button
+                                        className="btn btn-paper btn-sm"
+                                        id="export-quest-pack"
+                                        data-action="export-quest-pack"
+                                        type="button"
+                                        onClick={handleExportPack}
+                                        disabled={selectedQuestNames.length === 0}
+                                    >
+                                        <Icon name="import" />
+                                        {t('questPackExport')}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : null}
                     </div>
                 </section>
 
-                <section className="paper settings-card danger-card" id="settings-data">
+                <section className="paper settings-card" id="settings-data">
                     <div className="settings-card-body">
-                        <h2>Data & privacy</h2>
-                        <p className="settings-desc">
-                            Quests, stats, and game progress live in this browser only.
-                        </p>
-                        <div className="danger-row">
-                            <div>
-                                <strong>Reset application data</strong>
-                                <p className="tiny">
-                                    Deletes custom quests, AI logs, stats, and saved games on this
-                                    device.
-                                </p>
+                        <h2>{t('settingsDataTitle')}</h2>
+                        <p className="settings-desc">{t('settingsDataDesc')}</p>
+                        <div className="backup-panel" id="backup-panel">
+                            <h3>{t('backupTitle')}</h3>
+                            <p className="tiny">{t('backupDesc')}</p>
+                            <label className="settings-checkbox-row" htmlFor="backup-include-audit">
+                                <input
+                                    id="backup-include-audit"
+                                    type="checkbox"
+                                    checked={includeAuditLogs}
+                                    onChange={(event) => setIncludeAuditLogs(event.target.checked)}
+                                />
+                                <span>{t('backupIncludeAudit')}</span>
+                            </label>
+                            <div className="backup-actions">
+                                <button
+                                    className="btn btn-paper btn-sm"
+                                    id="export-backup-btn"
+                                    data-action="export-backup"
+                                    type="button"
+                                    onClick={handleExportBackup}
+                                >
+                                    <Icon name="import" />
+                                    {t('backupExportButton')}
+                                </button>
+                                <div className="backup-restore-pick">
+                                    <input
+                                        ref={fileInputRef}
+                                        id="backup-file-input"
+                                        className="sr-only"
+                                        type="file"
+                                        accept=".json,application/json"
+                                        aria-label={t('backupRestoreLabel')}
+                                        onChange={handleBackupFileChange}
+                                    />
+                                    <button
+                                        className="btn btn-secondary btn-sm"
+                                        id="choose-backup-btn"
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                    >
+                                        <Icon name="import" />
+                                        {t('backupRestoreChooseFile')}
+                                    </button>
+                                </div>
                             </div>
-                            <button
-                                className="btn btn-danger-ghost"
-                                id="resetBtn"
-                                type="button"
-                                onClick={handleResetApp}
-                            >
-                                Reset data
-                            </button>
+                            {backupError ? (
+                                <p className="backup-error" id="backup-error" role="status">
+                                    {backupError}
+                                </p>
+                            ) : null}
+                            {pendingBackup ? (
+                                <div className="backup-pending" id="backup-restore-pending">
+                                    <p className="backup-ready" id="backup-restore-ready">
+                                        {t('backupRestoreReady', {
+                                            quests: pendingBackup.available.customQuests,
+                                            saves: pendingBackup.available.activeSaves,
+                                            history: pendingBackup.available.finishedHistory,
+                                            logs: pendingBackup.available.auditLogs,
+                                        })}
+                                    </p>
+                                    {pendingBackup.available.auditLogs > 0 && !includeAuditLogs ? (
+                                        <p className="tiny backup-note">
+                                            {t('backupAuditSkippedNote')}
+                                        </p>
+                                    ) : null}
+                                    <fieldset className="backup-mode-group">
+                                        <legend>{t('backupRestoreModeLegend')}</legend>
+                                        <label className="backup-mode-option">
+                                            <input
+                                                type="radio"
+                                                name="backup-restore-mode"
+                                                value="merge"
+                                                id="backup-mode-merge"
+                                                checked={restoreMode === 'merge'}
+                                                onChange={() => setRestoreMode('merge')}
+                                            />
+                                            <span>
+                                                <strong>{t('backupRestoreModeMerge')}</strong>
+                                                <span className="tiny">
+                                                    {t('backupRestoreModeMergeDesc')}
+                                                </span>
+                                            </span>
+                                        </label>
+                                        <label className="backup-mode-option">
+                                            <input
+                                                type="radio"
+                                                name="backup-restore-mode"
+                                                value="replace"
+                                                id="backup-mode-replace"
+                                                checked={restoreMode === 'replace'}
+                                                onChange={() => setRestoreMode('replace')}
+                                            />
+                                            <span>
+                                                <strong>{t('backupRestoreModeReplace')}</strong>
+                                                <span className="tiny">
+                                                    {t('backupRestoreModeReplaceDesc')}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </fieldset>
+                                    <div className="backup-actions">
+                                        <button
+                                            className="btn btn-primary btn-sm"
+                                            id="restore-backup-btn"
+                                            data-action="restore-backup"
+                                            type="button"
+                                            disabled={restoreBusy}
+                                            onClick={handleRestoreBackup}
+                                        >
+                                            {t('backupRestoreButton')}
+                                        </button>
+                                        <button
+                                            className="btn btn-paper btn-sm"
+                                            id="cancel-backup-btn"
+                                            type="button"
+                                            disabled={restoreBusy}
+                                            onClick={clearPendingBackup}
+                                        >
+                                            {t('backupRestoreCancel')}
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : null}
+                            {restoreSummary ? (
+                                <div
+                                    className="backup-summary"
+                                    id="backup-restore-summary"
+                                    role="status"
+                                >
+                                    <strong>{t('backupSummaryTitle')}</strong>
+                                    <p className="tiny">
+                                        {t('backupSummaryTotals', {
+                                            restored: restoreSummary.totalRestored,
+                                            skipped: restoreSummary.skipped,
+                                        })}
+                                    </p>
+                                    <p className="tiny">
+                                        {t('backupSummaryBreakdown', {
+                                            settings: restoreSummary.restored.settings,
+                                            quests: restoreSummary.restored.customQuests,
+                                            saves: restoreSummary.restored.activeSaves,
+                                            history: restoreSummary.restored.finishedHistory,
+                                            stats: restoreSummary.restored.stats,
+                                            prefs: restoreSummary.restored.preferences,
+                                            logs: restoreSummary.restored.auditLogs,
+                                        })}
+                                    </p>
+                                    {restoreSummary.warnings.includes('localOnly') ? (
+                                        <p className="tiny backup-note">
+                                            {t('backupWarningLocalOnly')}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
+                        </div>
+                        <div className="backup-danger-zone">
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsReplayTour')}</strong>
+                                    <p className="tiny">{t('settingsReplayTourDesc')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-secondary"
+                                    id="replayTourBtn"
+                                    type="button"
+                                    onClick={() => onboardingService.reset()}
+                                >
+                                    {t('settingsReplayTour')}
+                                </button>
+                            </div>
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsResetCoach')}</strong>
+                                    <p className="tiny">{t('settingsResetCoachDesc')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-secondary"
+                                    id="resetCoachBtn"
+                                    type="button"
+                                    onClick={() => {
+                                        helpService.resetCoach();
+                                        onToast(t('settingsCoachResetToast'));
+                                    }}
+                                >
+                                    {t('settingsResetCoachButton')}
+                                </button>
+                            </div>
+                            <div className="danger-row">
+                                <div>
+                                    <strong>{t('settingsResetTitle')}</strong>
+                                    <p className="tiny">{t('settingsResetBody')}</p>
+                                </div>
+                                <button
+                                    className="btn btn-danger-ghost"
+                                    id="resetBtn"
+                                    type="button"
+                                    onClick={handleResetApp}
+                                >
+                                    {t('settingsResetButton')}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </section>

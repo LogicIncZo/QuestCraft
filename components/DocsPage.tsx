@@ -4,12 +4,25 @@ import DocContent, { Heading } from './DocContent';
 import { useTranslation } from '../services/i18n';
 
 const DOC_KICKERS: Record<string, string> = {
-    introduction: 'Introduction',
-    'quest-schema': 'Reference',
-    'maker-guide': 'Guide',
-    architecture: 'Reference',
-    privacy: 'Trust',
-    'model-evals': 'Reference',
+    introduction: 'docsKickerIntroduction',
+    beta: 'docsKickerBeta',
+    'quest-schema': 'docsKickerReference',
+    'maker-guide': 'docsKickerGuide',
+    facilitator: 'docsKickerFacilitator',
+    architecture: 'docsKickerReference',
+    privacy: 'docsKickerTrust',
+    'model-evals': 'docsKickerReference',
+};
+
+const DOC_TITLE_KEYS: Record<string, string> = {
+    introduction: 'docTitleIntroduction',
+    beta: 'docTitleBeta',
+    'quest-schema': 'docTitleQuestSchema',
+    'maker-guide': 'docTitleMakerGuide',
+    facilitator: 'docTitleFacilitator',
+    architecture: 'docTitleArchitecture',
+    privacy: 'docTitlePrivacy',
+    'model-evals': 'docTitleModelEvals',
 };
 
 const prefersReducedMotion = (): boolean =>
@@ -21,8 +34,8 @@ const DocsPage: React.FC = () => {
     const [activeDocId, setActiveDocId] = useState(DOC_LINKS[0].id);
     const [headings, setHeadings] = useState<Heading[]>([]);
     const [activeHeading, setActiveHeading] = useState<string>('');
-    const { t } = useTranslation();
-    const contentRef = useRef<HTMLElement>(null);
+    const { t, language } = useTranslation();
+    const contentRef = useRef<HTMLDivElement>(null);
 
     const tocHeadings = useMemo(() => headings.filter((h) => h.level === 2), [headings]);
 
@@ -33,6 +46,12 @@ const DocsPage: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        setHeadings([]);
+        setActiveHeading('');
+    }, [language]);
+
+    useEffect(() => {
+        if (typeof IntersectionObserver === 'undefined') return;
         if (!contentRef.current || tocHeadings.length === 0) return;
 
         const observer = new IntersectionObserver(
@@ -80,9 +99,9 @@ const DocsPage: React.FC = () => {
 
     return (
         <div className="docs-layout">
-            <aside className="docs-nav" aria-label="Documentation">
+            <div className="docs-nav">
                 <div className="docs-nav-head">{t('docs')}</div>
-                <nav>
+                <nav aria-label={t('docsNavAria')}>
                     {DOC_LINKS.map((link) => (
                         <button
                             key={link.id}
@@ -91,26 +110,29 @@ const DocsPage: React.FC = () => {
                             aria-current={activeDocId === link.id ? 'page' : undefined}
                             onClick={() => handleDocLinkClick(link.id)}
                         >
-                            {link.title}
+                            {t(DOC_TITLE_KEYS[link.id] || link.title)}
                         </button>
                     ))}
                 </nav>
-            </aside>
+            </div>
 
-            <main className="doc-scroll" ref={contentRef}>
+            <div className="doc-scroll" ref={contentRef}>
                 <article className="paper doc-sheet">
                     <div className="paper-band accent-brass" />
                     <DocContent
                         docId={activeDocId}
-                        kicker={DOC_KICKERS[activeDocId]}
+                        language={language}
+                        kicker={t(DOC_KICKERS[activeDocId] || 'docs')}
+                        loadingLabel={t('docsLoading')}
+                        errorLabel={t('docsLoadError')}
                         onHeadingsExtracted={handleHeadings}
                     />
                 </article>
-            </main>
+            </div>
 
             {tocHeadings.length > 0 && (
-                <aside className="docs-toc" aria-label="On this page">
-                    <div className="toc-head">On this page</div>
+                <nav className="docs-toc" aria-label={t('docsTocAria')}>
+                    <div className="toc-head">{t('docsTocHead')}</div>
                     {tocHeadings.map((heading) => (
                         <a
                             key={heading.id}
@@ -124,7 +146,7 @@ const DocsPage: React.FC = () => {
                             {heading.text}
                         </a>
                     ))}
-                </aside>
+                </nav>
             )}
         </div>
     );

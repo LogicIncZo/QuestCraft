@@ -382,13 +382,14 @@ export const DEFAULT_QUEST_PATHS = [
     '/quests/foodie-fun_-the-healthy-habits-game-quest.json',
     '/quests/metro-master_-urban-transit-challenge-quest.json',
     '/quests/paws-&-progress_-city-strays-quest.json',
-    '/quests/validation-quest.json',
 ];
 
 export const DOC_LINKS = [
     { id: 'introduction', title: 'Introduction to QuestCraft' },
+    { id: 'beta', title: 'Private Beta Guide' },
     { id: 'quest-schema', title: 'Quest JSON Schema' },
     { id: 'maker-guide', title: 'Quest Maker Guide' },
+    { id: 'facilitator', title: 'Facilitator Guide' },
     { id: 'architecture', title: 'Architecture & Design' },
     { id: 'privacy', title: 'Privacy & Data Safety' },
     { id: 'model-evals', title: 'AI Model Evals' },

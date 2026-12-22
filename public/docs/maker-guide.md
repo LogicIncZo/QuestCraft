@@ -14,7 +14,7 @@ For advanced users who want to use specific models or their own private keys, Qu
 
 **Important: Set Your API Key (Advanced)**
 
-If you choose to use your own provider, you must provide an API key. You can paste a session key in **Settings → AI connection** (kept in session storage for this tab only), or set `API_KEY` / provider-specific keys as environment variables. For more details, see the "Getting Started & Configuration" section in the [Introduction](./introduction).
+If you choose to use your own provider, you must provide an API key. Paste a session key in **Settings → AI connection**; it stays in session storage for this tab only. For more details, see the "Getting Started & Configuration" section in the [Introduction](./introduction).
 
 **To configure your provider in the app:**
 

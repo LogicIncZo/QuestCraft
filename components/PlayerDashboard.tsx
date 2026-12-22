@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LanguageCode, TableGameData } from '../types';
 import { getLocalizedString } from '../utils/localization';
+import { useTranslation } from '../services/i18n';
 import {
     PLAYER_COLORS,
     PLAYER_SHAPES,
@@ -17,6 +18,7 @@ interface PlayerDashboardProps {
 }
 
 const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ data, language }) => {
+    const { t } = useTranslation();
     const quest = data.questConfig;
     const resources = (quest.resources || []).map((resource) => ({
         resource,
@@ -37,9 +39,13 @@ const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ data, language }) => 
                             index === data.current ? ' is-active-seat' : ''
                         }`}
                         key={index}
-                        aria-label={`${player.name}${isCurrent ? ', current turn' : ''}${
-                            player.out ? ', out of the game' : ''
-                        }`}
+                        aria-label={
+                            isCurrent
+                                ? t('dashboardAriaCurrent', { player: player.name })
+                                : player.out
+                                  ? t('dashboardAriaOut', { player: player.name })
+                                  : player.name
+                        }
                     >
                         <div className="seat-head">
                             <span
@@ -53,9 +59,11 @@ const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ data, language }) => 
                             <span className="seat-name">{player.name}</span>
                             {player.isAI && <span className="seat-ai">AI</span>}
                             {player.out ? (
-                                <span className="seat-badge">Out</span>
+                                <span className="seat-badge">{t('seatOut')}</span>
+                            ) : player.inJail ? (
+                                <span className="seat-badge">{t('seatJailed')}</span>
                             ) : isCurrent ? (
-                                <span className="seat-badge">Turn</span>
+                                <span className="seat-badge">{t('seatTurn')}</span>
                             ) : null}
                         </div>
                         <div className="seat-res">

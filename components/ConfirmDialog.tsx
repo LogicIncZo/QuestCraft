@@ -6,6 +6,8 @@ export interface ConfirmOptions {
     message: string;
     confirmLabel?: string;
     cancelLabel?: string;
+    /** Visual treatment of the confirm action. Destructive is the safe default. */
+    tone?: 'danger' | 'primary';
 }
 
 const EXIT_ANIMATION_MS = 300;
@@ -41,7 +43,9 @@ const ConfirmDialog: React.FC<{
         >
             <div
                 className="absolute inset-0"
-                onClick={() => onSettle(false)}
+                onClick={() => {
+                    if (options.tone === 'primary') onSettle(false);
+                }}
                 aria-hidden="true"
             />
 
@@ -77,7 +81,7 @@ const ConfirmDialog: React.FC<{
                         <button
                             type="button"
                             onClick={() => onSettle(true)}
-                            className="btn btn-danger btn-sm"
+                            className={`btn ${options.tone === 'primary' ? 'btn-primary' : 'btn-danger'} btn-sm`}
                         >
                             {options.confirmLabel ?? t('continue')}
                         </button>

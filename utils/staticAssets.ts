@@ -46,3 +46,58 @@ export const fetchJsonAsset = async <T>(path: string): Promise<T> => {
         throw new StaticAssetError(path, `response is not valid JSON: ${(error as Error).message}`);
     }
 };
+
+
+export type DocLanguage = 'en' | 'es' | 'hi' | 'ta';
+
+export const DOC_LANGUAGES: DocLanguage[] = ['en', 'es', 'hi', 'ta'];
+
+/**
+ * Learner-facing docs translated into every supported language. Technical
+ * reference pages (architecture, model evals) may remain English-only.
+ */
+export const CORE_LOCALIZED_DOC_IDS = [
+    'introduction',
+    'beta',
+    'privacy',
+    'quest-schema',
+    'maker-guide',
+    'facilitator',
+] as const;
+
+export const isDocLanguage = (value: unknown): value is DocLanguage =>
+    typeof value === 'string' && (DOC_LANGUAGES as string[]).includes(value);
+
+export const docAssetPath = (docId: string, language: DocLanguage = 'en'): string =>
+    language === 'en' ? `/docs/${docId}.md` : `/docs/${language}/${docId}.md`;
+
+export interface DocAsset {
+    text: string;
+    language: DocLanguage;
+    fellBack: boolean;
+}
+
+/**
+ * Fetches a doc markdown file for the requested language. Localized files live
+ * under /docs/{lang}/{id}.md with English at /docs/{id}.md. When a localized
+ * file is missing (404 or SPA HTML fallback), English is loaded instead so the
+ * reader always gets markdown; HTML is never accepted as markdown.
+ */
+export const fetchDocAsset = async (
+    docId: string,
+    language: DocLanguage = 'en'
+): Promise<DocAsset> => {
+    const requested = isDocLanguage(language) ? language : 'en';
+    if (requested === 'en') {
+        const text = await fetchTextAsset(docAssetPath(docId, 'en'));
+        return { text, language: 'en', fellBack: false };
+    }
+
+    try {
+        const text = await fetchTextAsset(docAssetPath(docId, requested));
+        return { text, language: requested, fellBack: false };
+    } catch {
+        const text = await fetchTextAsset(docAssetPath(docId, 'en'));
+        return { text, language: 'en', fellBack: true };
+    }
+};

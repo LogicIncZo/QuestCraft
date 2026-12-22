@@ -2,7 +2,7 @@
 
 ## 🔐 API Key Safety
 
-QuestCraft never sends your API keys to our servers. All AI requests go directly from your browser to the provider you choose. API keys are stored in your browser's sessionStorage (cleared when you close the tab) or, for the default Gemini key, in your `.env.local` file at build time.
+QuestCraft never bundles provider API keys into the browser build. Shared gateway keys (`OPENROUTER_API_KEY`, `NVIDIA_API_KEY`) live only in the edge function's server-side environment. Keys you enter yourself in **Settings → AI connection** stay in this tab's `sessionStorage` and are cleared when the tab closes. Do not put provider keys in Vite client env files or commit them to the repository.
 
 ## 🐛 Reporting a Vulnerability
 

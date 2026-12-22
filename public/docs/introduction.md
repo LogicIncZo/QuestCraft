@@ -26,47 +26,16 @@ QuestCraft tackles these challenges by providing a zero-setup, highly engaging p
 
 ## Getting Started & Configuration
 
-QuestCraft is designed for ease of use. By default, it uses the **QuestCraft Community Tier**, which requires no setup. For advanced users who wish to use their own AI models and API keys, configuration is managed through environment variables.
+QuestCraft is designed for ease of use. By default, it uses the **QuestCraft Community Tier**, which requires no setup.
 
-### Environment Variables
+### Build-time and Server Configuration
 
-For advanced users, all application configuration is managed through a `.env` file in the project's root directory.
+Provider keys are never compiled into the browser bundle. Public build flags live in `.env.example` (for example `MAKER_MODE_DISABLED`, `TOKEN_LIMIT`, `DEV_MODE`, `DEBUG_LEVEL`). Shared gateway secrets (`OPENROUTER_API_KEY`, `NVIDIA_API_KEY`), extra CORS origins (`ALLOWED_ORIGINS`), and beta abuse controls (`RATE_LIMIT_PER_MINUTE`, `REQUIRE_ALLOWED_ORIGIN`) belong in the server-side Vercel project environment for `/api/generate`.
 
-1.  **Create a `.env` file:** In the root of the project, find the `.env.sample` file. Make a copy of this file and rename it to `.env`.
-2.  **Configure your variables:** Open the new `.env` file and set the values as needed. All available options are documented with comments in the `.env.sample` file.
+### Bring Your Own Key
 
-#### Essential Configuration (Advanced): API Keys
-
-By default, you do not need an API key. If you want to use your own private models, you need an API key. You can set `API_KEY` or provider-specific keys as environment variables, or paste a session key in **Settings → AI connection**. Session keys are kept in session storage for the current tab only and are never saved to `localStorage`.
-
-You can provide a generic key:
-
-```
-# .env
-# This key will be used for any AI provider selected in the settings.
-API_KEY="YOUR_GENERIC_AI_PROVIDER_API_KEY_HERE"
-```
-
-Or, you can provide provider-specific keys, which is recommended. A specific key will always be used over the generic `API_KEY` if it's available for the selected provider.
-
-```
-# .env
-# Example: Using different keys for different services
-GEMINI_API_KEY="your_google_gemini_api_key"
-OPENAI_API_KEY="your_openai_api_key"
-OPENROUTER_API_KEY="your_openrouter_api_key"
-GROQ_API_KEY="your_groq_api_key"
-TOGETHER_API_KEY="your_together_api_key"
-```
-
-#### Other Configuration Options
-
-The `.env.sample` file documents other useful variables for controlling application behavior and debugging, including:
-
-- `MAKER_MODE_DISABLED`: To deploy a "player-only" version of the app.
-- `TOKEN_LIMIT`: To set a usage limit for a shared API key in a public demo.
-- `DEV_MODE` & `DEBUG_LEVEL`: To enable detailed console logging for development and troubleshooting.
+To use your own private models, open **Settings → AI connection**, choose a provider, and paste a key. Session keys are kept in this tab's `sessionStorage` only and are never written to `localStorage`. You can also paste a custom OpenAI-compatible base URL and model.
 
 ### AI Provider Setup
 
-By default, the app uses the **QuestCraft Community Tier**. If you have set up your own API key in the `.env` file, you can select a different AI service from the **Settings** menu. For detailed instructions, please see the [Quest Maker Guide](./maker-guide).
+By default, the app uses the **QuestCraft Community Tier**. If you have entered your own API key, you can select a different AI service from the **Settings** menu. For detailed instructions, please see the [Quest Maker Guide](./maker-guide).

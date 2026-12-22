@@ -40,3 +40,22 @@ jobs:
               env:
                   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
                   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+            - name: Smoke-check production gateway
+              env:
+                  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://questcraft-srikanthlogics-projects.vercel.app' }}
+                  OPS_TOKEN: ${{ secrets.OPS_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  BASE="${PRODUCTION_URL:-https://questcraft-srikanthlogics-projects.vercel.app}"
+                  for attempt in 1 2 3 4 5; do
+                      if node scripts/smoke-production.mjs "$BASE"; then
+                          exit 0
+                      fi
+                      if [ "$attempt" -lt 5 ]; then
+                          echo "Smoke check attempt $attempt failed; retrying in 10s..."
+                          sleep 10
+                      fi
+                  done
+                  echo "Production smoke check failed after 5 attempts" >&2
+                  exit 1

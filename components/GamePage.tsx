@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-    LanguageCode,
-    ManagedScenario,
-    TableCard,
-    TableGameData,
-} from '../types';
+import type { LanguageCode, ManagedScenario, TableCard, TableGameData } from '../types';
 import { BoardLocationType } from '../types';
 import { useTranslation } from '../services/i18n';
 import { gameStateService } from '../services/gameStateService';
@@ -18,7 +13,9 @@ import {
     chooseScenarioOption,
     cloneGame,
     createTableGame,
+    crossedStart,
     finishTurn,
+    grantStartBonus,
     isReducedMotion,
     makeCardForSpace,
     makeGeneratingCard,
@@ -26,12 +23,18 @@ import {
     makeSourceCard,
     makeSynthScenarioCard,
     normalizeTableGame,
+    resolveJailTurn,
     toGameState,
     toProductionPlayer,
 } from '../utils/tableGame';
 import GameBoard from './GameBoard';
 import PlayerDashboard from './PlayerDashboard';
 import ActionPanel from './ActionPanel';
+import HelpDialog from './HelpDialog';
+import CoachMarks from './CoachMarks';
+import { Icon } from './Icon';
+import { helpService } from '../services/helpService';
+import { tablePresetService } from '../services/tablePresetService';
 
 interface GamePageProps {
     initialData: TableGameData;
@@ -64,22 +67,53 @@ const drawPregenCard = (
 };
 
 const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
-    const { language } = useTranslation();
+    const { language, t } = useTranslation();
     const initial = useMemo(() => normalizeTableGame(initialData), [initialData]);
     const dataRef = useRef<TableGameData>(initial);
     const [data, setData] = useState<TableGameData>(initial);
     const [hop, setHop] = useState<{ player: number; index: number } | null>(null);
     const [tumblingDice, setTumblingDice] = useState<[number, number] | null>(null);
+    const [helpOpen, setHelpOpen] = useState(false);
+    const [coachDismissed, setCoachDismissed] = useState(() => helpService.isCoachDismissed());
     const screenRef = useRef<HTMLElement>(null);
     const flowTimers = useRef<number[]>([]);
     const tumbleInterval = useRef<number | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const completedRef = useRef<string | null>(null);
+    const cardRailRef = useRef<HTMLDivElement>(null);
+    const announcedRef = useRef<Set<string>>(new Set());
+    const liveSeqRef = useRef(0);
+    const focusKeyRef = useRef('');
+    const [live, setLive] = useState<{
+        polite: { text: string; seq: number };
+        assertive: { text: string; seq: number };
+    }>({
+        polite: { text: '', seq: 0 },
+        assertive: { text: '', seq: 0 },
+    });
 
     const commit = useCallback((mutator: (draft: TableGameData) => void) => {
         const next = cloneGame(dataRef.current);
         mutator(next);
         dataRef.current = next;
         setData(next);
+    }, []);
+
+    const announce = useCallback(
+        (channel: 'polite' | 'assertive', key: string, message: string) => {
+            if (!message || announcedRef.current.has(key)) return;
+            announcedRef.current.add(key);
+            liveSeqRef.current += 1;
+            const next = { text: message, seq: liveSeqRef.current };
+            setLive((prev) => ({ ...prev, [channel]: next }));
+        },
+        []
+    );
+
+    const clearPoliteAnnouncement = useCallback(() => {
+        setLive((prev) =>
+            prev.polite.text ? { ...prev, polite: { text: '', seq: prev.polite.seq } } : prev
+        );
     }, []);
 
     const schedule = useCallback((fn: () => void, ms: number) => {
@@ -101,10 +135,16 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     }, []);
 
     // Persist every table change through the versioned game-state service.
+    // Finished tables move from active saves into recent history once.
     useEffect(() => {
         if (data.phase === 'over') {
-            gameStateService.clear();
+            const finishKey = `${data.questKey}:${data.turn}:${data.winner}`;
+            if (completedRef.current !== finishKey) {
+                completedRef.current = finishKey;
+                gameStateService.complete(toGameState(data));
+            }
         } else {
+            completedRef.current = null;
             gameStateService.save(toGameState(data));
         }
     }, [data]);
@@ -147,7 +187,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     })();
 
     const hasPregen =
-        currentLocIndex >= 0 && pregenRawList(data, language as LanguageCode, currentLocIndex).length > 0;
+        currentLocIndex >= 0 &&
+        pregenRawList(data, language as LanguageCode, currentLocIndex).length > 0;
 
     const startDynamic = useCallback(
         (locIndex: number) => {
@@ -166,12 +207,9 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     locIndex
                 );
             });
-            void generateDynamicScenario(
-                snapshot.questConfig,
-                toProductionPlayer(player),
-                loc,
-                { signal: controller.signal }
-            )
+            void generateDynamicScenario(snapshot.questConfig, toProductionPlayer(player), loc, {
+                signal: controller.signal,
+            })
                 .then((scenario) => {
                     if (controller.signal.aborted) return;
                     commit((draft) => {
@@ -208,11 +246,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         error
                     );
                     commit((draft) => {
-                        const pregen = drawPregenCard(
-                            draft,
-                            language as LanguageCode,
-                            locIndex
-                        );
+                        const pregen = drawPregenCard(draft, language as LanguageCode, locIndex);
                         if (pregen) {
                             draft.card = pregen;
                         } else {
@@ -248,13 +282,11 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         if (!locations.length) return;
         const player = current.players[current.current];
         if (!player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         const loc = locations[locIndex];
 
-        if (
-            loc.type === BoardLocationType.PROPERTY ||
-            loc.type === BoardLocationType.UTILITY
-        ) {
+        if (loc.type === BoardLocationType.PROPERTY || loc.type === BoardLocationType.UTILITY) {
             const pool = pregenRawList(current, language as LanguageCode, locIndex);
             const needsDynamic = Boolean(quest.groundingInReality) || pool.length === 0;
             if (needsDynamic) {
@@ -264,21 +296,13 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             if (player.isAI) {
                 commit((draft) => {
                     draft.phase = 'resolve';
-                    draft.card = drawPregenCard(
-                        draft,
-                        language as LanguageCode,
-                        locIndex
-                    );
+                    draft.card = drawPregenCard(draft, language as LanguageCode, locIndex);
                 });
                 return;
             }
             commit((draft) => {
                 draft.phase = 'resolve';
-                draft.card = makeSourceCard(
-                    draft.questConfig,
-                    language as LanguageCode,
-                    locIndex
-                );
+                draft.card = makeSourceCard(draft.questConfig, language as LanguageCode, locIndex);
             });
             return;
         }
@@ -303,9 +327,22 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         if (!current || current.phase !== 'roll') return;
         const locations = current.questConfig.board.locations;
         if (!locations.length) return;
+        const n = locations.length;
         clearFlowTimers();
         setHop(null);
         setTumblingDice(null);
+        if (current.players[current.current]?.inJail) {
+            let jailCard: TableCard | null = null;
+            commit((draft) => {
+                jailCard = resolveJailTurn(draft.questConfig, language as LanguageCode, draft);
+                if (jailCard) {
+                    draft.phase = 'resolve';
+                    draft.card = jailCard;
+                    draft.lastRoll = null;
+                }
+            });
+            if (jailCard) return;
+        }
         const d1 = 1 + Math.floor(Math.random() * 6);
         const d2 = 1 + Math.floor(Math.random() * 6);
         const total = d1 + d2;
@@ -322,8 +359,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             tumbleInterval.current = window.setInterval(() => {
                 tick += 1;
                 const faces: [number, number] = [
-                    ((1 + Math.floor(Math.random() * 6)) + tick) % 6 || 1,
-                    ((1 + Math.floor(Math.random() * 6)) + tick + 1) % 6 || 1,
+                    (1 + Math.floor(Math.random() * 6) + tick) % 6 || 1,
+                    (1 + Math.floor(Math.random() * 6) + tick + 1) % 6 || 1,
                 ];
                 setTumblingDice(faces);
             }, 85);
@@ -340,8 +377,15 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 draft.dice = [d1, d2];
                 draft.lastRoll = total;
                 draft.phase = 'moving';
+                const mover = draft.players[draft.current];
+                if (
+                    mover &&
+                    crossedStart(mover.position, total, n) &&
+                    (mover.position + total) % n !== 0
+                ) {
+                    grantStartBonus(draft.questConfig, draft);
+                }
             });
-            const n = locations.length;
             if (reduced) {
                 commit((draft) => {
                     const p = draft.players[draft.current];
@@ -351,10 +395,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                 return;
             }
             let remaining = total;
-            const stepMs = Math.max(
-                70,
-                Math.min(160, Math.round(1000 / Math.max(1, total)))
-            );
+            const stepMs = Math.max(70, Math.min(160, Math.round(1000 / Math.max(1, total))));
             const step = () => {
                 commit((draft) => {
                     const p = draft.players[draft.current];
@@ -375,7 +416,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             };
             schedule(step, 70);
         }, settleDelay);
-    }, [clearFlowTimers, commit, finishMove, schedule]);
+    }, [clearFlowTimers, commit, finishMove, language, schedule]);
 
     const chooseOption = useCallback(
         (index: number) => {
@@ -409,9 +450,10 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         commit((draft) => {
-            drawPregenCard(draft, language as LanguageCode, locIndex);
+            draft.card = drawPregenCard(draft, language as LanguageCode, locIndex);
             draft.phase = 'resolve';
         });
     }, [commit, language]);
@@ -421,7 +463,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         startDynamic(locIndex);
     }, [startDynamic]);
 
@@ -432,7 +475,8 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         const locations = current.questConfig.board.locations;
         const player = current.players[current.current];
         if (!locations.length || !player) return;
-        const locIndex = ((player.position % locations.length) + locations.length) % locations.length;
+        const locIndex =
+            ((player.position % locations.length) + locations.length) % locations.length;
         commit((draft) => {
             const pregen = drawPregenCard(draft, language as LanguageCode, locIndex);
             if (pregen) {
@@ -465,11 +509,15 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             name: player.name,
             isAI: player.isAI,
         }));
-        const next = createTableGame(
-            current.questConfig,
-            current.questKey,
-            configs
-        );
+        const isSingleAi = configs.length === 2 && !!configs[1].isAI;
+        tablePresetService.saveLastSetup(current.questKey, {
+            mode: isSingleAi ? 'single' : 'multi',
+            count: configs.length === 2 || configs.length === 3 || configs.length === 4
+                ? configs.length
+                : 3,
+            names: configs.map((config) => config.name),
+        });
+        const next = createTableGame(current.questConfig, current.questKey, configs);
         dataRef.current = next;
         setData(next);
     }, [clearFlowTimers]);
@@ -478,7 +526,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         clearFlowTimers();
         abortRef.current?.abort();
         abortRef.current = null;
-        gameStateService.clear();
+        gameStateService.remove(dataRef.current.questKey);
         onExit();
     }, [clearFlowTimers, onExit]);
 
@@ -495,10 +543,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
             timer = window.setTimeout(() => {
                 if (cancelled) return;
                 const live = dataRef.current;
-                if (
-                    live.phase === 'roll' &&
-                    live.players[live.current]?.isAI
-                ) {
+                if (live.phase === 'roll' && live.players[live.current]?.isAI) {
                     rollDice();
                 }
             }, 1000);
@@ -567,8 +612,147 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
         data.card?.scenario?.id,
     ]);
 
+    // Dedicated screen-reader announcements: one update per turn event, with
+    // the rendered card rail no longer acting as a second live region.
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'roll') return;
+        const key = `turn:${data.turn}:${data.current}:${active.inJail ? 'jail' : 'free'}:${active.jailTurns || 0}`;
+        if (announcedRef.current.has(key)) return;
+        let message = t('a11yTurnAnnounce', { turn: data.turn, player: active.name });
+        if (active.inJail) {
+            message = `${message} ${t('a11yJailStatus', { player: active.name })}`;
+        }
+        announce('polite', key, message);
+    }, [data.phase, data.turn, data.current, data.players, t, announce]);
+
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'rolling' && data.phase !== 'moving') return;
+        const [die1, die2] = data.dice;
+        const total = die1 + die2;
+        const key = `roll:${data.turn}:${data.current}:${die1}:${die2}`;
+        announce(
+            'polite',
+            key,
+            t('a11yRollAnnounce', {
+                player: active.name,
+                die1,
+                die2,
+                total,
+            })
+        );
+    }, [data.phase, data.turn, data.current, data.dice, data.players, t, announce]);
+
+    useEffect(() => {
+        const active = data.players[data.current];
+        if (!active) return;
+        if (data.phase !== 'resolve' || !data.card) return;
+        const card = data.card;
+        const locations = data.questConfig.board.locations;
+        const locIndex =
+            card.locIndex ??
+            (locations.length
+                ? ((active.position % locations.length) + locations.length) % locations.length
+                : -1);
+        const loc = locIndex >= 0 ? locations[locIndex] : undefined;
+        const location = loc ? getLocalizedString(loc.name, language as LanguageCode) : '';
+        if (card.stage === 'outcome') {
+            const outcome = card.outcomeText || card.story || '';
+            const key = `outcome:${data.turn}:${data.current}:${card.kind}:${card.title}:${outcome}`;
+            if (announcedRef.current.has(key)) return;
+            let message = t('a11yOutcomeAnnounce', {
+                player: active.name,
+                title: card.title,
+                outcome,
+            });
+            if (card.kind === 'jail' || active.inJail) {
+                message = `${message} ${t('a11yJailStatus', { player: active.name })}`;
+            }
+            announce('polite', key, message);
+            return;
+        }
+        const key = `card:${data.turn}:${data.current}:${card.kind}:${card.stage}:${card.title}:${card.locIndex ?? ''}`;
+        if (announcedRef.current.has(key)) return;
+        const title = card.title === location ? card.story : card.title;
+        announce(
+            'polite',
+            key,
+            t('a11yCardAnnounce', {
+                player: active.name,
+                location,
+                title,
+            })
+        );
+    }, [
+        data.phase,
+        data.turn,
+        data.current,
+        data.card,
+        data.players,
+        data.questConfig,
+        language,
+        t,
+        announce,
+    ]);
+
+    useEffect(() => {
+        if (data.phase !== 'over') return;
+        const winnerIndex = data.winner ?? data.current;
+        const winner = data.players[winnerIndex] || data.players[data.current];
+        const key = `over:${data.turn}:${winnerIndex}`;
+        if (announcedRef.current.has(key)) return;
+        announce(
+            'assertive',
+            key,
+            t('a11yGameOverAnnounce', {
+                winner: winner?.name || '',
+                turns: data.turn,
+            })
+        );
+        clearPoliteAnnouncement();
+    }, [data.phase, data.turn, data.current, data.winner, data.players, t, announce, clearPoliteAnnouncement]);
+
+    // Keyboard focus follows the active control: Roll on a human turn, then
+    // the action card as choices or outcomes arrive, and the game-over card.
+    useEffect(() => {
+        const rail = cardRailRef.current;
+        if (!rail) return;
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        const active = data.players[data.current];
+        let key = '';
+        let target: HTMLElement | null = null;
+        if (data.phase === 'roll' && active && !active.isAI) {
+            key = `turn:${data.turn}:${data.current}`;
+            target = document.getElementById('rollBtn');
+        } else if (data.phase === 'resolve' && data.card && active && !active.isAI) {
+            key = `card:${data.turn}:${data.current}:${data.card.kind}:${data.card.stage}:${data.card.locIndex ?? ''}:${data.card.title}`;
+            target = rail.querySelector<HTMLElement>('.action-card');
+        } else if (data.phase === 'over') {
+            key = `over:${data.turn}:${data.winner ?? data.current}`;
+            target = rail.querySelector<HTMLElement>('.action-card');
+        }
+        if (!key || !target || focusKeyRef.current === key) return;
+        focusKeyRef.current = key;
+        target.focus({ preventScroll: true });
+    }, [
+        data.phase,
+        data.turn,
+        data.current,
+        data.card,
+        data.winner,
+        data.players,
+    ]);
+
     const player = data.players[data.current];
     const phase = data.phase;
+    const dismissCoach = () => {
+        helpService.dismissCoach();
+        setCoachDismissed(true);
+    };
+    const showCoach = !coachDismissed && data.turn <= 1 && phase !== 'over';
     let activePhase: 'roll' | 'move' | 'resolve' | null = 'roll';
     let doneCount = 0;
     if (phase === 'roll' || phase === 'rolling') {
@@ -588,19 +772,46 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
     const questName = getLocalizedString(data.questConfig.name, language as LanguageCode);
     const turnText =
         phase === 'over'
-            ? `Quest complete · ${data.turn} turns`
+            ? t('gameQuestCompleteTurn', { turns: data.turn })
             : player
-              ? `${player.name}'s turn · Turn ${data.turn}`
+              ? t('gamePlayerTurn', {
+                    player: player.name,
+                    turn: data.turn,
+                })
               : '';
 
     return (
         <section
             className="screen active"
             id="screen-game"
-            aria-label="Game table"
+            aria-label={t('gameTableAria')}
             data-phase={phase}
             ref={screenRef}
         >
+            <h1 className="sr-only">{questName}</h1>
+            <div
+                className="sr-only"
+                id="gamePoliteAnnouncer"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-announcer="polite"
+            >
+                {live.polite.text ? (
+                    <span key={live.polite.seq}>{live.polite.text}</span>
+                ) : null}
+            </div>
+            <div
+                className="sr-only"
+                id="gameAlertAnnouncer"
+                aria-live="assertive"
+                aria-atomic="true"
+                data-announcer="assertive"
+            >
+                {live.assertive.text ? (
+                    <span key={live.assertive.seq}>{live.assertive.text}</span>
+                ) : null}
+            </div>
             <div className="game-subbar">
                 <div className="subbar-left">
                     <span className="quest-tag" id="gameQuestName">
@@ -610,7 +821,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         {turnText}
                     </span>
                 </div>
-                <ol className="phase-track" id="phaseTrack" aria-label="Turn phases">
+                <ol className="phase-track" id="phaseTrack" aria-label={t('gamePhaseTrackAria')}>
                     {phaseOrder.map((step, idx) => {
                         const isActive = activePhase === step;
                         const isDone = idx < doneCount;
@@ -622,23 +833,37 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                                 aria-current={isActive ? 'step' : undefined}
                             >
                                 <span>{step === 'roll' ? 1 : step === 'move' ? 2 : 3}</span>
-                                {step === 'roll' ? 'Roll' : step === 'move' ? 'Move' : 'Resolve'}
+                                {step === 'roll'
+                                    ? t('phaseRoll')
+                                    : step === 'move'
+                                      ? t('phaseMove')
+                                      : t('phaseResolve')}
                             </li>
                         );
                     })}
                 </ol>
+                <button
+                    className="btn btn-secondary btn-sm game-help-btn"
+                    id="gameHelpBtn"
+                    type="button"
+                    data-action="help"
+                    aria-haspopup="dialog"
+                    aria-label={t('helpButton')}
+                    onClick={() => setHelpOpen(true)}
+                >
+                    <Icon name="info" />
+                    <span className="help-label">{t('helpButton')}</span>
+                </button>
             </div>
+            {showCoach ? <CoachMarks onDismiss={dismissCoach} /> : null}
             <div className="table-layout">
-                <aside className="seat-rail" aria-label="Players at the table">
-                    <div className="rail-label">At the table</div>
-                    <div id="seatList">
+                <section className="seat-rail" aria-label={t('gamePlayersAtTableAria')}>
+                    <div className="rail-label">{t('gameAtTable')}</div>
+                    <div id="seatList" tabIndex={0}>
                         <PlayerDashboard data={data} language={language as LanguageCode} />
                     </div>
-                    <div className="rail-note">
-                        Land on a space to draw its card. Choices change your resources and
-                        pass the dice.
-                    </div>
-                </aside>
+                    <div className="rail-note">{t('gameRailNote')}</div>
+                </section>
 
                 <section className="board-stage">
                     <div className="mobile-caption" />
@@ -651,7 +876,7 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                     />
                 </section>
 
-                <aside className="card-rail" id="cardRail" aria-live="polite">
+                <div className="card-rail" id="cardRail" ref={cardRailRef}>
                     <ActionPanel
                         data={data}
                         language={language as LanguageCode}
@@ -664,8 +889,9 @@ const GamePage: React.FC<GamePageProps> = ({ initialData, onExit }) => {
                         onCancelGeneration={handleCancelGeneration}
                         hasPregen={hasPregen}
                     />
-                </aside>
+                </div>
             </div>
+            <HelpDialog open={helpOpen} data={data} onClose={() => setHelpOpen(false)} />
         </section>
     );
 };
