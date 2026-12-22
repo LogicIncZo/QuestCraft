@@ -99,7 +99,11 @@ describe('localization (issue #8)', () => {
             expect(document.body.dataset.screen).toBe('settings');
         });
 
-        const selector = document.getElementById('language-selector') as HTMLSelectElement;
+        const selector = await waitFor(() => {
+            const el = document.getElementById('language-selector');
+            expect(el).toBeTruthy();
+            return el as HTMLSelectElement;
+        });
         fireEvent.change(selector, { target: { value: 'es' } });
 
         await waitFor(() => {

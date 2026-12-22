@@ -52,6 +52,22 @@ export const buildDefines = (
     return defines;
 };
 
+/**
+ * Keep large third-party libraries in cacheable chunks and out of the initial
+ * shell. `@google/genai` is also dynamically imported by services/aiService.ts
+ * so it only downloads when a Gemini provider is selected (issue #119).
+ */
+export const manualChunks = (id: string): string | undefined => {
+    const normalized = id.replace(/\\/g, '/');
+    if (!normalized.includes('node_modules')) return undefined;
+    if (/node_modules\/(react|react-dom|scheduler)\//.test(normalized)) return 'vendor-react';
+    if (normalized.includes('node_modules/@google/genai/')) return 'vendor-genai';
+    if (normalized.includes('node_modules/showdown/')) return 'vendor-markdown';
+    if (normalized.includes('node_modules/dompurify/')) return 'vendor-sanitize';
+    if (normalized.includes('node_modules/zod/')) return 'vendor-zod';
+    return undefined;
+};
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     const isTest = Boolean(process.env.VITEST);
@@ -61,6 +77,13 @@ export default defineConfig(({ mode }) => {
         resolve: {
             alias: {
                 '@': path.resolve(__dirname, '.'),
+            },
+        },
+        build: {
+            rollupOptions: {
+                output: {
+                    manualChunks,
+                },
             },
         },
     };

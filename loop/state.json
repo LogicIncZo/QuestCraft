@@ -409,9 +409,12 @@
             "id": 119,
             "title": "Add performance budgets and CI checks for bundle size and load time",
             "kind": "feature",
-            "status": "pending",
+            "status": "done",
             "acceptance": "Asset budget script in CI; chunk splitting/fonts optimization; performance docs.",
-            "tests": []
+            "tests": [],
+            "verifiedAt": "2026-12-22T00:57:20.968Z",
+            "verifiedHead": "965f3c4",
+            "verifiedDirty": true
         }
     ]
 }

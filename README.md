@@ -14,8 +14,8 @@
 Built for classrooms, self-learners, and game enthusiasts.
 
 | ![Home](docs/screenshots/home.png) | ![Quest selection](docs/screenshots/quest-select.png) | ![Aadhaar Quest gameplay](docs/screenshots/gameplay.png) |
-|:---:|:---:|:---:|
-| Home & mode picker | Pick or load a quest | Play — AI scenarios on every landing |
+| :--------------------------------: | :---------------------------------------------------: | :------------------------------------------------------: |
+|         Home & mode picker         |                 Pick or load a quest                  |           Play — AI scenarios on every landing           |
 
 ## ✨ Features
 
@@ -70,6 +70,16 @@ keys in Vite client env; `.env.example` documents the public build flags.
 | Paws & Progress    | Animal Welfare                       |
 
 (`validation-quest.json` is a test fixture and is not on the play shelf.)
+
+## ⚡ Performance
+
+Production builds are guarded by asset-size budgets (`npm run budget` checks
+raw/gzip/brotli limits in `scripts/performance-budgets.json`) and a repeatable
+mobile performance smoke check (`npm run perf:smoke` measures LCP, TBT, CLS,
+and a Lighthouse-style lab score). Lazy routes, on-demand `@google/genai`
+loading, vendor chunk splitting, and self-hosted fonts keep the initial shell
+small. See [PERFORMANCE.md](./PERFORMANCE.md) for baselines, targets, and
+reproducible commands.
 
 ## 🗺️ Project Status
 

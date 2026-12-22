@@ -12,8 +12,8 @@ This document outlines the architectural decisions, design patterns, and core pr
 
 QuestCraft is a **client-side Single-Page Application (SPA)** built with modern web technologies.
 
-- **Framework:** **React 19** with **TypeScript**, built with **Vite**. Libraries such as React and `@google/genai` are bundled from npm. OpenAI-compatible API calls use the native `fetch` API.
-- **Styling:** The interface is built on **The Game Table** design system: CSS custom properties in `styles/tokens.css`, shared table styles in `styles/table.css`, and app shell styles in `styles/app.css`, with Tailwind CSS available for utility classes. All three stylesheets are imported after Tailwind in `index.tsx`.
+- **Framework:** **React 19** with **TypeScript**, built with **Vite**. React is bundled from npm; the `@google/genai` SDK is loaded on demand only when a Gemini provider is used. OpenAI-compatible API calls use the native `fetch` API.
+- **Styling:** The interface is built on **The Game Table** design system: CSS custom properties in `styles/tokens.css`, shared table styles in `styles/table.css`, and app shell styles in `styles/app.css`, with Tailwind CSS available for utility classes. All three stylesheets are imported after Tailwind in `index.tsx`. Self-hosted latin WOFF2 faces live in `public/fonts/` and are declared in `styles/fonts.css`; no third-party font requests are made. Hindi and Tamil fall back to the system font stack.
 
 ### Configuration
 
@@ -40,7 +40,7 @@ The application follows a simple, unidirectional data flow:
 
 - **`services/aiService.ts`**: This service is the central hub for all AI interactions. It is responsible for:
     - Reading the user's provider settings (Gemini, OpenRouter, etc.) from `settingsService`.
-    - Selecting the correct API implementation (the native `@google/genai` SDK for Gemini, or a `fetch`-based client for OpenAI-compatible APIs).
+    - Selecting the correct API implementation (the native `@google/genai` SDK for Gemini, loaded via dynamic `import()` on first Gemini use, or a `fetch`-based client for OpenAI-compatible APIs).
     - Preparing the prompts and request bodies appropriate for the selected provider.
     - Normalizing the response from different APIs into a consistent format for the application.
     - Implementing robust retry logic with exponential backoff to handle rate limits and transient network errors.
@@ -78,7 +78,14 @@ The application uses a mix of local component state (via `React.useState`) and `
     - **Quest & App State:** The `App.tsx` component saves custom quests and the last visited page. A saved game is offered on the home screen as a resume card instead of auto-resuming into a match.
     - **Settings & Logs:** Services like `settingsService` and `auditLogService` use `localStorage` to persist user settings and AI interaction logs across sessions.
 
-## 5. Debugging & Logging
+## 5. Performance & Build Budgets
+
+- **Lazy routes and overlays:** `GamePage`, `QuestMakerWizard`, `DocsPage`, and `SettingsScreen` are `React.lazy` chunks; `AiDrawer` is lazy and only mounted when opened. The AI service module is dynamically imported for connectivity checks, and the `@google/genai` SDK chunk loads only when a Gemini request runs.
+- **Vendor splitting:** `vite.config.ts` `manualChunks` keeps React, zod, showdown, DOMPurify, and `@google/genai` in separate cacheable chunks so none pushes the entry shell past Vite's 500 KB warning threshold.
+- **Self-hosted fonts:** latin WOFF2 files in `public/fonts/` with `font-display: swap` and preloads for the critical body/display faces; no Google Fonts stylesheet or cross-origin font connections.
+- **Budgets and smoke checks:** `npm run budget` checks raw/gzip/brotli asset budgets from `scripts/performance-budgets.json` and runs in CI after the build. `npm run perf:smoke` measures LCP, TBT, CLS, and a Lighthouse-style mobile lab score on a throttled 390×844 profile via `agent-browser`/CDP and runs in CI's E2E job. Baselines, targets, and thresholds are documented in `PERFORMANCE.md` at the repository root.
+
+## 6. Debugging & Logging
 
 QuestCraft includes a built-in debugging and logging system controlled by environment variables. This is particularly useful for developers who want to trace the application's flow, inspect AI API calls, or diagnose issues.
 

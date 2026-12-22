@@ -66,7 +66,12 @@ const runE2E = async () => {
         });
         if (!(await waitForPreview(base))) {
             preview.kill();
-            return { name: 'e2e', ok: false, durationMs: 0, tail: ['preview server did not start'] };
+            return {
+                name: 'e2e',
+                ok: false,
+                durationMs: 0,
+                tail: ['preview server did not start'],
+            };
         }
     }
     const result = run('e2e', 'node', ['e2e/e2e.mjs']);
@@ -84,7 +89,11 @@ const runGates = async ({ e2e }) => {
         })
     );
     gates.push(run('build', 'npm', ['run', 'build']));
-    if (e2e) gates.push(await runE2E());
+    gates.push(run('budget', 'npm', ['run', 'budget']));
+    if (e2e) {
+        gates.push(await runE2E());
+        gates.push(run('perf:smoke', 'npm', ['run', 'perf:smoke']));
+    }
     return gates;
 };
 
@@ -93,7 +102,9 @@ const cmdStatus = () => {
     console.log(`repo: ${state.repo}  branch: ${state.branch}`);
     for (const issue of state.issues) {
         const mark = issue.status === 'done' ? 'x' : issue.status === 'blocked' ? '!' : ' ';
-        console.log(`[${mark}] #${issue.id} ${issue.kind.padEnd(11)} ${issue.status.padEnd(11)} ${issue.title}`);
+        console.log(
+            `[${mark}] #${issue.id} ${issue.kind.padEnd(11)} ${issue.status.padEnd(11)} ${issue.title}`
+        );
     }
 };
 
@@ -161,7 +172,9 @@ const cmdVerify = async (idArg, { e2e }) => {
         console.error(`GATE FAILED${id ? ` for issue #${id}` : ''}`);
         process.exit(1);
     }
-    console.log(`GATE PASSED${id ? ` for issue #${id}` : ''}${issue ? ` (status: ${issue.status})` : ''}`);
+    console.log(
+        `GATE PASSED${id ? ` for issue #${id}` : ''}${issue ? ` (status: ${issue.status})` : ''}`
+    );
     if (issue && !e2e) {
         console.log(`Commit the fix, tests and loop state together (one issue per commit).`);
     }

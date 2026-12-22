@@ -10,7 +10,6 @@ import {
     SETTINGS_UPDATED_EVENT,
     PROVIDER_CONFIGS,
 } from './services/settingsService';
-import { testConnection } from './services/aiService';
 import { gameStateService } from './services/gameStateService';
 import type { SavedGameRecord } from './services/gameStateService';
 import { onboardingService, ONBOARDING_REPLAY_EVENT } from './services/onboardingService';
@@ -18,8 +17,6 @@ import OnboardingModal from './components/OnboardingModal';
 import { DEFAULT_QUEST_PATHS } from './constants';
 import HomePage from './components/HomePage';
 import SetupScreen from './components/SetupScreen';
-import SettingsScreen from './components/SettingsScreen';
-import AiDrawer from './components/AiDrawer';
 import InfoDialog from './components/InfoDialog';
 import { Icon, IconSprite } from './components/Icon';
 import { getLocalizedString } from './utils/localization';
@@ -45,6 +42,8 @@ import { migrateLargeRecords } from './services/persistenceAdapter';
 const GamePage = lazy(() => import('./components/GamePage'));
 const QuestMakerPage = lazy(() => import('./components/QuestMakerWizard'));
 const DocsPage = lazy(() => import('./components/DocsPage'));
+const SettingsScreen = lazy(() => import('./components/SettingsScreen'));
+const AiDrawer = lazy(() => import('./components/AiDrawer'));
 
 const CURRENT_PAGE_KEY = 'questcraft-current-page';
 
@@ -103,6 +102,7 @@ const AppShell: React.FC = () => {
     const [aiSettings, setAiSettings] = useState(() => settingsService.getAiSettings());
     const [aiConnected, setAiConnected] = useState(() => aiConnectivityService.isConnected());
     const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+    const [aiDrawerMounted, setAiDrawerMounted] = useState(false);
     const [infoDialog, setInfoDialog] = useState<'Rules' | 'About' | null>(null);
     const [toast, setToast] = useState<string | null>(null);
     const toastTimer = useRef<number | null>(null);
@@ -123,6 +123,12 @@ const AppShell: React.FC = () => {
             if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
         };
     }, []);
+
+    useEffect(() => {
+        // Lazy-load the drawer chunk only after it is first opened, then keep it
+        // mounted so Escape/close still toggles its hidden state (#119).
+        if (aiDrawerOpen) setAiDrawerMounted(true);
+    }, [aiDrawerOpen]);
 
     useEffect(() => {
         document.body.dataset.screen = page === 'home' ? 'library' : page;
@@ -169,6 +175,7 @@ const AppShell: React.FC = () => {
         const testInitialConnection = async () => {
             try {
                 const currentSettings = settingsService.getAiSettings();
+                const { testConnection } = await import('./services/aiService');
                 await testConnection(currentSettings);
                 aiConnectivityService.setConnected(true);
             } catch (error) {
@@ -661,16 +668,18 @@ const AppShell: React.FC = () => {
                         id="screen-settings"
                         aria-labelledby="settings-title"
                     >
-                        <SettingsScreen
-                            customQuests={customQuests}
-                            defaultQuests={defaultQuests}
-                            onDeleteQuest={handleDeleteQuest}
-                            onEditQuest={handleEditQuest}
-                            onNavigateHome={() => handleNavigate('home')}
-                            onToast={showToast}
-                            isMakerModeEnabled={isMakerModeEnabled}
-                            onDataRestored={handleDataRestored}
-                        />
+                        <Suspense fallback={<PageLoadingFallback />}>
+                            <SettingsScreen
+                                customQuests={customQuests}
+                                defaultQuests={defaultQuests}
+                                onDeleteQuest={handleDeleteQuest}
+                                onEditQuest={handleEditQuest}
+                                onNavigateHome={() => handleNavigate('home')}
+                                onToast={showToast}
+                                isMakerModeEnabled={isMakerModeEnabled}
+                                onDataRestored={handleDataRestored}
+                            />
+                        </Suspense>
                     </section>
                 );
             case 'home':
@@ -838,15 +847,19 @@ const AppShell: React.FC = () => {
                 )}
             </div>
 
-            <AiDrawer
-                open={aiDrawerOpen}
-                onClose={() => setAiDrawerOpen(false)}
-                page={page as Page}
-                questConfig={activeQuest?.config || null}
-                draftQuest={draftQuestForChat}
-                onApplyQuestUpdate={handleApplyQuestUpdate}
-                onOpenSettings={() => handleNavigate('settings')}
-            />
+            {aiDrawerMounted && (
+                <Suspense fallback={null}>
+                    <AiDrawer
+                        open={aiDrawerOpen}
+                        onClose={() => setAiDrawerOpen(false)}
+                        page={page as Page}
+                        questConfig={activeQuest?.config || null}
+                        draftQuest={draftQuestForChat}
+                        onApplyQuestUpdate={handleApplyQuestUpdate}
+                        onOpenSettings={() => handleNavigate('settings')}
+                    />
+                </Suspense>
+            )}
 
             {infoDialog && (
                 <InfoDialog

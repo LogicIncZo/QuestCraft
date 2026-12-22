@@ -1,4 +1,14 @@
-import { Type } from '@google/genai';
+// Local OpenAPI schema type literals (same values as @google/genai's Type enum).
+// Keeping this module free of the runtime SDK lets the SDK load only when a
+// Gemini provider is actually used (issue #119).
+const Type = {
+    STRING: 'STRING',
+    NUMBER: 'NUMBER',
+    INTEGER: 'INTEGER',
+    BOOLEAN: 'BOOLEAN',
+    ARRAY: 'ARRAY',
+    OBJECT: 'OBJECT',
+} as const;
 
 const localizedStringSchema = {
     type: Type.OBJECT,

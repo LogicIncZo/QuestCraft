@@ -13,13 +13,15 @@ npm run format:check
 NODE_OPTIONS="--no-experimental-webstorage" npm test   # needed on Node 25+; CI uses Node 22/24
 NODE_OPTIONS="--no-experimental-webstorage" npx vitest run tests/api/generate.test.ts  # focused file
 npm run build
+npm run budget     # raw/gzip/brotli asset budgets (scripts/performance-budgets.json)
+npm run perf:smoke # mobile lab performance smoke via agent-browser/CDP (scripts/perf-smoke.mjs)
 npm run test:e2e   # requires fresh build, preview on :4173, and agent-browser on PATH
 ```
 
 - Use the gate runner for tracked work: `node scripts/loop.mjs verify <issue>` runs
-  typecheck -> lint -> Vitest -> build, appends `loop/evidence.jsonl`, and marks the
+  typecheck -> lint -> Vitest -> build -> budget, appends `loop/evidence.jsonl`, and marks the
   issue `done` on green. `node scripts/loop.mjs verify --e2e` adds the production
-  preview + `e2e/e2e.mjs`. `npm run verify` and `npm run verify:e2e` are aliases.
+  preview + `e2e/e2e.mjs` + `perf:smoke`. `npm run verify` and `npm run verify:e2e` are aliases.
 - On Node 25+ plain `npm test` can fail because built-in webstorage shadows jsdom's
   `localStorage`; `scripts/loop.mjs` injects the flag above.
 - `tests/setup.ts` stubs global `fetch`: `/locales/*` returns `{}` and all other URLs

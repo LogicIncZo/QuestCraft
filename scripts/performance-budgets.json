@@ -1,0 +1,16 @@
+{
+    "schemaVersion": 1,
+    "description": "Asset-size budgets for the production build (issue #119). Sizes are computed over every file in dist/ as raw, gzip level 9, and brotli quality 11. Limits include modest headroom over the recorded baseline in PERFORMANCE.md; tighten them when the bundle shrinks.",
+    "limits": {
+        "total": { "rawBytes": 3500000, "gzipBytes": 1200000, "brotliBytes": 1050000 },
+        "categories": {
+            "js": { "rawBytes": 1575000, "gzipBytes": 420000, "brotliBytes": 340000 },
+            "css": { "rawBytes": 140000, "gzipBytes": 26000, "brotliBytes": 23000 },
+            "fonts": { "rawBytes": 190000, "gzipBytes": 190000, "brotliBytes": 190000 },
+            "images": { "rawBytes": 235000, "gzipBytes": 230000, "brotliBytes": 230000 },
+            "html": { "rawBytes": 4000, "gzipBytes": 1200, "brotliBytes": 1000 },
+            "other": { "rawBytes": 1400000, "gzipBytes": 340000, "brotliBytes": 280000 }
+        },
+        "largestFile": { "rawBytes": 500000, "gzipBytes": 160000, "brotliBytes": 160000 }
+    }
+}

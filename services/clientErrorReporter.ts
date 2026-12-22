@@ -1,9 +1,41 @@
 import {
     CLIENT_ERROR_EVENT,
-    clientErrorReportSchema,
     sanitizeLogText,
     type ClientErrorReport,
-} from '../shared/observability';
+} from '../shared/observabilityCore';
+
+const OPTIONAL_REPORT_STRING_LIMITS: Array<
+    ['stack' | 'context' | 'route' | 'release' | 'componentStack', number]
+> = [
+    ['stack', 2_000],
+    ['context', 120],
+    ['route', 200],
+    ['release', 80],
+    ['componentStack', 1_200],
+];
+const REQUIRED_REPORT_KEYS = new Set(['event', 'name', 'message']);
+const ALLOWED_REPORT_KEYS = new Set([
+    ...REQUIRED_REPORT_KEYS,
+    ...OPTIONAL_REPORT_STRING_LIMITS.map(([key]) => key),
+]);
+
+/** Browser-side counterpart to shared/observability.ts's strict zod schema. */
+const normalizeClientErrorReport = (report: ClientErrorReport): ClientErrorReport | null => {
+    if (report.event !== CLIENT_ERROR_EVENT) return null;
+    if (typeof report.name !== 'string' || report.name.length < 1 || report.name.length > 120) {
+        return null;
+    }
+    if (typeof report.message !== 'string' || report.message.length > 400) return null;
+    for (const key of Object.keys(report)) {
+        if (!ALLOWED_REPORT_KEYS.has(key)) return null;
+    }
+    for (const [key, maxLength] of OPTIONAL_REPORT_STRING_LIMITS) {
+        const value = report[key];
+        if (value === undefined) continue;
+        if (typeof value !== 'string' || value.length > maxLength) return null;
+    }
+    return report;
+};
 
 export interface ClientErrorContext {
     context?: string;
@@ -137,9 +169,9 @@ export function createErrorReporter(options: ErrorReporterOptions = {}) {
             let report: ClientErrorReport;
             try {
                 report = toReport(error, context, { release, route });
-                const parsed = clientErrorReportSchema.safeParse(report);
-                if (!parsed.success) return null;
-                report = parsed.data;
+                const normalized = normalizeClientErrorReport(report);
+                if (!normalized) return null;
+                report = normalized;
             } catch {
                 return null;
             }
